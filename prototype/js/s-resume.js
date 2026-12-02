@@ -1,0 +1,146 @@
+/* JobPilot 原型 · 求职者端 · 简历：个人信息、项目经历、简历版本、作品集、公开设置。 */
+(function () {
+  'use strict';
+  const JP = window.JP, { html, useState, useEffect } = JP, L = JP.L, A = JP.A, UI = JP.UI, cls = JP.cls;
+  const { Ic, Btn, Lnk, Tag, Ev, Stamp, Lv, Tabs, Empty, Hd, Note, PageHead, Page, Kv, Modal, EditLine, Sw, Chk, Input, FileView, Ava } = UI;
+
+  const evCount = e => ({ ok: e.claims.filter(c => c.ok && c.ev === 'ok').length, self: e.claims.filter(c => c.ok && c.ev === 'self').length, todo: e.claims.filter(c => !c.ok).length });
+
+  /* 给一条经历补材料：先看连接的代码仓库，再看这段经历已有的材料，最后才是从电脑上传 */
+  const EvidenceModal = ({ id }) => { const x = L.claim(id); if (!x) return null; const e = x.e, more = e.repo ? e.repo.more : [];
+    const fixAsk = () => { const c = L.claim(id).c; if (c.fix) JP.confirm({ title: '材料和你写的数字差一点', body: c.fix.why + '\n\n现在：' + c.text + '\n按材料：' + c.fix.text, ok: '按材料改', cancel: '保持原样', on: () => { A.claimFix(id, true); JP.toast('已按材料修改'); } }); };
+    return html`<${Modal} title="补一份材料" foot=${html`<${Btn} ic="upload-simple" on=${() => UI.pickFiles(false).then(fs => { if (!fs.length) return; JP.close(); A.evidenceUpload(id, fs[0]); const c = L.claim(id).c; JP.toast(c.ev === 'ok' ? '已关联，这句现在是有材料证明' : '材料已保存，但没找到和这句话对得上的内容'); })}>从电脑上传<//><${Btn} k="f" on=${JP.close}>取消<//>`}>
+      <div class="box"><p style="font-size:14.5px;font-weight:500">${x.c.text}</p><p class="sm mut mt4">${e.name}　现在是仅本人描述${x.c.why ? '。' + x.c.why : ''}</p></div>
+      ${more.length ? html`<p class="b mt16">代码仓库 ${e.repo.name} 里还有没导入的文件</p>${more.map(f => html`<div class="box row mt8"><${Ic} n=${UI.fileIc(f.type)} /><div class="grow"><b class="mono">${f.name}</b><p class="sm mut">${f.secs[1] ? f.secs[1].p[f.secs[1].p.length - 1] : f.size}</p></div><${Btn} s="s" k="p" on=${() => { JP.close(); A.evidenceFromRepo(id, f.id); JP.toast('已关联，这句现在是有材料证明'); setTimeout(fixAsk, 350); }}>用这份<//></div>`)}` : null}
+      <p class="sm mut mt16">上传后助手会在材料里找和这句话对得上的内容。能读出文字的文件（文档、代码、日志）会标出具体是哪一行。</p><//>`; };
+  UI.addEvidence = id => JP.modal(EvidenceModal, { id });
+
+  /* ── 项目经历列表 ───────────────────────────────────── */
+  const ExpCard = ({ e }) => { const n = evCount(e);
+    return html`<a class="card pad-s act" onClick=${() => JP.go('/s/resume/exp/' + e.id)}><div class="row"><${Tag} c=${e.kind === 'intern' ? 'sky' : 'plain'}>${e.type}<//><b class="grow" style="font-size:15.5px">${e.name}</b>${n.todo ? html`<${Tag} c="lemon">${n.todo} 条待你确认<//>` : null}</div>
+      <p class="sm mut mt4">${[e.role, e.time].filter(Boolean).join('　')}</p><p class="ink2 mt8" style="font-size:13.5px">${e.sum}</p>
+      <div class="row wrap g6 mt12">${n.ok ? html`<${Ev} s="ok" t=${n.ok + ' 条有材料证明'} />` : null}${n.self ? html`<${Ev} s="self" t=${n.self + ' 条仅本人描述'} />` : null}<span class="sp"></span><span class="seen"><${Ic} n="paperclip" c="s" />${e.files.length} 份材料</span></div></a>`; };
+  const upload = () => UI.pickFiles(true).then(fs => { if (!fs.length) return; const name = fs.length === 1 ? fs[0].name.replace(/\.[^.]+$/, '') : '新上传的材料（' + fs.length + ' 个文件）'; const bid = A.upload(name, fs); JP.go('/s/resume/import/' + bid); });
+  const ExpTab = () => { const s = JP.S, news = s.inbox.filter(b => b.st === 'new'), all = L.myClaims(), ok = all.filter(c => c.ev === 'ok').length;
+    const sorted = s.exps.slice().sort((a, b) => evCount(b).todo - evCount(a).todo || (a.kind === 'intern' ? -1 : 1) - (b.kind === 'intern' ? -1 : 1));
+    return html`${news.map(b => html`<div class="banner"><${Ic} n="folders" /><span>「${b.name}」${b.files.length} 个文件，${JP.fmt.agoX(b.at)}上传，还没整理。</span><${Btn} s="s" on=${() => JP.go('/s/resume/import/' + b.id)}>开始整理<//></div>`)}
+      <div class="row mt16"><p class="ink2 grow">${s.exps.length} 段经历，${all.length} 条已确认的经历描述，其中 ${ok} 条有材料证明。简历里的每句话都从这里来。</p><${Btn} ic="plus" on=${() => { const id = A.expAdd(); JP.go('/s/resume/exp/' + id); }}>新建一段经历<//><${Btn} k="p" ic="upload-simple" on=${upload}>上传材料<//></div>
+      <div class="g2 mt16 stack0">${sorted.map(e => html`<${ExpCard} key=${e.id} e=${e} />`)}</div>
+      <div class="drop mt16" onClick=${upload}><${Ic} n="upload-simple" c="l" /><b>上传材料，让助手整理成项目经历</b><span>文档、代码、压测输出、截图、证书都可以。能读出文字的，每句话会标出处；读不出的，作为附件保存。</span></div>`; };
+
+  /* ── 一段经历的详情：左边是经历描述，右边是材料 ───────────────── */
+  const ExpDetail = ({ id }) => {
+    const e = L.exp(id), [sel, setSel] = useState(null), [add, setAdd] = useState('');
+    useEffect(() => { setSel(null); }, [id]);
+    if (!e) return html`<${Page}><${Empty} ic="folders" t="没有这段经历"><${Btn} on=${() => JP.go('/s/resume?tab=exp')}>回项目经历<//><//><//>`;
+    const n = evCount(e), cur = sel && L.file(e, sel.f), used = JP.S.resumes.filter(r => r.items.some(it => it.exp === id) && L.versOf(r.base)[0].id === r.id), sure = e.claims.filter(c => !c.ok && !c.guess);
+    const show = c => { if (c.src) setSel({ f: c.src.f, q: c.src.q, c: c.id }); else JP.showSrc(c.id); };
+    return html`<${Page}>
+      <${PageHead} crumb=${[['简历', '/s/resume'], ['项目经历', '/s/resume?tab=exp'], [e.name]]} title=${html`<${EditLine} v=${e.name} on=${t => A.expSet(id, { name: t })} ph="经历名称" />`}
+        sub=${html`<${Tag} c=${e.kind === 'intern' ? 'sky' : 'plain'}>${e.type}<//>　<${EditLine} v=${e.role} on=${t => A.expSet(id, { role: t })} ph="你的角色" />　<${EditLine} v=${e.time} on=${t => A.expSet(id, { time: t })} ph="起止时间" />`}>
+        <button type="button" class="ibtn bd" aria-label="更多" onClick=${ev => JP.menuList(ev, [{ ic: 'trash', t: '删除这段经历', sub: '没定稿的简历里也会一起去掉', do: () => JP.confirm({ title: '删除「' + e.name + '」', body: '这段经历的描述和材料都会删掉。已经定稿和投递的简历不受影响。', ok: '删除', k: 'd', on: () => { A.expDel(id); JP.go('/s/resume?tab=exp'); } }) }])}><${Ic} n="dots-three" /></button><//>
+      <div class="cols">
+        <div><div class="card"><div class="card-h"><h3>经历描述</h3><span>${n.ok} 条有材料证明${n.self ? '，' + n.self + ' 条仅本人描述' : ''}${n.todo ? '，' + n.todo + ' 条待你确认' : ''}</span>${sure.length > 1 ? html`<span class="r"><${Btn} s="s" k="p" on=${() => A.claimsOkAll(id)}>确认 ${sure.length} 条<//></span>` : null}</div>
+          <div class="card-b">${e.claims.length ? html`<ol class="says">${e.claims.map(c => html`<li key=${c.id} class=${sel && sel.c === c.id ? 'on' : ''}><${Ev} s=${!c.ok ? (c.guess ? 'check' : 'todo') : c.ev} t=${!c.ok && c.guess ? '助手推断' : ''} on=${() => show(c)} />
+              <div><p><${EditLine} v=${c.text} area=${true} on=${t => A.claimEdit(c.id, t)} /></p>
+                ${c.src ? html`<small><a class="srcl" onClick=${() => show(c)}><${Ic} n=${UI.fileIc((L.file(e, c.src.f) || {}).type)} />${(L.file(e, c.src.f) || {}).name}　${c.src.loc}</a></small>` : html`<small>${c.from || '你自己填写的'}${c.why ? '。' + c.why : ''}${c.attach ? '。已有一份材料，但没找到对得上的内容' : ''}</small>`}
+                ${c.note ? html`<small>${c.note}</small>` : null}
+                ${c.fix ? html`<div class="note mt8"><p>${c.fix.why}</p><p class="mt4">建议改成：${c.fix.text}</p><p class="row g6 mt8"><${Btn} s="xs" k="p" on=${() => A.claimFix(c.id, true)}>按材料改<//><${Btn} s="xs" on=${() => A.claimFix(c.id, false)}>保持原样<//></p></div>` : null}
+                ${!c.ok ? html`<p class="row g6 mt8">${c.guess ? html`<${Btn} s="s" on=${() => A.claimOk(c.id, true)}>是我推动的<//><${Btn} s="s" on=${() => A.claimOk(c.id, false)}>不是，删掉<//>` : html`<${Btn} s="s" k="p" on=${() => A.claimOk(c.id, true)}>确认<//><${Btn} s="s" on=${() => A.claimOk(c.id, false)}>不对，删掉<//>`}</p>` : null}</div>
+              <div class="row g6">${c.ok && c.ev === 'self' ? html`<${Btn} s="xs" on=${() => UI.addEvidence(c.id)}>补材料<//>` : null}<button type="button" class="ibtn tip" data-tip="删除" aria-label="删除这条" onClick=${() => A.claimDel(c.id)}><${Ic} n="trash" c="m" /></button></div></li>`)}</ol>` : html`<${Empty} ic="pencil-simple" t="还没有经历描述" sub="自己写一句，或者上传材料让助手整理。" />`}
+            <div class="row mt12"><${Input} v=${add} set=${setAdd} ph="自己写一句，比如：负责订单模块的接口设计和单元测试" onEnter=${v => { if (v.trim()) { A.claimAdd(id, v); setAdd(''); } }} /><${Btn} dis=${!add.trim()} on=${() => { A.claimAdd(id, add); setAdd(''); }}>添加<//></div>
+            <p class="sm mut mt8">自己写的会标成仅本人描述。点文字可以直接改；点左边的标记可以看材料。</p></div></div>
+          ${used.length ? html`<p class="sm mut mt12">用到这段经历的简历：${used.map(r => L.resumeLabel(r)).join('、')}。这里改了文字，没定稿的简历会跟着变。</p>` : null}</div>
+        <aside class="side">
+          <div class="card"><div class="card-h"><h3>材料</h3><span>${e.files.length} 份</span><span class="r"><${Lnk} on=${() => UI.pickFiles(true).then(fs => { fs.forEach(f => JP.set(() => { L.exp(id).files.push({ id: JP.uid('f'), name: f.name, type: A.extOf(f.name), from: '你上传的', size: A.sizeT(f.size), secs: f.text ? [{ h: '', p: f.text.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 60) }] : [{ h: '说明', p: ['这类文件还不能读出文字，作为附件保存。'] }] }); })); if (fs.length) JP.toast('已添加 ' + fs.length + ' 份材料'); })}>添加<//></span></div>
+            <div class="card-b" style="padding-top:6px">${e.files.map(f => html`<a class=${cls('file', sel && sel.f === f.id && 'on')} onClick=${() => setSel({ f: f.id, q: '' })}><${Ic} n=${UI.fileIc(f.type)} c="m" /><span class="mono grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</span><small>${f.from === '代码仓库' ? '仓库' : f.size}</small></a>`)}
+              ${e.files.length ? null : html`<p class="sm mut">还没有材料。</p>`}
+              ${e.repo ? html`<hr class="hr" /><p class="row g6 sm mut"><${Ic} n="git-branch" c="s" />已连接代码仓库<span class="mono">${e.repo.name}</span></p>${e.repo.more.map(f => html`<div class="box row mt8"><div class="grow"><b class="mono sm">${f.name}</b><p class="sm mut">还没导入</p></div><${Btn} s="xs" on=${() => { const c = e.claims.find(x => x.ev === 'self' && x.tags.includes('perf')); if (c) UI.addEvidence(c.id); }}>看看能证明哪句<//></div>`)}` : null}</div></div>
+          ${cur ? html`<div class="card"><div class="card-h"><h3 class="mono" style="font-size:13.5px">${cur.name}</h3><span class="r"><button type="button" class="ibtn" aria-label="关闭" onClick=${() => setSel(null)}><${Ic} n="x" c="m" /></button></span></div><div class="card-b"><${FileView} file=${cur} q=${sel.q} /></div></div>` : html`<${Note} c="plain"><p>点一条经历左边的标记，这里会显示它出自哪份材料的哪一段。</p><//>`}
+        </aside></div>
+    <//>`;
+  };
+
+  /* ── 整理新上传的材料 ───────────────────────────────── */
+  const Import = ({ id }) => {
+    const b = JP.by(JP.S.inbox, id), [run, setRun] = useState(0), [mode, setMode] = useState(true);
+    useEffect(() => { if (!run) return; if (run > 4) { A.organize(id, mode); setRun(0); return; } const t = setTimeout(() => setRun(run + 1), 520); return () => clearTimeout(t); }, [run]);
+    if (!b) return html`<${Page}><${Empty} ic="folders" t="没有这批材料" /><//>`;
+    const plan = JP.S.inboxPlan[id] || [], groups = {}; b.files.forEach(f => { (groups[f.g] = groups[f.g] || []).push(f); });
+    const two = plan.length > 1, made = (b.into || []).map(x => L.exp(x)).filter(Boolean), steps = ['读取 ' + b.files.length + ' 个文件', '按内容分组', '提取每段经历里你做了什么', '给每句话标上出处'];
+    const gname = g => (groups[g][0].name.split('/')[0]);
+    return html`<${Page} narrow=${true}>
+      <${PageHead} crumb=${[['简历', '/s/resume'], ['项目经历', '/s/resume?tab=exp'], ['整理材料']]} title=${'整理「' + b.name + '」'} sub=${b.files.length + ' 个文件，' + JP.fmt.agoX(b.at) + '上传'} />
+      <div class="card pad"><div class="g2 stack0">${Object.keys(groups).map(g => html`<div>${two ? html`<p class="b sm">${gname(g)}</p>` : null}${groups[g].map(f => html`<div class="file" style="cursor:default"><${Ic} n=${UI.fileIc(f.type)} c="m" /><span class="mono grow">${two ? f.name.split('/').slice(1).join('/') : f.name}</span><small>${f.size}</small></div>`)}</div>`)}</div></div>
+      ${b.st === 'done' ? html`<div class="card pad"><div class="row"><${Ic} n="check-circle" c="l" /><b style="font-size:16px">整理成了 ${made.length} 段项目经历</b></div>
+          <div class="col g8 mt12">${made.map(e => html`<div class="box row"><div class="grow"><b>${e.name}</b><p class="sm mut">${e.claims.length} 条经历描述${e.claims.some(c => !c.ok) ? '，等你确认' : '，已确认'}，${e.files.length} 份材料</p></div><${Btn} s="s" k="p" on=${() => JP.go('/s/resume/exp/' + e.id)}>去确认<//></div>`)}</div>
+          ${b.unread ? html`<p class="sm mut mt12">有 ${b.unread} 个文件读不出文字，作为附件保存在对应的经历里。</p>` : null}${made.some(e => !e.claims.length) ? html`<p class="sm mut mt12">没有从这些文件里读出可以用的描述，你可以自己写几句。</p>` : null}</div>`
+        : run ? html`<div class="card pad"><ul class="steps" style="background:none;padding:0;font-size:14px">${steps.map((s, i) => (i < run ? html`<li class=${i < run - 1 ? 'done' : ''}><${Ic} n=${i < run - 1 ? 'check' : 'circle-notch'} c=${i < run - 1 ? '' : 'spin'} /><span>${s}</span></li>` : null))}</ul></div>`
+        : html`<div class="card pad" style="background:var(--lemon-2)"><div class="row top"><${Ic} n="sparkle" c="l" /><div class="grow">
+            ${two ? html`<b style="font-size:15.5px">这里面像是两门课的材料，要拆成两段项目经历吗？</b><p class="ink2 mt4">「${gname('a')}」${groups.a.length} 个文件，「${gname('b')}」${groups.b.length} 个文件。拆开的话，每段经历各有自己的描述和材料，写简历时可以分别选用。</p><div class="row mt12"><${Btn} k="p" on=${() => { setMode(true); setRun(1); }}>拆成两段<//><${Btn} on=${() => { setMode(false); setRun(1); }}>合成一段<//></div>`
+              : html`<b style="font-size:15.5px">整理成一段项目经历</b><p class="ink2 mt4">助手会读这些文件，把你做了什么提取成一句句的描述，每句标上出处。整理出来的都要你确认后才算数。</p><div class="row mt12"><${Btn} k="p" on=${() => setRun(1)}>开始整理<//></div>`}</div></div></div>`}
+    <//>`;
+  };
+
+  /* ── 个人信息 ───────────────────────────────────────── */
+  const CITY = ['上海', '杭州', '苏州', '南京', '北京', '深圳', '广州', '成都', '武汉'];
+  const MeTab = () => { const p = JP.S.profile, w = p.want;
+    return html`<div class="cols even mt16"><div class="card pad"><h3 class="b" style="font-size:15px">基本信息</h3><div class="mt12"><${Kv} rows=${[['姓名', html`<${EditLine} v=${p.name} on=${t => A.profileSet({ name: t })} />`], ['手机', p.phone], ['邮箱', html`<${EditLine} v=${p.mail} on=${t => A.profileSet({ mail: t })} />`], ['现居城市', html`<${EditLine} v=${p.city} on=${t => A.profileSet({ city: t })} />`], ['专业技能', html`<${EditLine} v=${p.skills} area=${true} on=${t => A.profileSet({ skills: t })} />`]]} /></div>
+        <p class="sm mut mt12">手机和邮箱在企业发出面试邀请之后才对企业显示。</p>
+        <h3 class="b mt24" style="font-size:15px">教育经历</h3>${p.edu.map(e => html`<div class="box mt8"><div class="row"><b>${e.school}</b><${Tag} c="plain">${e.tier}<//><span class="sp"></span><span class="sm mut">${e.time}</span></div><p class="sm ink2 mt4">${e.major} · ${e.deg}　${e.note}</p></div>`)}</div>
+      <div class="card pad"><h3 class="b" style="font-size:15px">求职意向</h3><p class="sm mut mt4">职位推荐和硬性条件核对都按这里的内容来。</p>
+        <div class="mt12"><${Kv} rows=${[['方向', html`<${EditLine} v=${w.dir} on=${t => A.wantSet({ dir: t })} />`], ['类型', w.type + ' · ' + p.grad + ' 届'], ['期望年薪', html`<${EditLine} v=${String(w.pay)} on=${t => A.wantSet({ pay: parseInt(t, 10) || w.pay })} /> 万以上`], ['到岗时间', html`<${EditLine} v=${w.start} on=${t => A.wantSet({ start: t })} />`]]} /></div>
+        <p class="b sm mt16">意向城市</p><div class="row wrap g6 mt8">${CITY.map(c => html`<button type="button" class=${cls('fchip', w.cities.includes(c) && 'on')} onClick=${() => A.wantSet({ cities: w.cities.includes(c) ? w.cities.filter(x => x !== c) : w.cities.concat(c) })}>${c}</button>`)}</div>
+        <p class="b sm mt20">助手记住的偏好</p>${JP.S.prefs.filter(x => x.st === 'on').map(x => html`<div class="todo-li"><div class="grow"><p>${x.t}</p><small>来自：${x.from}</small></div><${Lnk} on=${() => A.prefSet(x.id, 'del')}>删除<//></div>`)}</div></div>`; };
+
+  /* ── 简历版本 ───────────────────────────────────────── */
+  const VerTab = () => { const s = JP.S, bases = Array.from(new Set(s.resumes.map(r => r.base)));
+    const rows = bases.map(b => { const vs = L.versOf(b), top = vs[0], app = top.appId && L.app(top.appId); return { b, vs, top, app }; }).sort((x, y) => (x.app ? 1 : 0) - (y.app ? 1 : 0) || (x.top.at < y.top.at ? 1 : -1));
+    const usedBy = rid => s.apps.filter(a => a.resume === rid && a.at >= 0).length;
+    return html`<div class="card tblw mt16"><table class="tbl"><thead><tr><th>简历</th><th>最新版本</th><th>状态</th><th>用在</th><th>更新</th><th></th></tr></thead><tbody>${rows.map(x => { const go = x.app ? '/s/apps/' + x.app.id + '/resume' : '/s/resume/ver/' + x.top.id, n = JP.sum(x.vs, v => usedBy(v.id));
+      return html`<tr class="click" onClick=${() => JP.go(go)}><td><b>${x.top.name}</b><small>${x.app ? '按这个职位的任职要求定制' : '没有针对具体职位'}</small></td><td>第 ${x.top.n} 版<small>共 ${x.vs.length} 版</small></td><td><${Tag} c=${x.top.locked ? 'mint' : 'lemon'}>${x.top.locked ? '已定稿' : '未定稿'}<//>${x.top.pending.length ? html`<small>${x.top.pending.length} 处修改待确认</small>` : null}</td><td>${n ? n + ' 次投递' : x.app && x.app.at < 0 ? '准备中' : ''}</td><td class="mut nw">${JP.fmt.ago(x.top.at)}</td><td><${Ic} n="caret-right" c="s" /></td></tr>`; })}</tbody></table></div>
+      <p class="sm mut mt12">每个职位一份定制版，从通用版和你的项目经历里取内容。已经投出去的版本不会再变。</p>`; };
+  const VerPage = ({ rid }) => { const r = L.resume(rid); if (!r) return html`<${Page}><${Empty} t="没有这版简历" /><//>`;
+    return html`<header class="ws-h" style="padding-bottom:12px"><div class="ws-t"><a class="ibtn" aria-label="返回" onClick=${() => JP.go('/s/resume?tab=ver')}><${Ic} n="arrow-left" /></a><h1>${r.name}</h1><span class="sm mut">不针对具体职位。投某个职位时，助手会在它的基础上再调整。</span></div></header>
+      <${UI.ResumeEditor} key=${rid} rid=${rid} pick=${v => JP.go('/s/resume/ver/' + v, true)} />`; };
+
+  /* ── 作品集 ─────────────────────────────────────────── */
+  const WorkTab = () => { const s = JP.S, links = s.links || [], [t, setT] = useState(''), [u, setU] = useState(''), repos = s.exps.filter(e => e.repo);
+    return html`<div class="cols even mt16"><div class="card pad"><h3 class="b" style="font-size:15px">代码仓库</h3><p class="sm mut mt4">已连接的仓库。助手从里面读设计文档、提交记录和测试结果，作为项目经历的材料。</p>
+        ${repos.map(e => html`<div class="box row mt12"><${Ic} n="git-branch" /><div class="grow"><b class="mono">${e.repo.name}</b><p class="sm mut">对应「${e.name}」，已导入 ${e.files.filter(f => f.from === '代码仓库').length} 个文件${e.repo.more.length ? '，还有 ' + e.repo.more.length + ' 个没导入' : ''}</p></div><${Btn} s="s" on=${() => JP.go('/s/resume/exp/' + e.id)}>打开<//></div>`)}</div>
+      <div class="card pad"><h3 class="b" style="font-size:15px">其他链接</h3><p class="sm mut mt4">博客、作品网站、项目录屏等。添加后会显示在简历的抬头。</p>
+        ${links.map((x, i) => html`<div class="todo-li"><${Ic} n="link" /><div class="grow"><p>${x.t}</p><small class="mono">${x.u}</small></div><${Lnk} on=${() => JP.set(st => { st.links.splice(i, 1); })}>删除<//></div>`)}
+        <div class="col g8 mt12"><${Input} v=${t} set=${setT} ph="名称，比如：技术博客" /><${Input} v=${u} set=${setU} ph="链接" /><p><${Btn} s="s" dis=${!t.trim() || !u.trim()} on=${() => { JP.set(st => { (st.links = st.links || []).push({ t: t.trim(), u: u.trim() }); }); setT(''); setU(''); }}>添加<//></p></div></div></div>`; };
+
+  /* ── 公开设置：要不要让企业搜到，公开到什么程度，谁看过 ───────────── */
+  const TalentPreview = ({ level }) => { const p = JP.S.profile, me = L.talent('me');
+    return html`<div class="card pad-s ent" style="background:var(--panel)"><div class="row"><${Ava} ch=${p.name[0]} c="c4" /><div class="grow"><b>${level >= 2 ? p.name : p.name[0] + '同学'}</b><p class="sm mut">${level >= 2 ? p.edu[0].school + ' · ' : ''}${p.edu[0].tier} ${p.deg} · ${p.edu[0].major} · ${p.grad} 届</p></div></div>
+      <p class="sm ink2 mt8">意向：${p.want.dir} · ${p.want.cities.join('、')} · ${p.want.start}到岗</p>
+      <div class="chips mt8">${me ? me.sk.slice(0, 7).map(x => (level >= 2 ? html`<${Ev} s=${x.ev} t=${JP.SK[x.key]} />` : html`<${Tag} c="plain">${JP.SK[x.key]}<//>`)) : null}</div>
+      ${level >= 2 && me ? html`<ul class="plain mt8" style="font-size:13px">${me.exps.slice(0, 4).map(x => html`<li>${x.name}：${x.one}</li>`)}</ul>` : html`<p class="sm mut mt8">经历和简历不显示。</p>`}</div>`; };
+  const OpenTab = () => { const s = JP.S, v = s.vis, open = v.reqs.filter(q => q.st === 'open'), given = v.reqs.filter(q => q.st === 'ok');
+    const LV = [[1, '基本信息', '学校层次、专业、届别、求职意向、技能标签。不显示姓名、学校名称和经历。'], [2, '简历摘要', '再加上姓名、学校、每段经历的一句话摘要，以及每项技能有没有材料证明。']];
+    return html`<div class="cols mt16"><div>
+        <div class="card pad"><div class="row"><div class="grow"><b style="font-size:15.5px">让企业能搜到我</b><p class="sm mut">关掉之后，企业搜不到你。你主动投递的职位不受影响。</p></div><${Sw} on=${v.on} set=${x => A.visSet({ on: x })} label="让企业能搜到我" /></div>
+          ${v.on ? html`<hr class="hr" /><p class="b sm">公开到哪一步</p><div class="col g8 mt8">${LV.map(x => html`<label class=${cls('box row', v.level === x[0] && 'pick')} style="cursor:pointer"><${Chk} radio=${true} on=${v.level === x[0]} set=${() => A.visSet({ level: x[0] })} /><div class="grow"><b>${x[1]}　<${Lv} n=${x[0]} /></b><p class="sm mut">${x[2]}</p></div></label>`)}
+              <div class="box row"><${Ic} n="lock-key" /><div class="grow"><b>完整的项目材料　<${Lv} n=${3} /></b><p class="sm mut">经历详情和来源材料不会直接公开。企业要逐次申请，你同意后才能看，默认 7 天有效，可以随时收回。</p></div></div></div>
+            <p class="b sm mt20">不想公开的经历</p><div class="row wrap g6 mt8">${s.exps.map(e => html`<button type="button" class=${cls('fchip', v.hide.includes(e.id) && 'on')} onClick=${() => A.visHide(e.id)}>${v.hide.includes(e.id) ? html`<${Ic} n="eye-slash" />` : null}${e.name}</button>`)}</div>` : null}</div>
+        <${Hd} t="查看申请" sub=${open.length ? open.length + ' 条等你答复' : ''}><${Stamp} out=${true} /><//>
+        <div class="card pad">${open.length || given.length ? html`${open.map(q => { const e = q.exp && L.exp(q.exp); return html`<div class="box"><div class="row"><b>${q.co}</b><span class="sm mut">${q.who} · ${JP.fmt.ago(q.at)}</span></div><p class="ink2 mt4">想看${e ? '「' + e.name + '」' : '你公开的项目经历'}的详情和来源材料，${q.why}。</p><p class="row g6 mt8"><${Btn} s="s" k="p" on=${() => { A.accessReply(q.id, true); JP.toast('已同意，' + q.days + ' 天内有效'); }}>同意 ${q.days} 天<//><${Btn} s="s" on=${() => A.accessReply(q.id, false)}>拒绝<//></p></div>`; })}
+            ${given.map(q => html`<div class="box row mt8"><div class="grow"><b>${q.co}</b><p class="sm mut">已同意，${JP.fmt.md(q.until)}到期</p></div><${Btn} s="s" on=${() => { A.accessRevoke(q.id); JP.toast('已收回'); }}>收回<//></div>`)}` : html`<p class="sm mut">现在没有企业申请查看你的项目材料。</p>`}</div>
+      </div><aside>
+        <${Hd} t="企业搜到你时看到的" />${v.on ? html`<${TalentPreview} level=${v.level} />` : html`<div class="card"><${Empty} ic="eye-slash" t="企业现在搜不到你" /></div>`}
+        <${Hd} t="谁看过" sub="每次查看都会记在这里" /><div class="card pad-s">${v.log.length ? html`<ul class="tl">${v.log.slice(0, 10).map(x => html`<li class="d"><time>${JP.fmt.ago(x.at)}</time><b>${x.co}</b>　${x.what}</li>`)}</ul>` : html`<p class="sm mut">还没有企业看过。</p>`}</div>
+      </aside></div>`; };
+
+  const Resume = ({ q }) => { const s = JP.S, tab = q.tab || 'exp', todo = JP.sum(s.exps, e => e.claims.filter(c => !c.ok).length) + s.inbox.filter(b => b.st === 'new').length, reqs = s.vis.reqs.filter(x => x.st === 'open').length;
+    const T = { me: MeTab, exp: ExpTab, ver: VerTab, work: WorkTab, open: OpenTab }[tab] || ExpTab;
+    return html`<${Page}><${PageHead} title="简历" sub="先把做过的事和材料整理成项目经历，再按职位从里面挑内容写成简历。" />
+      <${Tabs} v=${tab} on=${k => JP.go('/s/resume?tab=' + k, true)} items=${[{ k: 'exp', t: '项目经历', n: todo }, { k: 'ver', t: '简历版本', n: Array.from(new Set(s.resumes.map(r => r.base))).length, q: 1 }, { k: 'me', t: '个人信息' }, { k: 'work', t: '作品集' }, { k: 'open', t: '公开设置', n: reqs }]} />
+      <${T} /><//>`; };
+
+  JP.page('s/resume/exp/:id', ExpDetail, { asst: false, ctx: p => { const e = L.exp(p.id); return { key: 'exp:' + p.id, expId: p.id, label: e ? e.name : '', sug: ['帮我找这句话的材料'], hello: '关于这段经历，有什么要我做的' }; } });
+  JP.page('s/resume/import/:id', Import, { ctx: () => ({ key: 'resume', label: '' }) });
+  JP.page('s/resume/ver/:rid', VerPage, { asst: true, ctx: p => { const r = L.resume(p.rid); return { key: 'ver:' + (r ? r.base : ''), rid: p.rid, label: r ? L.resumeLabel(r) : '', sug: ['检查一下还差什么', '压缩一下篇幅', '帮我找这句话的材料'] }; } });
+  JP.page('s/resume', Resume, { ctx: () => ({ key: 'resume', label: '', sug: ['帮我找这句话的材料', '有没有新职位'] }) });
+})();

@@ -1,0 +1,362 @@
+/* JobPilot 原型 · 读数据的逻辑：查找、匹配分析、待办、日程、统计。这里只读不写，写操作在 actions.js。 */
+(function () {
+  'use strict';
+  const JP = window.JP;
+  const L = (JP.L = {});
+  const S = () => JP.S;
+
+  /* 企业端的招聘环节。see 是求职者看到的叫法：初筛和用人经理筛选对外都叫简历筛选。 */
+  JP.STG = {
+    screen: { t: '简历初筛', who: 'hr', see: '简历筛选' }, mgr: { t: '用人经理筛选', who: 'mgr', see: '简历筛选' },
+    ai: { t: 'AI 面试', who: 'itv', see: 'AI 面试' }, r2: { t: '二面', who: 'itv', see: '二面' }, hr: { t: 'HR 面', who: 'hr', see: 'HR 面' },
+    offer: { t: 'Offer', who: 'hr', see: 'Offer' }, hired: { t: '已接受 Offer', see: 'Offer' }, out: { t: '已淘汰' }, quit: { t: '候选人已撤回' }
+  };
+  JP.STG_ORDER = ['screen', 'mgr', 'ai', 'r2', 'hr', 'offer'];
+  /* 每个环节的去留由谁定：初筛是 HR，之后每一轮都是用人经理 */
+  JP.STG_WHO = { screen: 'hr', mgr: 'mgr', ai: 'mgr', r2: 'mgr', hr: 'mgr', offer: 'hr' };
+  JP.EV = {
+    ok: { t: '有材料证明', ic: 'check' }, self: { t: '仅本人描述', ic: 'quotes' }, check: { t: '待面试核实', ic: 'question' },
+    none: { t: '暂无相关经历', ic: 'minus' }, todo: { t: '待你确认', ic: 'hand-pointing' }
+  };
+  JP.SRC = { sync: '企业同步', mail: '邮箱识别', hand: '手动填写', sys: '助手', site: '官网查询' };
+  JP.VF = { doc: '凭材料核实', both: '材料和面试都看', iv: '面试核实' };
+  JP.GRADE = { good: { t: '讲清楚了', c: 'mint' }, weak: { t: '不够具体', c: 'lemon' }, miss: { t: '没答到点上', c: 'coral' } };
+  const DEG = { '大专': 0, '本科': 1, '硕士': 2, '博士': 3 };
+
+  /* 每次改数据后清空的缓存 */
+  let memo = {}, memoRev = -1;
+  L.memo = (k, fn) => { if (memoRev !== JP.rev) { memo = {}; memoRev = JP.rev; } return k in memo ? memo[k] : (memo[k] = fn()); };
+
+  /* ── 查找 ───────────────────────────────────────────── */
+  JP.JOBMAP = {};
+  JP.JOBS.forEach(j => { JP.JOBMAP[j.id] = j; });
+  L.job = id => JP.by(S().ent.jobs, id) || JP.JOBMAP[id] || JP.by(S().xjobs, id);
+  L.co = id => JP.COS[id] || (S().xcos || {})[id] || { id, name: id, ch: '?', facts: [] };
+  L.jobName = j => (j ? L.co(j.co).name + ' · ' + (j.short || j.title) : '');
+  L.exp = id => JP.by(S().exps, id);
+  L.claim = id => { for (const e of S().exps) { const c = JP.by(e.claims, id); if (c) return { c, e }; } return null; };
+  L.file = (e, fid) => JP.by(e.files, fid) || (e.repo ? JP.by(e.repo.more, fid) : null);
+  L.app = id => JP.by(S().apps, id);
+  L.appOfJob = jobId => S().apps.find(a => a.jobId === jobId);
+  L.cand = id => JP.by(S().ent.cands, id);
+  L.candOfApp = appId => S().ent.cands.find(c => c.appId === appId);
+  L.resume = id => JP.by(S().resumes, id);
+  L.versOf = base => S().resumes.filter(r => r.base === base).sort((a, b) => b.n - a.n);
+  L.member = id => JP.by(S().ent.members, id) || JP.ROLES[id];
+  /* 「HR 周岚」「用人经理陈屹」：角色名以字母结尾时中间加空格 */
+  L.roleName = r => r.role + (/[A-Za-z]$/.test(r.role) ? ' ' : '') + r.name;
+  L.who = id => (id === 'ai' ? '助手' : id === 'sys' ? '系统' : (L.member(id) || {}).name || id);
+
+  /* ── 匹配分析：任职要求逐条对照经历。求职者端和企业端都用这一个函数。 ───────────── */
+  L.keysOf = key => JP.SK_MAP[key] || [key];
+  L.matchOf = (job, claims) => job.reqs.map((req, i) => {
+    const ks = L.keysOf(req.key);
+    const hit = claims.filter(c => (c.tags || []).some(t => ks.includes(t))).sort((a, b) => (a.ev === 'ok' ? 0 : 1) - (b.ev === 'ok' ? 0 : 1));
+    const st = !hit.length ? 'none' : req.vf === 'iv' ? 'check' : hit.some(c => c.ev === 'ok') ? 'ok' : 'self';
+    return { req, i, st, hit };
+  });
+  L.matchSum = rows => { const o = { ok: 0, self: 0, check: 0, none: 0, n: rows.length }; rows.forEach(r => { o[r.st]++; }); return o; };
+  L.sumText = s => [s.ok && s.ok + ' 条有材料证明', s.self && s.self + ' 条仅本人描述', s.check && s.check + ' 条待面试核实', s.none && s.none + ' 条暂无相关经历'].filter(Boolean).join('，');
+  L.sigOf = (job, claims) => (job.ver || 0) + '|' + L.matchOf(job, claims).map(r => r.req.id + ':' + r.st + ':' + r.hit.map(h => h.id + h.ev).join(',')).join(';');
+  /* 小刘已确认的全部经历描述 */
+  L.myClaims = () => L.memo('myClaims', () => {
+    const out = [];
+    S().exps.forEach(e => e.claims.forEach(c => { if (c.ok) out.push({ id: c.id, text: c.text, ev: c.ev, tags: c.tags, exp: e.id, expName: e.name, src: c.src }); }));
+    return out;
+  });
+  L.candClaims = c => { const out = []; c.exps.forEach((e, i) => e.bullets.forEach((b, k) => out.push({ id: b.cid || c.id + '_' + i + '_' + k, text: b.t, ev: b.ev, tags: b.tags || [b.key], expName: e.name, srcName: b.srcName, b, e }))); return out; };
+  L.mePerson = () => { const p = S().profile; return { grad: p.grad, deg: p.deg, cities: p.want.cities, start: p.want.start, startType: p.want.type }; };
+  const ymOf = t => { const m = /(\d{4}) 年 (\d{1,2}) 月/.exec(t || ''); return m ? +m[1] * 12 + +m[2] : 0; };
+  L.hardOf = (job, p) => {
+    const cities = p.cities || [p.city];
+    const gradOk = p.grad === job.hard.grad || (job.cond && /也可以/.test(job.cond.grad || '') && p.grad === 2027);
+    /* 到岗时间：两边都写了年月才比早晚。没填的，或者填的是毕业后入职时间而职位是实习的，标成待确认，不算不符 */
+    const need = job.hard.start || '', have = p.start || '', nYm = ymOf(need), hYm = ymOf(have);
+    const ask = !!need && (!have || (!!p.startType && p.startType !== job.type) || (!nYm && !!hYm));
+    return [
+      { k: '届别', need: (job.cond && job.cond.grad) || job.hard.grad + ' 届', have: p.grad + ' 届', pass: !!gradOk },
+      { k: '学历', need: job.hard.deg + '及以上', have: p.deg, pass: DEG[p.deg] >= DEG[job.hard.deg] },
+      { k: '工作地点', need: job.city, have: cities.length > 1 ? '意向城市含' + job.city : cities[0], pass: cities.includes(job.city) },
+      { k: '到岗时间', need: need || '没有要求', have: ask ? '待确认' : have || '', pass: ask || !nYm || !hYm || hYm <= nYm, ask }
+    ].map(x => { if (!x.pass && x.k === '工作地点') x.have = '意向城市不含' + job.city; return x; });
+  };
+  /* 薪资的统一写法：校招写年薪，实习写日薪。full 时把月薪和薪数也带上 */
+  L.payText = (j, full) => {
+    if (j.type !== '校招' || !j.min || !j.max) return j.pay || '薪资未填';
+    const y = j.min + ' 万至 ' + j.max + ' 万 / 年';
+    return full && /k/.test(j.pay || '') ? y + '（月薪 ' + j.pay.replace(' · ', '，') + '）' : y;
+  };
+  L.schLine = c => [c.sch, c.tier, c.deg].filter(Boolean).join(' · ');
+  L.tierDeg = c => [c.tier, c.deg].filter(Boolean).join(' ');
+
+  /* ── 职位：给每个职位算好硬性条件、匹配和排序分 ─────────────────────── */
+  L.prefOn = key => S().prefs.some(p => p.key === key && p.st === 'on');
+  L.jobView = job => {
+    const s = S(), co = L.co(job.co), want = s.profile.want;
+    const hard = L.hardOf(job, L.mePerson()), pass = hard.every(x => x.pass);
+    const rows = L.matchOf(job, L.myClaims()), sum = L.matchSum(rows);
+    const tw = JP.sum(job.reqs, r => r.w) || 1;
+    const fit = JP.sum(rows, r => r.req.w * ({ ok: 1, self: 0.6, check: 0.5, none: 0 })[r.st]) / tw;
+    const hits = [], gaps = [], unk = [];
+    const payDir = co.ind === '支付' || co.ind === '金融科技' || job.reqs.some(r => r.key === 'pay');
+    let score = fit * 60 + (job.cat === 'be' ? 12 : 0);
+    if (payDir) { hits.push('支付、交易方向'); if (L.prefOn('pay')) score += 8; }
+    if (want.cities.includes(job.city)) { hits.push(job.city); score += 8; }
+    if (job.type === '校招' && job.max) { if (job.min >= want.pay) { hits.push('年薪 ' + want.pay + ' 万以上'); score += 8; } else if (job.max < want.pay) gaps.push('年薪低于 ' + want.pay + ' 万'); else unk.push('年薪下限不到 ' + want.pay + ' 万'); }
+    if (job.wk === '大小周') { gaps.push('大小周'); if (L.prefOn('wk')) score -= 40; }
+    if (job.wk === '未知') unk.push('作息不清楚');
+    const loose = co.facts.find(f => !f.off && /不一|没有官方/.test(f.v));
+    if (loose) unk.push(loose.k + (/不一/.test(loose.v) ? '说法不一' : '没有官方说法'));
+    rows.forEach(r => { if (r.st === 'none') gaps.push('没有「' + JP.SK[r.req.key] + '」相关经历'); });
+    const app = s.apps.find(a => a.jobId === job.id);
+    const closed = JP.D(job.dl) < JP.now();
+    const isNew = job.posted && JP.dayDiff(job.posted) === 0;
+    return { job, co, hard, pass, rows, sum, fit, score, hits, gaps, unk, app, closed, isNew, fav: s.fav.includes(job.id), skip: s.skip.includes(job.id) };
+  };
+  L.jobs = () => L.memo('jobs', () => S().ent.jobs.filter(j => j.st === 'open').concat(JP.JOBS).map(L.jobView));
+  L.jobsPass = () => L.jobs().filter(v => v.pass && !v.closed);
+  L.jobsRec = () => L.memo('rec', () => L.jobsPass().filter(v => !v.skip && !(v.app && v.app.at >= 0)).sort((a, b) => b.score - a.score).slice(0, 10));
+  L.jobsOpen = () => L.jobs().filter(v => !v.closed);
+
+  /* ── 投递进度 ───────────────────────────────────────── */
+  L.offerOpen = a => a.st === 'offer' && a.offer && !a.offer.ans;
+  L.needsYou = a => a.st === 'prep' || a.st === 'check' || (a.invite && a.invite.st === 'open') || (L.offerOpen(a) && !!a.offer.reply && !a.offer.asked);
+  /* 投递分三拨：准备中（还没投）、流程中（投了、还没结束）、已结束。首页、投递页、助手都按这个算 */
+  L.appSets = () => L.memo('appSets', () => { const all = S().apps; return { prep: all.filter(a => a.st === 'prep'), live: all.filter(a => a.st !== 'prep' && a.st !== 'end'), end: all.filter(a => a.st === 'end'), you: all.filter(a => a.st !== 'end' && L.needsYou(a)) }; });
+  L.appInfo = a => {
+    const label = a.st === 'prep' ? '准备中' : a.st === 'end' ? '已结束' : a.st === 'check' ? '待核实' : a.st === 'offer' ? (a.offer && a.offer.ans === 'yes' ? '已接受' : 'Offer') : a.st === 'wait' && a.at === 0 ? '已投递' : a.st === 'wait' && a.at === 1 ? '简历筛选' : a.st === 'wait' ? '等结果' : a.flow[a.at];
+    const beads = a.flow.map((_, i) => (a.st === 'prep' ? '' : i < a.at ? 'd' : i === a.at ? (a.st === 'offer' ? 'd' : a.st === 'wait' || a.st === 'check' ? 'w' : a.st === 'end' ? 'd' : 'c') : ''));
+    const cls = a.st === 'end' ? 'end' : L.needsYou(a) ? 'you' : a.st === 'offer' ? 'offer' : '';
+    let note = a.note;
+    if (a.st === 'wait' && a.since) { const d = -JP.dayDiff(a.since), stg = a.flow[a.at]; note = d <= 0 ? (a.at === 0 ? '今天刚投' : a.at === 1 ? '今天进入简历筛选' : stg + '今天结束，等结果') : a.at === 0 ? '投递第 ' + (d + 1) + ' 天' : a.at === 1 ? '筛选第 ' + (d + 1) + ' 天' : stg + '后第 ' + (d + 1) + ' 天'; }
+    if (a.ev && !a.ev.done && JP.D(a.ev.at) > JP.now()) note = JP.fmt.dt(a.ev.at) + ' · ' + a.ev.where;
+    if (a.ev && a.ev.moving) note = '已申请改期，等对方回复';
+    if (a.st === 'prep' && a.dl) note = JP.fmt.md(a.dl.at) + ' ' + JP.fmt.hm(a.dl.at) + ' 截止';
+    if (a.invite && a.invite.st === 'open') note = a.invite.kind === 'ai' ? 'AI 面试待完成' : a.invite.round + '待选时间';
+    return { label, beads, cls, note, stage: a.at >= 0 ? a.flow[Math.min(a.at, a.flow.length - 1)] : '' };
+  };
+  L.appsSorted = () => { const rank = a => (a.st === 'end' ? 9 : L.needsYou(a) ? 0 : a.ev && JP.D(a.ev.at) > JP.now() ? 1 : a.st === 'offer' ? 2 : a.st === 'go' ? 3 : 4); return S().apps.slice().sort((a, b) => rank(a) - rank(b) || (b.at - a.at)); };
+
+  /* ── 日程：面试、截止时间、个人日历 ──────────────────────── */
+  L.events = () => L.memo('events', () => {
+    const out = [];
+    S().apps.forEach(a => {
+      const name = L.co(a.co).name;
+      if (a.ev && a.st !== 'end') out.push({ id: 'ev_' + a.id, at: a.ev.at, dur: a.ev.dur || 45, t: name + ' ' + a.ev.t, short: a.ev.t, co: name, where: a.ev.where, kind: 'iv', appId: a.id, moving: a.ev.moving });
+      if (a.dl && a.st !== 'end' && !(a.st !== 'prep' && a.dl.t === '网申截止') && !(a.offer && a.offer.ans)) out.push({ id: 'dl_' + a.id, at: a.dl.at, t: name + ' ' + a.dl.t, short: a.dl.t, co: name, kind: 'dl', appId: a.id });
+      if (a.invite && a.invite.st === 'open' && a.invite.dl) out.push({ id: 'in_' + a.id, at: a.invite.dl, t: name + ' AI 面试截止', short: 'AI 面试截止', co: name, kind: 'dl', appId: a.id });
+    });
+    S().cal.forEach(e => out.push({ id: e.id, at: e.at, dur: e.dur, t: e.t, short: e.t, kind: 'cal' }));
+    return out.sort((a, b) => (a.at < b.at ? -1 : 1));
+  });
+  /* 同一天两场面试间隔不到一小时算冲突 */
+  L.clashes = () => {
+    const iv = L.events().filter(e => e.kind === 'iv' && !e.moving && JP.D(e.at) > JP.now()), out = [];
+    for (let i = 0; i < iv.length; i++) for (let j = i + 1; j < iv.length; j++) {
+      const a = iv[i], b = iv[j];
+      if (a.at.slice(0, 10) !== b.at.slice(0, 10)) continue;
+      const gap = Math.round((JP.D(b.at) - JP.D(a.at)) / 60000) - a.dur;
+      if (gap < 60) out.push({ a, b, gap });
+    }
+    return out;
+  };
+  L.week = off => { const n = JP.now(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) + (off || 0) * 7), ds = []; for (let i = 0; i < 7; i++) ds.push(new Date(m.getFullYear(), m.getMonth(), m.getDate() + i)); return ds; };
+  L.eventsOn = d => { const k = JP.iso(d).slice(0, 10); return L.events().filter(e => e.at.slice(0, 10) === k); };
+
+  /* ── 简历 ───────────────────────────────────────────── */
+  L.bullet = (r, b) => {
+    const x = b.c ? L.claim(b.c) : null;
+    const text = b.t || (x ? x.c.text : '');
+    const ev = b.ev || (x ? x.c.ev : 'self');
+    return { text, ev, claim: x ? x.c : null, exp: x ? x.e : null, tags: x ? x.c.tags : [] };
+  };
+  L.resumeCover = (r, job) => {
+    const cl = [];
+    /* 出自项目经历的句子用经历上已有的标签；只有手写的句子才按关键词估一个 */
+    r.items.forEach(it => it.bullets.forEach(b => { const v = L.bullet(r, b); cl.push({ id: b.id, c: b.c || '', text: v.text, ev: v.ev, tags: v.claim ? v.tags : JP.A.guessTags(v.text) }); }));
+    return L.matchOf(job, cl);
+  };
+  L.resumeCount = r => JP.sum(r.items, it => it.bullets.length);
+  L.resumeLabel = r => r.name + ' 第 ' + r.n + ' 版';
+  /* 一段经历里还没写进这版简历的描述 */
+  L.unusedClaims = (r, expId) => { const e = L.exp(expId); if (!e) return []; const used = {}; r.items.forEach(it => it.bullets.forEach(b => { if (b.c) used[b.c] = 1; })); return e.claims.filter(c => c.ok && !used[c.id]); };
+  L.expRel = (e, job) => { const cl = e.claims.filter(c => c.ok).map(c => ({ id: c.id, ev: c.ev, tags: c.tags })); return L.matchOf(job, cl).filter(x => x.st !== 'none').length; };
+
+  /* 这个岗位做完的模拟面试。企业的正式 AI 面试不算在内。 */
+  L.mocksOf = appId => S().mocks.filter(m => m.appId === appId && m.done && m.kind === 'mock');
+  L.formalOf = appId => S().mocks.find(m => m.appId === appId && m.done && m.kind === 'formal');
+
+  /* ── 岗位工作区：五个步骤各自的状态 ─────────────────────── */
+  L.wsStale = a => { const j = L.job(a.jobId); return a.at < 0 && !!a.ws.sig && a.ws.sig !== L.sigOf(j, L.myClaims()); };
+  L.wsSteps = a => {
+    const job = L.job(a.jobId), r = L.resume(a.resume), sent = a.at >= 0, mocks = L.mocksOf(a.id);
+    const sum = L.matchSum(L.matchOf(job, L.myClaims()));
+    const out = [];
+    out.push({ k: 'match', t: '匹配分析', ic: 'list-checks', st: !a.ws.sig ? 'you' : L.wsStale(a) ? 'warn' : 'done', out: sum.ok + ' 条有材料证明', sub: [sum.self && sum.self + ' 条仅本人描述', sum.check && sum.check + ' 条待面试核实', sum.none && sum.none + ' 条暂无相关经历'].filter(Boolean).join('，'), hint: L.wsStale(a) ? '项目经历更新后，结果变了' : '' });
+    const pend = r ? r.pending.length : 0;
+    out.push({ k: 'resume', t: '定制简历', ic: 'file-text', st: !r ? 'idle' : sent || r.locked ? 'done' : 'you', out: r ? '第 ' + r.n + ' 版' : '还没有', sub: !r ? '' : sent ? '投的是这一版' : r.locked ? '已定稿' : pend ? pend + ' 处修改等你确认' : '未定稿', hint: '' });
+    out.push({ k: 'submit', t: '投递', ic: 'paper-plane-tilt', st: sent ? 'done' : r && r.locked ? 'you' : 'idle', out: sent ? JP.fmt.md(a.sentAt || a.tl[0].at) + '已投递' : '还没投', sub: sent ? (a.share && a.share.full.length ? '附了 ' + a.share.full.length + ' 段经历的材料' : JP.SRC[a.src] + '记录') : r && r.locked ? '简历已定稿，可以投了' : '简历定稿后可以投', hint: '' });
+    const next = a.ev && !a.ev.done && JP.D(a.ev.at) > JP.now() ? a.ev : null, inv = a.invite && a.invite.st === 'open' ? a.invite : null;
+    /* 笔试这类要在截止前自己完成的环节 */
+    const todo = !inv && !next && a.st === 'go' && a.dl && JP.D(a.dl.at) > JP.now() && a.dl.t !== '网申截止' ? a.dl : null;
+    const stg = sent ? a.flow[a.at] : '';
+    const prepSt = inv || next || todo ? 'you' : a.st === 'end' || a.st === 'offer' ? 'done' : !sent ? (mocks.length ? 'done' : 'idle') : 'wait';
+    const prepOut = inv ? (inv.kind === 'ai' ? 'AI 面试待完成' : inv.round + '待选时间') : next ? next.t + ' · ' + JP.fmt.dt(next.at) : todo ? stg + ' · ' + JP.fmt.dt(todo.at) + ' 前完成' : a.st === 'end' ? '流程已结束' : a.st === 'offer' ? '面试已全部结束' : !sent ? '可以先练' : a.st === 'check' ? '结果待核实' : a.st === 'wait' && /面|笔试/.test(stg) ? stg + '已结束，等结果' : a.ev && a.ev.moving ? '已申请改期，等对方回复' : '等企业安排';
+    out.push({ k: 'prep', t: '面试准备', ic: 'chats-circle', st: prepSt, out: prepOut, sub: mocks.length ? '练过 ' + mocks.length + ' 次模拟面试' : sent && (a.st === 'end' || a.st === 'offer') ? '' : '还没练过', hint: '' });
+    const rv = (a.ws.reviews || []).length, fb = (a.ws.feedback || []).length;
+    const pastIv = a.flow.slice(0, Math.max(0, a.st === 'end' || a.st === 'offer' ? a.at + 1 : a.at)).filter(x => /面/.test(x)).length;
+    out.push({ k: 'review', t: '复盘', ic: 'arrows-clockwise', st: rv || fb ? (pastIv > rv ? 'you' : 'done') : pastIv ? 'you' : 'idle', out: rv ? rv + ' 场已复盘' : pastIv ? pastIv + ' 场面试还没复盘' : '面试后再来', sub: fb ? '收到 ' + fb + ' 条企业反馈' : '', hint: '' });
+    return out;
+  };
+  /* 这个岗位现在该做哪一步 */
+  L.wsNext = a => { const st = L.wsSteps(a); return st.find(x => x.st === 'warn') || st.find(x => x.st === 'you') || null; };
+  JP.WS_ST = { done: '已完成', you: '轮到你', wait: '等企业', idle: '未开始', warn: '有变化' };
+
+  /* ── 待办：全部从当前数据推出来，不单独存 ───────────────────── */
+  L.todos = () => L.memo('todos', () => {
+    const s = S(), out = [];
+    const push = o => { o.later = !!s.snooze[o.key]; o.title = JP.sp(o.title); out.push(o); };
+    L.clashes().forEach(c => push({ key: 'clash:' + c.a.id + c.b.id, type: 'clash', small: '日程冲突', title: JP.fmt.day(c.a.at) + '两场面试只隔 ' + c.gap + ' 分钟', due: c.a.at, dueT: JP.fmt.day(c.a.at), out: true, c }));
+    s.apps.forEach(a => {
+      const name = L.jobName(L.job(a.jobId));
+      if (a.invite && a.invite.st === 'open') push({ key: 'inv:' + a.id + a.invite.kind, type: 'invite', small: a.invite.kind === 'ai' ? '面试邀请' : '面试安排', title: name, due: a.invite.dl || a.invite.at, dueT: a.invite.dl ? JP.fmt.day(a.invite.dl) + '前完成' : '', hot: true, out: true, a });
+      if (a.st === 'prep') {
+        const r = L.resume(a.resume), step = L.wsNext(a);
+        push({ key: 'prep:' + a.id, type: 'prep', small: !r ? '准备中' : r.pending.length ? '简历待确认' : r.locked ? '投递确认' : '简历待定稿', title: name, due: a.dl && a.dl.at, dueT: a.dl ? JP.fmt.left(a.dl.at) : '', hot: a.dl && JP.dayDiff(a.dl.at) <= 3, out: !!(r && r.locked), a, r, step });
+      }
+      if (a.st === 'check' && a.mail) push({ key: 'verify:' + a.id, type: 'verify', small: '结果待核实', title: L.co(a.co).name + ' · 有一封像是结果通知的邮件', due: '', a });
+      if (L.offerOpen(a) && a.offer.reply) push({ key: 'offer:' + a.id, type: 'offer', small: 'Offer 答复', title: L.co(a.co).name + '的 Offer 要在 ' + JP.fmt.md(a.offer.reply) + '前答复', due: a.offer.reply, dueT: JP.fmt.left(a.offer.reply), out: true, a });
+      if (a.supp && a.supp.some(x => !x.sent && !x.skip)) push({ key: 'supp:' + a.id, type: 'supp', small: '补充材料', title: '要把新材料同步给' + L.co(a.co).name + '吗', due: '', out: true, a });
+      if (a.ws.feedback && a.ws.feedback.some(f => !f.read)) push({ key: 'fb:' + a.id, type: 'feedback', small: '企业反馈', title: L.co(a.co).name + '发来了面试反馈', due: '', a });
+    });
+    s.exps.forEach(e => { const cs = e.claims.filter(c => !c.ok); if (cs.length) push({ key: 'claims:' + e.id, type: 'claims', small: '经历确认', title: e.name + ' · 新整理出 ' + cs.length + ' 条经历描述', due: '', e, cs }); });
+    s.vis.reqs.filter(q => q.st === 'open').forEach(q => { const e = q.exp && L.exp(q.exp); push({ key: 'acc:' + q.id, type: 'access', small: '查看申请', title: q.co + (e ? '想看「' + e.name + '」的材料' : '想看你的项目材料'), due: '', out: true, q }); });
+    s.vis.invites.filter(q => q.st === 'open').forEach(q => push({ key: 'tinv:' + q.id, type: 'tinvite', small: '投递邀请', title: q.co + '邀请你投递「' + q.job + '」', due: '', q }));
+    s.prefs.filter(p => p.st === 'ask').forEach(p => push({ key: 'pref:' + p.id, type: 'pref', small: '偏好确认 · 不急', title: '要记住「' + p.t + '」吗', due: '', p }));
+    const rank = o => (o.later ? 9e15 : 0) + (o.due ? JP.D(o.due).getTime() : 8e15 + ({ claims: 1, access: 2, verify: 0, supp: 0, feedback: 0, tinvite: 3, pref: 5 })[o.type] || 0);
+    return out.sort((a, b) => rank(a) - rank(b));
+  });
+  L.todosOpen = () => L.todos().filter(t => !t.later);
+
+  /* ── 成长：每项能力的材料情况和面试表现 ───────────────────── */
+  L.skills = () => L.memo('skills', () => {
+    const s = S(), by = {};
+    const get = k => by[k] || (by[k] = { key: k, ok: 0, self: 0, turns: [], need: 0, jobs: [] });
+    L.myClaims().forEach(c => c.tags.forEach(t => { if (JP.SK[t]) get(t)[c.ev === 'ok' ? 'ok' : 'self']++; }));
+    s.mocks.filter(m => m.done && m.kind === 'mock').forEach(m => m.qs.forEach(q => { if (q.key && JP.SK[q.key]) q.turns.forEach(t => { if (t.g) get(q.key).turns.push({ at: m.at, g: t.g, m: m.id }); }); }));
+    /* 意向职位：推荐的和已经在走流程的 */
+    const target = L.jobsRec().map(v => v.job).concat(s.apps.filter(a => a.st !== 'end').map(a => L.job(a.jobId)));
+    const seen = {};
+    target.forEach(j => { if (!j || seen[j.id]) return; seen[j.id] = 1; j.reqs.forEach(r => { const o = get(r.key === 'go' ? 'go' : r.key); o.need++; o.jobs.push(j.id); }); });
+    return { list: Object.values(by).filter(o => JP.SK[o.key]).sort((a, b) => b.need - a.need || b.ok - a.ok), total: Object.keys(seen).length };
+  });
+  L.skillState = o => (o.ok ? 'ok' : o.self ? 'self' : 'none');
+
+  /* ── 企业端 ─────────────────────────────────────────── */
+  L.candsOf = jobId => S().ent.cands.filter(c => !jobId || c.jobId === jobId);
+  L.stageCount = jobId => { const o = { all: 0, live: 0 }; Object.keys(JP.STG).forEach(k => { o[k] = 0; }); L.candsOf(jobId).forEach(c => { o[c.stage]++; o.all++; if (JP.STG_ORDER.includes(c.stage)) o.live++; }); return o; };
+  L.candMatch = c => L.matchOf(L.job(c.jobId), L.candClaims(c));
+  /* 这位候选人现在等谁做什么 */
+  L.candTurn = c => {
+    const s = c.stage, sub = c.sub;
+    if (s === 'screen') return { who: 'hr', t: '待初筛' };
+    if (s === 'mgr') return { who: 'mgr', t: '待用人经理筛选' };
+    if (s === 'out') return c.out && c.out.notice && !c.out.notice.sent ? { who: 'hr', t: '淘汰通知待发送' } : { who: '', t: '已淘汰' };
+    if (s === 'quit') return { who: '', t: c.offer && c.offer.st === 'no' ? '候选人放弃了 Offer' : '候选人已撤回' };
+    if (s === 'hired') return { who: '', t: '已接受 Offer' };
+    if (s === 'offer') return sub === 'draft' ? { who: 'hr', t: 'Offer 待发送' } : { who: 'cand', t: 'Offer 已发出，等答复' };
+    if (sub === 'plan') return { who: 'itv', t: '面试方案待确认' };
+    if (sub === 'invite') return { who: 'hr', t: '面试邀请待发送' };
+    if (sub === 'invited') return { who: 'cand', t: '已邀请，等候选人作答' };
+    if (sub === 'report') return { who: 'itv', t: 'AI 面试报告待复核' };
+    if (sub === 'decide') return { who: 'mgr', t: JP.STG[s].t + '后待决定' };
+    if (sub === 'notify') return { who: 'hr', t: JP.STG[s].t + '通知待发送' };
+    if (sub === 'slot') return { who: 'cand', t: '等候选人选时间' };
+    if (sub === 'eval') return { who: s === 'hr' ? 'hr' : 'itv', t: '面试评价待填写' };
+    const iv = s === 'r2' ? c.r2 : s === 'hr' ? c.hrIv : null;
+    if (iv && iv.at) return JP.D(iv.at) > JP.now() ? { who: '', t: JP.STG[s].t + '已约 ' + JP.fmt.dt(iv.at) } : { who: s === 'hr' ? 'hr' : 'itv', t: '面试评价待填写' };
+    return { who: JP.STG[s].who, t: JP.STG[s].t };
+  };
+  /* 同事的提醒：只在这位候选人还停在被提醒的那一步时有效 */
+  L.remindOf = c => { const r = c.remind; if (!r) return null; const t = L.candTurn(c); return r.t === t.t && r.to === t.who ? r : null; };
+  L.remindT = r => L.who(r.by) + '提醒你处理';
+  L.eTodos = role => {
+    const s = S().ent, out = [], jobs = s.jobs;
+    const cnt = (jobId, f) => L.candsOf(jobId).filter(f);
+    const add = (t, sub, go, n, ic, c) => { const r = c && L.remindOf(c); out.push({ key: go + t, t: JP.sp(t), sub: r && r.to === role ? [sub, L.remindT(r)].filter(Boolean).join(' · ') : sub, go, n: n || 0, ic: ic || 'user-list', nudge: !!(r && r.to === role) }); };
+    jobs.forEach(j => {
+      const jn = j.short || j.title;
+      if (role === 'hr') {
+        if (j.st === 'draft') { const left = j.reqs.filter(r => !r.ok).length; if (!left && j.okMgr) add('「' + jn + '」可以发布了', '任职要求已确认，JD 已生成', '/e/jobs/' + j.id + '/edit', 1, 'megaphone'); }
+        const a = cnt(j.id, c => c.stage === 'screen'); if (a.length) add(a.length + ' 份简历待初筛', jn, '/e/cands?job=' + j.id + '&stage=screen', a.length);
+        cnt(j.id, c => L.candTurn(c).who === 'hr' && c.stage !== 'screen').forEach(c => add(c.name + ' · ' + L.candTurn(c).t, jn, '/e/cands/' + c.id, 1, c.stage === 'out' ? 'envelope-simple' : 'paper-plane-tilt', c));
+      }
+      if (role === 'mgr') {
+        if (j.st === 'draft') { const left = j.reqs.filter(r => !r.ok).length; if (left) add('「' + jn + '」有 ' + left + ' 条任职要求待确认', '助手按你写的工作内容起草的', '/e/jobs/' + j.id + '/edit', left, 'list-checks'); else if (!j.okMgr) add('「' + jn + '」的 JD 待你确认', '', '/e/jobs/' + j.id + '/edit', 1, 'list-checks'); }
+        const a = cnt(j.id, c => c.stage === 'mgr'); if (a.length) add(a.length + ' 位候选人待筛选', jn, '/e/cands?job=' + j.id + '&stage=mgr', a.length);
+        cnt(j.id, c => c.sub === 'decide').forEach(c => add(c.name + ' · ' + L.candTurn(c).t, jn, '/e/cands/' + c.id, 1, 'gavel', c));
+      }
+      if (role === 'itv') {
+        cnt(j.id, c => L.candTurn(c).who === 'itv').forEach(c => add(c.name + ' · ' + L.candTurn(c).t, jn, c.sub === 'plan' ? '/e/iv/plan/' + c.id : c.sub === 'report' ? '/e/iv/report/' + c.id : '/e/cands/' + c.id, 1, c.sub === 'plan' ? 'list-checks' : 'clipboard-text', c));
+      }
+    });
+    if (role === 'mgr') { const n = s.review.finds.filter(f => f.st === 'open').length; if (n) add('上一轮复盘有 ' + n + ' 条建议待确认', s.review.job, '/e/data?tab=review', n, 'arrows-clockwise'); }
+    if (role === 'hr') { const n = s.treqs.filter(q => q.st === 'ok' && !q.seen).length; if (n) add(n + ' 位人才同意了查看申请', '人才搜索', '/e/talent?tab=req', n, 'users-three'); }
+    return out;
+  };
+  L.eTodoCount = role => L.eTodos(role).length;
+  /* 企业端的面试日程 */
+  L.eEvents = () => {
+    const out = [];
+    S().ent.cands.forEach(c => {
+      const j = L.job(c.jobId), jn = j.short || j.title;
+      if (c.r2 && c.r2.at && JP.STG_ORDER.indexOf(c.stage) >= 3 && c.stage !== 'out') out.push({ id: 'r2' + c.id, at: c.r2.at, t: '二面', c, jn, by: c.r2.by, where: c.r2.where, done: !!c.r2.eval });
+      if (c.hrIv && c.hrIv.at) out.push({ id: 'hr' + c.id, at: c.hrIv.at, t: 'HR 面', c, jn, by: 'hr', where: c.hrIv.where, done: !!c.hrIv.done });
+      if (c.stage === 'ai' && c.sub === 'invited' && c.iv && c.iv.invite) out.push({ id: 'ai' + c.id, at: c.iv.invite.dl || c.iv.invite.at, t: 'AI 面试截止', c, jn, by: '', where: '线上', ai: true });
+    });
+    return out.sort((a, b) => (a.at < b.at ? -1 : 1));
+  };
+  /* 招聘数据：各环节人数、通过率、平均停留天数，都从候选人的记录里算 */
+  L.funnel = jobId => {
+    const cs = L.candsOf(jobId), rows = [];
+    JP.STG_ORDER.forEach((k, i) => {
+      const reached = cs.filter(c => c.hist.some(h => h.s === k));
+      const passed = cs.filter(c => c.hist.some(h => h.s === JP.STG_ORDER[i + 1]) || (k === 'offer' && c.stage === 'hired'));
+      const days = reached.map(c => { const a = c.hist.find(h => h.s === k), b = c.hist.find(h => h.s === JP.STG_ORDER[i + 1]); const end = b ? JP.D(b.at) : c.stage === 'out' && c.out && c.out.stage === k ? JP.D(c.out.at) : c.stage === k ? JP.now() : null; return end ? (end - JP.D(a.at)) / 86400000 : null; }).filter(x => x !== null);
+      rows.push({ k, t: JP.STG[k].t, n: reached.length, now: cs.filter(c => c.stage === k).length, pass: passed.length, rate: reached.length ? passed.length / reached.length : 0, days: days.length ? JP.sum(days) / days.length : 0 });
+    });
+    return rows;
+  };
+  /* 人才搜索里的求职者：一批固定生成的，加上公开了简历的小刘。生成的这批不随操作变化，只算一次 */
+  let TAL = null;
+  L.genTalents = () => {
+    if (TAL) return TAL;
+    const r = JP.rng(4242), out = [], used = {};
+    const extra = ['mq', 'cache', 'test', 'llm', 'obs'];
+    for (let i = 1; i <= 26; i++) {
+      let name; do { name = JP.pick(r, JP.NAMES.sur) + JP.pick(r, JP.NAMES.given); } while (used[name]); used[name] = 1;
+      const sc = JP.pick(r, JP.SCHOOLS), level = r() < 0.25 ? 1 : r() < 0.6 ? 2 : 3, grad = r() < 0.7 ? 2027 : 2028, lv = r() < 0.3 ? 0.35 : r() < 0.6 ? 0.65 : 0.9, isData = r() < 0.2;
+      const ts = JP.shuffle(r, JP.PROJ_T.filter(t => (t.b[0][0] === 'data') === isData)).slice(0, isData ? 2 : 2 + Math.floor(r() * 2)), skm = {};
+      const exps = ts.map(t => { const b = JP.shuffle(r, t.b).slice(0, 3).map(x => ({ key: x[0], ev: x[2] && r() < lv ? 'ok' : 'self', t: x[1] + '。', srcName: x[2] })); b.forEach(x => { skm[x.key] = skm[x.key] === 'ok' || x.ev === 'ok' ? 'ok' : 'self'; }); return { name: t.name, one: b[0].t, key: b[0].key, ev: b.some(x => x.ev === 'ok') ? 'ok' : 'self', srcName: (b.find(x => x.ev === 'ok') || {}).srcName || '' }; });
+      JP.shuffle(r, extra).slice(0, Math.floor(r() * 2)).forEach(k => { skm[k] = 'self'; });
+      out.push({ id: 'tl' + i, name, sch: sc[0], tier: sc[1], deg: r() < 0.4 ? '硕士' : '本科', grad, major: JP.pick(r, JP.MAJORS), dir: isData ? '数据开发' : r() < 0.85 ? '后端开发' : '测试开发', cities: JP.shuffle(r, ['上海', '杭州', '苏州', '南京', '北京', '深圳']).slice(0, 2), level, sk: Object.keys(skm).map(k => ({ key: k, ev: skm[k] })), exps, active: 1 + Math.floor(r() * 9) });
+    }
+    return (TAL = out);
+  };
+  L.talents = () => L.memo('talents', () => {
+    const out = L.genTalents().slice();
+    const s = S(), p = s.profile;
+    if (s.vis.on) {
+      const skm = {};
+      L.myClaims().forEach(c => { const e = L.exp(c.exp); if (s.vis.hide.includes(e.id)) return; c.tags.forEach(t => { if (JP.SK[t] && t !== 'oss' && t !== 'pay') skm[t] = skm[t] === 'ok' || c.ev === 'ok' ? 'ok' : 'self'; }); });
+      out.unshift({ id: 'me', me: true, name: p.name, sch: p.edu[0].school, tier: p.edu[0].tier, deg: p.deg, grad: p.grad, major: p.edu[0].major, dir: p.want.dir, cities: p.want.cities, level: s.vis.level, active: 0,
+        sk: Object.keys(skm).map(k => ({ key: k, ev: skm[k] })),
+        exps: s.exps.filter(e => !s.vis.hide.includes(e.id) && e.claims.some(c => c.ok)).map(e => { const c = e.claims.filter(x => x.ok).sort((a, b) => (a.ev === 'ok' ? 0 : 1) - (b.ev === 'ok' ? 0 : 1))[0]; return { id: e.id, name: e.name, one: e.sum, key: c.tags[0], ev: e.claims.some(x => x.ok && x.ev === 'ok') ? 'ok' : 'self', srcName: '' }; }) });
+    }
+    return out;
+  });
+  L.talent = id => JP.by(L.talents(), id);
+  /* 这位人才，企业现在能看到哪一档：1 基本信息，2 简历摘要，3 完整项目材料 */
+  L.talentSee = t => { const q = S().ent.treqs.find(x => x.tid === t.id && x.st === 'ok'); return q ? 3 : Math.min(t.level, 2); };
+  L.maskName = t => t.name[0] + '同学';
+})();

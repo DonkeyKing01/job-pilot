@@ -1,0 +1,31 @@
+JobPilot 原型用到的第三方内容。各自的许可全文在同一目录下。
+
+assets/vendor/htm-preact.js
+  htm 3.1.1 的 preact/standalone 版本，里面带有 Preact 10。原样使用，没有改动。
+  htm：Apache License 2.0，Copyright 2018 Google Inc.，见 htm-Apache-2.0.txt
+  Preact：MIT License，Copyright (c) 2015-present Jason Miller，见 preact-MIT.txt
+  https://github.com/developit/htm
+  https://github.com/preactjs/preact
+
+assets/icons.js，以及仓库里的 tools/icons/
+  Phosphor Icons 2.1.1 的 bold 和 fill 两套图标，原样使用。
+  MIT License，Copyright (c) 2023 Phosphor Icons，见 phosphor-icons-MIT.txt
+  https://github.com/phosphor-icons/core
+
+assets/fonts/SmileySans.woff2
+  得意黑 Smiley Sans 2.0.1 的子集，只保留了页面上用到的字。
+  原字体保留了 Smiley 和「得意黑」这两个名字，修改过的版本不能沿用，所以这个子集的内部字体名是 JobPilot Display。
+  SIL Open Font License 1.1，见 smiley-sans-OFL.txt
+  Copyright (c) 2022--2024, atelierAnchor <https://atelier-anchor.com>, with Reserved Font Name <Smiley> and <得意黑>.
+  https://github.com/atelier-anchor/smiley-sans
+
+assets/fonts/NotoSansSC.woff2
+  Noto Sans SC 的子集，只保留了页面上用到的字。
+  SIL Open Font License 1.1，见 noto-sans-sc-OFL.txt
+  Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+  https://github.com/notofonts/noto-cjk
+
+assets/fonts/GeistMono.woff2
+  Geist Mono 1.701 的拉丁字符部分，原样使用。
+  SIL Open Font License 1.1，见 geist-mono-OFL.txt
+  Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)

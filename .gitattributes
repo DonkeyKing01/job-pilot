@@ -1,0 +1,7 @@
+# 文本文件统一用 LF 换行，Windows 和 Mac 之间不会因为换行符产生无关的改动
+* text=auto eol=lf
+
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.pdf binary

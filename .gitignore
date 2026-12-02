@@ -1,0 +1,15 @@
+# 检查脚本运行时的临时文件。截图也建议存到这个目录下，比如 --shot=tools/.tmp/shots
+tools/.tmp/
+
+# Python、Node
+__pycache__/
+*.pyc
+node_modules/
+
+# 系统和编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
