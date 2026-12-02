@@ -12,20 +12,36 @@ assets/icons.js，以及仓库里的 tools/icons/
   MIT License，Copyright (c) 2023 Phosphor Icons，见 phosphor-icons-MIT.txt
   https://github.com/phosphor-icons/core
 
-assets/fonts/SmileySans.woff2
-  得意黑 Smiley Sans 2.0.1 的子集，只保留了页面上用到的字。
-  原字体保留了 Smiley 和「得意黑」这两个名字，修改过的版本不能沿用，所以这个子集的内部字体名是 JobPilot Display。
+字体
+
+  assets/fonts/ 下的 woff2 是给网页用的，不能安装到系统里。
+  要在 Figma、PPT 这类软件里用同样的字体，从下面各自的地址下载 TTF 或 OTF 安装。
+
+assets/fonts/full/SmileySans-Oblique.ttf.woff2
+  得意黑 Smiley Sans 2.0.1 的完整字体。官方发布包里的文件，原样使用。
   SIL Open Font License 1.1，见 smiley-sans-OFL.txt
   Copyright (c) 2022--2024, atelierAnchor <https://atelier-anchor.com>, with Reserved Font Name <Smiley> and <得意黑>.
-  https://github.com/atelier-anchor/smiley-sans
+  https://github.com/atelier-anchor/smiley-sans/releases/tag/v2.0.1
+  SHA-256：731F22973349404B15A88A99EF3B5DD4104C0965C23B7E485C1F11E84FEA99E2
 
-assets/fonts/NotoSansSC.woff2
-  Noto Sans SC 的子集，只保留了页面上用到的字。
+assets/fonts/SmileySans.woff2
+  从上面的完整字体里裁出来的子集，只保留了页面上用到的字，由 tools/fonts.py 生成。
+  原字体保留了 Smiley 和「得意黑」这两个名字，修改过的版本不能沿用，所以这个子集的内部字体名是 JobPilot Display。
+  许可和版权同上。
+
+assets/fonts/full/NotoSansSC-VF.woff2
+  Noto Sans SC 2.004 的完整字体（可变字重）。由官方的 NotoSansSC-VF.ttf 压缩成 woff2，字形没有改动。
   SIL Open Font License 1.1，见 noto-sans-sc-OFL.txt
   Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
-  https://github.com/notofonts/noto-cjk
+  https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/Variable/TTF/Subset/NotoSansSC-VF.ttf
+  官方 TTF 的 SHA-256：D68BAFCB48A2707749396AA12BBBD833CB70401F3A9A689FD2902C7E0D295964
+
+assets/fonts/NotoSansSC.woff2
+  从上面的完整字体里裁出来的子集，只保留了页面上用到的字，由 tools/fonts.py 生成。
+  许可和版权同上。
 
 assets/fonts/GeistMono.woff2
   Geist Mono 1.701 的拉丁字符部分，原样使用。
   SIL Open Font License 1.1，见 geist-mono-OFL.txt
   Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
+  https://github.com/vercel/geist-font

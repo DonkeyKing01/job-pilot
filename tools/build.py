@@ -6,6 +6,7 @@
 #   - 用了新的图标（比如 <${Ic} n="..." /> 里出现了新名字），不跑的话页面上会缺这个图标
 #   - 新增或删除了 prototype/js/ 下的文件，不跑的话 index.html 不会加载它
 #   - 准备发布之前。index.html 里每个文件后面的 ?v= 会跟着内容变，浏览器不会用到旧缓存
+#     （发布前更建议跑 python tools/fonts.py：它先按现在的文案重新裁剪字体，最后会跑这个脚本）
 # 只改已有文件的内容、本地双击 index.html 看效果，不用跑。
 # 合并分支时 index.html 或 assets/icons.js 冲突了，不用手动解：先把 js 里的冲突解完，再跑一次这个脚本。
 #
@@ -14,8 +15,8 @@
 # 最后一种是给「名字要运行时才拼出来」的情况用的，把可能用到的名字列在注释里。
 # 用到的图标 SVG 都放在 tools/icons/ 里，一起提交。这里没有的会从 jsDelivr 下载一次存进来。
 #
-# assets/fonts/ 里的字体是按页面上出现过的字裁出来的子集，不由这个脚本生成。
-# 文案里新出现的字在重新裁剪之前会用系统字体显示，不影响使用。
+# assets/fonts/ 里的字体和 assets/fonts.css 不由这个脚本生成，见 tools/fonts.py。
+# 文案里新出现的字不用特别处理：小字体里没有的字，页面会自动用 assets/fonts/full/ 里的完整字体显示。
 #
 # 只用到 Python 3 标准库。
 import glob, hashlib, os, re, sys, time, urllib.error, urllib.request
@@ -108,6 +109,10 @@ if new_missing:
 pages = sorted(k for k in src if k not in ORDER)
 order = ORDER + [p for p in pages if p.startswith("s-")] + [p for p in pages if p.startswith("e-")] + [p for p in pages if not p.startswith(("s-", "e-"))]
 css = read(os.path.join(ROOT, "assets", "app.css"))
+fonts_css = os.path.join(ROOT, "assets", "fonts.css")
+if not os.path.exists(fonts_css):
+    sys.exit("缺少 prototype/assets/fonts.css。从仓库里恢复这个文件，或者运行 python tools/fonts.py 重新生成。")
+fonts = read(fonts_css)
 h = lambda t: hashlib.md5(t.encode("utf-8")).hexdigest()[:8]
 tags = "\n".join('<script src="js/%s.js?v=%s"></script>' % (k, h(src[k])) for k in order)
 html = """<!doctype html>
@@ -118,6 +123,7 @@ html = """<!doctype html>
 <meta name="robots" content="noindex">
 <title>JobPilot</title>
 <link rel="icon" href="data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%%3E%%3Crect x='5' y='5' width='54' height='54' rx='16' fill='%%23FFE14D' stroke='%%2316201B' stroke-width='5'/%%3E%%3Cpath d='M46 18 18 28l11 5 5 11z' fill='none' stroke='%%2316201B' stroke-width='5' stroke-linejoin='round'/%%3E%%3C/svg%%3E">
+<link rel="stylesheet" href="assets/fonts.css?v=%s">
 <link rel="stylesheet" href="assets/app.css?v=%s">
 </head>
 <body>
@@ -128,6 +134,6 @@ html = """<!doctype html>
 <script>JP.start();</script>
 </body>
 </html>
-""" % (h(css), h(icons_js), tags)
+""" % (h(fonts), h(css), h(icons_js), tags)
 open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8", newline="\n").write(html)
 print("index.html：%d 个脚本，js %.0f KB，css %.0f KB" % (len(order), sum(len(v.encode("utf-8")) for v in src.values()) / 1024, len(css.encode("utf-8")) / 1024))

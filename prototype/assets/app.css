@@ -1,18 +1,17 @@
 /* JobPilot 原型 · 样式
    一套系统，两档音量：求职者端是完整音量；企业端在根节点加 .ent，调低线宽、去掉展示字和大部分彩色底。
    颜色的含义是固定的：柠黄=轮到你，薄荷=完成或有材料证明，天蓝=日程或等对方，珊瑚=截止或提醒。 */
-@font-face{font-family:"JP Sans";src:url("fonts/NotoSansSC.woff2") format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"JP Smiley";src:url("fonts/SmileySans.woff2") format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"JP Geist Mono";src:url("fonts/GeistMono.woff2") format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0020-007E}
+/* 字体声明在 assets/fonts.css。"JP Sans"、"JP Smiley" 是按页面用到的字裁出来的小字体；
+   名字后面带 Full 的是同一套字体的完整版，只有出现了小字体里没有的字才会加载。 */
 
 :root{
   --bg:#E7EEE5; --panel:#F2F6F0; --card:#FFFFFF; --ink:#16201B; --ink-2:#47524C; --ink-3:#66716B; --hair:#C6D0C5; --line:#DAE2D8;
   --lemon:#FFE14D; --lemon-2:#FFF5BF; --mint:#A6E8BC; --mint-2:#E0F7E7; --mint-ink:#1E6B3C;
   --coral:#FF8F73; --coral-2:#FFE3DA; --coral-ink:#A93216; --sky:#BBD9FF; --sky-2:#E6F1FF; --sky-ink:#1F4E8C;
   --bw:2px; --pop:3px 3px 0 var(--ink); --pop-s:2px 2px 0 var(--ink); --r:16px; --r-s:12px; --r-xs:8px;
-  --ui:"JP Sans","Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
-  --dsp:"JP Smiley",var(--ui);
-  --mono:"JP Geist Mono","JP Sans","Noto Sans SC",ui-monospace,Consolas,monospace;
+  --ui:"JP Sans","JP Sans Full","Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --dsp:"JP Smiley","JP Smiley Full",var(--ui);
+  --mono:"JP Geist Mono","JP Sans","JP Sans Full","Noto Sans SC",ui-monospace,Consolas,monospace;
 }
 .ent{--bg:#E6EBF1; --panel:#F3F5F8; --hair:#BCC6D2; --line:#D8DEE7; --bw:1.5px; --pop:2px 2px 0 var(--ink); --r:12px; --r-s:10px}
 
