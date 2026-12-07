@@ -36,7 +36,7 @@
     const n = evCount(e), cur = sel && L.file(e, sel.f), used = JP.S.resumes.filter(r => r.items.some(it => it.exp === id) && L.versOf(r.base)[0].id === r.id), sure = e.claims.filter(c => !c.ok && !c.guess);
     const show = c => { if (c.src) setSel({ f: c.src.f, q: c.src.q, c: c.id }); else JP.showSrc(c.id); };
     return html`<${Page}>
-      <${PageHead} back=${'/s/resume?tab=exp'} crumb=${[['简历', '/s/resume'], ['个人经历', '/s/resume?tab=exp'], [e.name]]} title=${html`<${EditLine} v=${e.name} on=${t => A.expSet(id, { name: t })} ph="经历名称" />`}
+      <${PageHead} back=${'/s/resume?tab=exp'} crumb=${[['我的', '/s/resume'], ['个人经历', '/s/resume?tab=exp'], [e.name]]} title=${html`<${EditLine} v=${e.name} on=${t => A.expSet(id, { name: t })} ph="经历名称" />`}
         sub=${html`<${Tag} c=${e.kind === 'intern' ? 'sky' : 'plain'}>${e.type}<//>　<${EditLine} v=${e.role} on=${t => A.expSet(id, { role: t })} ph="你的角色" />　<${EditLine} v=${e.time} on=${t => A.expSet(id, { time: t })} ph="起止时间" />`}>
         <button type="button" class="ibtn bd" aria-label="更多" onClick=${ev => JP.menuList(ev, [{ ic: 'trash', t: '删除这段经历', sub: '没定稿的简历里也会一起去掉', do: () => JP.confirm({ title: '删除「' + e.name + '」', body: '这段经历的描述和材料都会删掉。已经定稿和投递的简历不受影响。', ok: '删除', k: 'd', on: () => { A.expDel(id); JP.go('/s/resume?tab=exp'); } }) }])}><${Ic} n="dots-three" /></button><//>
       <div class="cols">
@@ -70,7 +70,7 @@
     const two = plan.length > 1, made = (b.into || []).map(x => L.exp(x)).filter(Boolean), steps = ['读取 ' + b.files.length + ' 个文件', '按内容分组', '提取每段经历里你做了什么', '给每句话标上出处'];
     const gname = g => (groups[g][0].name.split('/')[0]);
     return html`<${Page} narrow=${true}>
-      <${PageHead} back=${'/s/resume?tab=assets'} crumb=${[['简历', '/s/resume'], ['素材库', '/s/resume?tab=assets'], ['整理材料']]} title=${'整理「' + b.name + '」'} sub=${b.files.length + ' 个文件，' + JP.fmt.agoX(b.at) + '上传'} />
+      <${PageHead} back=${'/s/resume?tab=assets'} crumb=${[['我的', '/s/resume'], ['素材库', '/s/resume?tab=assets'], ['整理材料']]} title=${'整理「' + b.name + '」'} sub=${b.files.length + ' 个文件，' + JP.fmt.agoX(b.at) + '上传'} />
       <div class="card pad"><div class="g2 stack0">${Object.keys(groups).map(g => html`<div>${two ? html`<p class="b sm">${gname(g)}</p>` : null}${groups[g].map(f => html`<div class="file" style="cursor:default"><${Ic} n=${UI.fileIc(f.type)} c="m" /><span class="mono grow">${two ? f.name.split('/').slice(1).join('/') : f.name}</span><small>${f.size}</small></div>`)}</div>`)}</div></div>
       ${b.st === 'done' ? html`<div class="card pad"><div class="row"><${Ic} n="check-circle" c="l" /><b style="font-size:16px">整理成了 ${made.length} 段项目经历</b></div>
           <div class="col g8 mt12">${made.map(e => html`<div class="box row"><div class="grow"><b>${e.name}</b><p class="sm mut">${e.claims.length} 条经历描述${e.claims.some(c => !c.ok) ? '，等你确认' : '，已确认'}，${e.files.length} 份材料</p></div><${Btn} s="s" k="p" on=${() => JP.go('/s/resume/exp/' + e.id)}>去确认<//></div>`)}</div>
@@ -207,7 +207,7 @@
 
   const Resume = ({ q }) => { const s = JP.S, tab = q.tab || 'exp', todo = JP.sum(s.exps, e => e.claims.filter(c => !c.ok).length), reqs = s.vis.reqs.filter(x => x.st === 'open').length, bases = Array.from(new Set(s.resumes.map(r => r.base))).length, newFiles = JP.sum(s.inbox.filter(b => b.st === 'new'), b => b.files.length), main = L.versOf('r0')[0];
     const T = { me: ProfileTab, want: WantTab, assets: AssetsTab, exp: ExpTab, ver: VerTab, open: OpenTab }[tab] || ExpTab;
-    return html`<${Page}><${PageHead} title="简历" sub=${s.profile.name + ' · ' + s.profile.edu[0].school + ' ' + s.profile.deg + ' · ' + s.profile.grad + ' 届　｜　主简历：' + (main ? main.name + ' 第 ' + main.n + ' 版' : '还没有')} children=${html`<${Tag} c="plain">档案完整度 ${score()}%<//>`} />
+    return html`<${Page}><${PageHead} title="我的" sub=${s.profile.name + ' · ' + s.profile.edu[0].school + ' ' + s.profile.deg + ' · ' + s.profile.grad + ' 届　｜　主简历：' + (main ? main.name + ' 第 ' + main.n + ' 版' : '还没有')} children=${html`<${Tag} c="plain">档案完整度 ${score()}%<//>`} />
       <${Tabs} v=${tab} on=${k => JP.go('/s/resume?tab=' + k, true)} items=${[{ k: 'me', t: '个人资料' }, { k: 'want', t: '求职意向' }, { k: 'assets', t: '素材库', n: newFiles || null }, { k: 'exp', t: '个人经历', n: todo }, { k: 'ver', t: '简历版本', n: bases, q: 1 }, { k: 'open', t: '对外展示', n: reqs }]} />
       <${T} /><//>`; };
 
