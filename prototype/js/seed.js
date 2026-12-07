@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const JP = window.JP;
-  JP.SEED_V = 8;
+  JP.SEED_V = 9;
   const D = (off, hm) => JP.iso(new Date(2026, 11, 2 + off, +hm.slice(0, 2), +hm.slice(3)));
   JP.D0 = D;
   const NOW0 = new Date(2026, 11, 2, 21, 40);
@@ -18,7 +18,15 @@
         { school: '临江大学', tier: '985', deg: '硕士', major: '计算机科学与技术', time: '2024.09 至 2027.06', note: '专业排名前 15%' },
         { school: '申城理工大学', tier: '211', deg: '本科', major: '软件工程', time: '2020.09 至 2024.06', note: '专业排名前 10%，校级优秀毕业生' }
       ],
-      want: { dir: '后端开发', cities: ['上海', '杭州', '苏州', '南京'], pay: 30, start: '2027 年 7 月', type: '校招' },
+      want: {
+        dir: '后端开发', cities: ['上海', '杭州', '苏州', '南京'], pay: 30, start: '2027 年 7 月', type: '校招', size: '50 人以上',
+        /* 软条件：说三句话，系统转成标签和权重。不是硬过滤，只影响排序和推荐理由 */
+        soft: [
+          { id: 'sf1', t: '不想大小周', tags: ['双休', '不加班'], w: 3, from: '你自己说的', at: '2026-09-20', st: 'on' },
+          { id: 'sf2', t: '希望有带教', tags: ['带教', '团队小'], w: 2, from: '你自己说的', at: '2026-09-20', st: 'on' },
+          { id: 'sf3', t: '别做纯外包', tags: ['自研产品'], w: 2, from: '你自己说的', at: '2026-10-08', st: 'on' }
+        ]
+      },
       skills: 'Go、Java、Python；MySQL、Redis、Kafka；Linux、Docker、Git'
     };
     /* pf3、pf4 的来源说明要数收藏和不感兴趣的职位，在 seedAfter 里补上 */
