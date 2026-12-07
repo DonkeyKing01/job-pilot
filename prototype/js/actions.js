@@ -99,6 +99,24 @@
   A.wantSet = patch => act(0, s => { Object.assign(s.profile.want, patch); });
   A.profileSet = patch => act(0, s => { Object.assign(s.profile, patch); });
 
+  /* 软条件：一句话 → 标签 + 权重。认不出关键词就按通用偏好记，权重 1 */
+  const SOFT_RULES = [
+    ['大小周', ['双休', '不加班'], 3], ['加班', ['不加班'], 2], ['996', ['不加班'], 3],
+    ['带教', ['带教', '团队小'], 2], ['导师', ['带教'], 2], ['外包', ['自研产品'], 2],
+    ['远程', ['远程'], 2], ['大厂', ['大厂', '流程规范'], 2], ['稳定', ['大厂'], 1],
+    ['成长', ['成长空间'], 2], ['转正', ['转正机会'], 2], ['薪资', ['薪资兑现'], 2]
+  ];
+  const softOf = t => {
+    const hit = SOFT_RULES.filter(r => t.includes(r[0]));
+    return { tags: hit.length ? Array.from(new Set([].concat.apply([], hit.map(r => r[1])))) : ['偏好'], w: hit.length ? Math.max.apply(null, hit.map(r => r[2])) : 1 };
+  };
+  A.wantSoftAdd = t => act(1, s => {
+    const x = softOf(t);
+    (s.profile.want.soft = s.profile.want.soft || []).push({ id: JP.uid('sf'), t: t.trim(), tags: x.tags, w: x.w, from: '你自己说的', at: JP.stamp(), st: 'on' });
+  });
+  A.wantSoftDel = id => act(1, s => { s.profile.want.soft = (s.profile.want.soft || []).filter(x => x.id !== id); });
+  A.wantSoftOn = (id, st) => act(0, s => { const x = JP.by(s.profile.want.soft || [], id); if (x) x.st = st ? 'on' : 'off'; });
+
   /* 按任职要求从经历里挑内容，排出一版简历 */
   const tailor = job => {
     const ks = [].concat.apply([], job.reqs.map(r => L.keysOf(r.key)));

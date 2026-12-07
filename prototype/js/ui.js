@@ -28,7 +28,8 @@
   const HardList = ({ rows, you }) => html`<ul class="hard mt8">${rows.map(x => html`<li class=${x.ask ? 'ask' : x.pass ? '' : 'no'}><i><${Ic} n=${x.ask ? 'question' : x.pass ? 'check' : 'x'} /></i>${x.k}：${x.need}<span>${you && x.pass && !x.ask && x.have ? '你：' + x.have : x.have}</span></li>`)}</ul>`;
   const Hd = ({ t, sub, children }) => html`<div class="h"><h2 class="dsp">${t}</h2>${sub && html`<span>${sub}</span>`}${children && html`<span class="r">${children}</span>`}</div>`;
   const Note = ({ c, title, children }) => html`<div class=${cls('note', c)}>${title && html`<h4>${title}</h4>`}${children}</div>`;
-  const PageHead = ({ crumb, title, sub, children }) => html`<header class="ph"><div class="grow">${crumb && html`<nav class="crumb">${crumb.map((c, i) => html`${i > 0 && html`<${Ic} n="caret-right" />`}${c[1] ? html`<a onClick=${() => JP.go(c[1])}>${c[0]}</a>` : html`<span>${c[0]}</span>`}`)}</nav>`}<h1 class="dsp">${title}</h1>${sub && html`<p class="sub">${sub}</p>`}</div>${children && html`<div class="acts">${children}</div>`}</header>`;
+  /* back：传路径字符串或函数，会在标题左侧出现一个返回按钮 */
+  const PageHead = ({ crumb, title, sub, back, children }) => html`<header class="ph">${back && html`<a class="ibtn bd back" aria-label="返回上一页" title="返回" onClick=${typeof back === 'function' ? back : () => JP.go(back)}><${Ic} n="arrow-left" /></a>`}<div class="grow">${crumb && html`<nav class="crumb">${crumb.map((c, i) => html`${i > 0 && html`<${Ic} n="caret-right" />`}${c[1] ? html`<a onClick=${() => JP.go(c[1])}>${c[0]}</a>` : html`<span>${c[0]}</span>`}`)}</nav>`}<h1 class="dsp">${title}</h1>${sub && html`<p class="sub">${sub}</p>`}</div>${children && html`<div class="acts">${children}</div>`}</header>`;
   const Page = ({ narrow, children }) => html`<div class="page"><div class=${cls('page-in', narrow && 'narrow')}>${children}</div></div>`;
   /* 点一下进入编辑的一行文字 */
   const EditLine = ({ v, on, ph, area, cl }) => {
