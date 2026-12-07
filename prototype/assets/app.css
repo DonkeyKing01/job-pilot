@@ -748,3 +748,6 @@ ol.plain.dec{list-style:decimal}
 .stat.s{padding:10px 12px}
 .stat.s b{font-size:26px}
 .stat.s small{font-size:12px}
+
+/* 页头的返回按钮：和面包屑对齐 */
+.ph>.back{align-self:flex-start;margin-top:1px;width:34px;height:34px}
