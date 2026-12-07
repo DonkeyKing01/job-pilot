@@ -751,3 +751,50 @@ ol.plain.dec{list-style:decimal}
 
 /* 页头的返回按钮：和面包屑对齐 */
 .ph>.back{align-self:flex-start;margin-top:1px;width:34px;height:34px}
+/* 企业端工作台：沿用企业端色板，黄=需确认、绿=完成、蓝=日程。 */
+.company-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:8px 0 22px;border-bottom:1px solid var(--hair)}
+.company-heading h1{font-size:27px;line-height:1.5;margin:7px 0}
+.company-heading mark{padding:0 5px}
+.company-ask{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--hair);border-radius:var(--r-s);padding:12px 16px;margin:20px 0 6px}
+.company-ask>input{border:0;outline:0;flex:1;min-width:0;background:none}
+.company-modules{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px}
+.company-module{min-width:0}.company-wide{grid-column:1/-1}
+.company-todo{display:flex;align-items:center;gap:16px;padding:17px 20px;border-top:1px solid var(--line)}
+.company-todo:first-child{border-top:0;background:var(--lemon-2);border-radius:var(--r) var(--r) 0 0}
+.company-pref{padding:12px;border-bottom:1px solid var(--line)}
+.company-event{display:flex;width:100%;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--line);text-align:left}
+.company-event time{width:70px;flex-shrink:0;color:var(--sky-ink);font-size:12px}.company-event time b{display:block;font-size:18px}
+.company-event>span{flex:1}.company-event small{display:block;color:var(--ink-3);margin-top:3px}
+.company-summary{display:flex;align-items:center;gap:24px;padding:14px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.company-summary b{font-size:23px;margin-right:5px}
+.company-seg{display:flex;border:1px solid var(--hair);border-radius:8px;background:var(--card);padding:3px;gap:3px}
+.company-seg button{padding:6px 12px;border-radius:5px;white-space:nowrap}.company-seg button.on{background:var(--ink);color:white}
+.company-stagebar{display:flex;overflow:auto;border-bottom:1px solid var(--hair);margin:20px 0 4px}
+.company-stagebar button{flex:1;min-width:125px;padding:16px;border-bottom:3px solid transparent;text-align:left}
+.company-stagebar button.on{border-color:var(--ink);background:var(--lemon-2)}
+.company-stagebar small{display:block;color:var(--ink-2)}.company-stagebar b{display:block;font-size:22px;margin-top:4px}
+.company-canvas{margin-top:20px;padding:22px;background-color:var(--panel);background-image:radial-gradient(var(--hair) .8px,transparent .8px);background-size:16px 16px;border:1px solid var(--hair);border-radius:var(--r);overflow:hidden}
+.company-canvas-caption{display:flex;gap:10px;align-items:center}.company-canvas-caption .mut{font-size:12px}
+.company-flow{display:flex;align-items:center;overflow:auto;min-height:290px;padding:32px 2px 26px;margin-bottom:12px}
+.company-node{flex:0 0 178px;min-height:188px;background:var(--card);border:1.5px solid var(--ink);border-radius:10px;padding:16px;text-align:left;box-shadow:2px 2px 0 var(--hair)}
+.company-node:hover{border-color:var(--sky-ink);box-shadow:3px 3px 0 var(--sky)}
+.company-node>b{display:block;font-size:16px;margin:14px 0 8px}.company-node>p{min-height:45px;font-size:12px;color:var(--ink-2);margin-bottom:16px}
+.company-node.ai{background:var(--mint-2)}.company-edge{flex:0 0 34px;display:flex;justify-content:center}
+.company-workfoot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:26px 0}
+.company-workfoot section{border-top:1px solid var(--hair);padding-top:14px}.company-workfoot p{margin:6px 0 16px}
+.company-builder{display:grid;grid-template-columns:310px minmax(0,1fr);gap:26px;align-items:start}
+.company-dialog{background:var(--card);border:1px solid var(--hair);border-radius:var(--r);padding:20px;position:sticky;top:0}
+.company-dialog>.btn{margin-top:12px;width:100%;justify-content:center}.company-dialog hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.company-response{font-size:13px;background:var(--sky-2);padding:14px;border-radius:8px;margin:18px 0}
+.company-builder-list{margin-top:14px}.company-builder-stage{display:flex;align-items:center;gap:8px;border:1px solid var(--hair);background:var(--card);padding:10px 12px;margin-top:8px;border-radius:8px}
+.company-builder-stage.on{border-color:var(--ink);background:var(--lemon-2)}
+.company-builder-stage>.grow{display:flex;align-items:center;gap:12px;text-align:left}.company-builder-stage small{display:block;font-size:12px;color:var(--ink-3);margin-top:2px}
+.company-growth{display:grid;grid-template-columns:235px minmax(0,1fr);gap:32px}
+.company-growth>aside{border-right:1px solid var(--hair);padding-right:24px}.company-person{display:flex;align-items:center;gap:12px;padding:14px;width:100%;margin-top:14px;border:1px solid var(--hair);border-radius:10px;text-align:left}
+.company-person.on{background:var(--card);border-color:var(--ink)}.company-person small{display:block;color:var(--ink-3);font-size:12px}
+.company-avatar{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--hair);background:var(--sky-2);border-radius:50%;flex:none}
+.company-growth-head{display:flex;align-items:center;justify-content:space-between;gap:16px}.company-growth h2{font-size:22px}.company-growth .card h3{font-size:15px}
+.company-result{margin-top:14px;padding:12px;display:flex;gap:8px;align-items:center;background:var(--panel);border-radius:6px}
+.company-collab{display:flex;gap:24px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}.company-collab:last-child{border:0}.company-collab>span:nth-child(2){flex:1}.company-collab small{display:block;color:var(--ink-3);font-size:12px;margin-top:3px}
+@media(max-width:1250px){.company-builder{grid-template-columns:270px minmax(0,1fr)}.company-heading h1{font-size:24px}.company-workfoot{gap:16px}}
+@media(prefers-reduced-motion:reduce){.company-node{transition:none}}

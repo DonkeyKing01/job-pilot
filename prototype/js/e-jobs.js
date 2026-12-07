@@ -54,7 +54,7 @@
     const cnt = L.stageCount(id), bank = JP.S.ent.bank.items;
     return html`<${Page}>
       <${PageHead} crumb=${[['职位', '/e/jobs'], [jn(j)]]} title=${j.title} sub=${[j.type, j.area || j.city, j.pay, '招 ' + j.hc + ' 人', j.st === 'open' ? JP.fmt.md(j.dl) + '截止' : ''].filter(Boolean).join('　')}>
-        <${Tag} c=${ST[j.st][1]} lg=${true}>${ST[j.st][0]}<//>${j.st === 'draft' ? html`<${Btn} k="p" on=${() => JP.go('/e/jobs/' + id + '/edit')}>继续编辑<//>` : html`<${Btn} k="p" ic="users-three" on=${() => JP.go('/e/cands?job=' + id)}>看候选人<//>`}
+        <${Btn} on=${() => JP.go('/e/workspace/' + id)}>岗位工作区<//><${Tag} c=${ST[j.st][1]} lg=${true}>${ST[j.st][0]}<//>${j.st === 'draft' ? html`<${Btn} k="p" on=${() => JP.go('/e/jobs/' + id + '/edit')}>继续编辑<//>` : html`<${Btn} k="p" ic="users-three" on=${() => JP.go('/e/cands?job=' + id)}>看候选人<//>`}
         ${j.st === 'open' && me('hr') ? html`<${Btn} on=${() => JP.confirm({ title: '关闭「' + jn(j) + '」', body: '关闭后求职者搜不到这个职位，也不能再投。已经在流程里的候选人不受影响。', ok: '关闭职位', k: 'd', on: () => { A.jobClose(id); JP.toast('职位已关闭'); } })}>关闭职位<//>` : null}<//>
       ${j.st !== 'draft' ? html`<${Pipe} id=${id} />` : null}
       <div class="cols mt16"><div><div class="card pad"><${JdView} j=${j} /></div>
@@ -96,7 +96,7 @@
   };
   const JobNew = () => { JP.useEffect(() => { const id = A.jobNew(); JP.go('/e/jobs/' + id + '/edit', true); }, []); return null; };
 
-  JP.page('e/home', EHome, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理', '这个职位卡在哪个环节'] }) });
+  JP.page('e/home', JP.CompanyHome, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理', '这个职位卡在哪个环节'] }) });
   JP.page('e/jobs/new', JobNew, {});
   JP.page('e/jobs/:id/edit', JobEdit, { asst: true, ctx: p => { const j = L.job(p.id); return { key: 'job:' + p.id, jobId: p.id, edit: true, label: j ? jn(j) : '', sug: ['参考同类职位补充要求', '把要求写得具体一点', '起草任职要求'], hello: '关于这个职位，有什么要我做的' }; } });
   JP.page('e/jobs/:id', EJob, { ctx: p => { const j = L.job(p.id); return { key: 'job:' + p.id, jobId: p.id, label: j ? jn(j) : '', sug: ['这个职位卡在哪个环节', '今天有哪些要处理'] }; } });

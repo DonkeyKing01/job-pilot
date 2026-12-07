@@ -24,7 +24,7 @@
   /* icons: house briefcase paper-plane-tilt chats-circle identification-card plant users-three binoculars chart-bar bell gear-six */
   const NAV = {
     s: [['home', '首页', 'house'], ['jobs', '职位', 'briefcase'], ['apps', '投递', 'paper-plane-tilt'], ['iv', '面试', 'chats-circle'], ['resume', '我的', 'identification-card'], ['grow', '成长', 'plant']],
-    e: [['home', '首页', 'house'], ['jobs', '职位', 'briefcase'], ['cands', '候选人', 'users-three'], ['iv', '面试', 'chats-circle'], ['talent', '人才', 'binoculars'], ['data', '数据', 'chart-bar']]
+    e: [['home', '工作台', 'house'], ['jobs', '职位', 'briefcase'], ['cands', '候选人', 'users-three'], ['iv', '面试', 'chats-circle'], ['talent', '人才', 'binoculars'], ['grow', '培养', 'plant'], ['data', '数据', 'chart-bar']]
   };
   const badge = (side, k) => {
     if (side === 's') return k === 'home' ? L.todosOpen().length : k === 'msg' ? JP.S.msgs.filter(m => !m.read).length : 0;
