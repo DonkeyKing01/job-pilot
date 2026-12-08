@@ -96,7 +96,7 @@
   };
   const JobNew = () => { JP.useEffect(() => { const id = A.jobNew(); JP.go('/e/jobs/' + id + '/edit', true); }, []); return null; };
 
-  JP.page('e/home', JP.CompanyHome, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理', '这个职位卡在哪个环节'] }) });
+  JP.page('e/home', props => html`<${JP.RoleHome} ...${props} />`, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理', '这个职位卡在哪个环节'] }) });
   JP.page('e/jobs/new', JobNew, {});
   JP.page('e/jobs/:id/edit', JobEdit, { asst: true, ctx: p => { const j = L.job(p.id); return { key: 'job:' + p.id, jobId: p.id, edit: true, label: j ? jn(j) : '', sug: ['参考同类职位补充要求', '把要求写得具体一点', '起草任职要求'], hello: '关于这个职位，有什么要我做的' }; } });
   JP.page('e/jobs/:id', EJob, { ctx: p => { const j = L.job(p.id); return { key: 'job:' + p.id, jobId: p.id, label: j ? jn(j) : '', sug: ['这个职位卡在哪个环节', '今天有哪些要处理'] }; } });

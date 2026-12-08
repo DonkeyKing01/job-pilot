@@ -99,6 +99,6 @@
 
   JP.page('e/talent', Talent, { ctx: () => ({ key: 'talent', label: '', sug: ['今天有哪些要处理'] }) });
   JP.page('e/data', Data, { ctx: (p, q) => ({ key: 'data', jobId: q.job || 'j1', label: '', sug: ['这个职位卡在哪个环节', '今天有哪些要处理'] }) });
-  JP.page('e/msg', EMsgs, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理'] }) });
-  JP.page('e/set', ESet, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理'] }) });
+  JP.page('e/msg', props => html`<${JP.RoleMessages} ...${props} />`, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理'] }) });
+  JP.page('e/set', props => html`<${JP.RoleSettings} ...${props} />`, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理'] }) });
 })();

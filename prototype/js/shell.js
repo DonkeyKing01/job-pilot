@@ -28,17 +28,17 @@
   };
   const badge = (side, k) => {
     if (side === 's') return k === 'home' ? L.todosOpen().length : k === 'msg' ? JP.S.msgs.filter(m => !m.read).length : 0;
-    return k === 'home' ? L.eTodoCount(JP.me.id) : 0;
+    return JP.RoleBadge ? JP.RoleBadge(k) : (k === 'home' ? L.eTodoCount(JP.me.id) : 0);
   };
   const AccountMenu = () => html`<h6>切换账号</h6>
-    ${Object.values(JP.ROLES).map(r => { const n = r.side === 's' ? L.todosOpen().length : L.eTodoCount(r.id); return html`<button type="button" class=${JP.me.id === r.id ? 'on' : ''} onClick=${() => JP.setMe(r.id)}><${Ava} ch=${r.ch} s="s" c=${r.side === 's' ? '' : 'c4'} /><span class="grow">${r.name}<small>${r.side === 's' ? '求职者 · 临江大学 2027 届' : '澄明支付 · ' + r.role}</small></span>${n ? html`<span class="tag lemon">${n} 件待办</span>` : null}</button>`; })}
+    ${Object.values(JP.ROLES).filter(r => r.id !== 'itv').map(r => { const n = r.side === 's' ? L.todosOpen().length : L.eTodoCount(r.id); return html`<button type="button" class=${JP.me.id === r.id ? 'on' : ''} onClick=${() => JP.setMe(r.id)}><${Ava} ch=${r.ch} s="s" c=${r.side === 's' ? '' : 'c4'} /><span class="grow">${r.name}<small>${r.side === 's' ? '求职者 · 临江大学 2027 届' : '澄明支付 · ' + r.role}</small></span>${n ? html`<span class="tag lemon">${n} 件待办</span>` : null}</button>`; })}
     <hr /><button type="button" onClick=${() => JP.go('/')}><${Ic} n="sign-out" c="m" /><span class="grow">退出登录</span></button>`;
   const Rail = ({ side, cur, open, toggle }) => html`<nav class="rail" aria-label="主导航">
     <a class="rail-logo" onClick=${() => JP.go('/' + side + '/home')} title="JobPilot"><${Ic} n="paper-plane-tilt" /></a>
-    ${NAV[side].map(n => { const b = badge(side, n[0]); return html`<a class=${cls('nav', cur === n[0] && 'on')} onClick=${() => JP.go('/' + side + '/' + n[0])}><${Ic} n=${n[2]} />${n[1]}${b ? html`<em>${b}</em>` : null}</a>`; })}
+    ${(side === 'e' && JP.RoleNav ? JP.RoleNav() : NAV[side]).map(n => { const b = badge(side, n[0]); return html`<a class=${cls('nav', cur === n[0] && 'on')} onClick=${() => JP.go('/' + side + '/' + n[0])}><${Ic} n=${n[2]} />${n[1]}${b ? html`<em>${b}</em>` : null}</a>`; })}
     <div class="bot">
-      <button type="button" class=${cls('abtn tip tr', open && 'on', JP.U.busy && 'busy')} data-tip=${open ? '收起助手' : '打开助手（Ctrl K）'} aria-label="助手" onClick=${toggle}><${Ic} n=${JP.U.busy ? 'circle-notch' : 'sparkle'} /></button>
-      ${[['msg', '消息', 'bell'], ['set', '设置', 'gear-six']].map(n => { const b = badge(side, n[0]); return html`<a class=${cls('nav', cur === n[0] && 'on')} onClick=${() => JP.go('/' + side + '/' + n[0])}><${Ic} n=${n[2]} />${n[1]}${b ? html`<em>${b}</em>` : null}</a>`; })}
+      ${side === 'e' ? null : html`<button type="button" class=${cls('abtn tip tr', open && 'on', JP.U.busy && 'busy')} data-tip=${open ? '收起助手' : '打开助手（Ctrl K）'} aria-label="助手" onClick=${toggle}><${Ic} n=${JP.U.busy ? 'circle-notch' : 'sparkle'} /></button>`}
+      ${[['msg', '消息', 'bell'], ['set', '设置', 'gear-six']].filter(n => side !== 'e' || n[0] !== 'msg' || JP.me.id === 'hr').map(n => { const b = badge(side, n[0]); return html`<a class=${cls('nav', cur === n[0] && 'on')} onClick=${() => JP.go('/' + side + '/' + n[0])}><${Ic} n=${n[2]} />${n[1]}${b ? html`<em>${b}</em>` : null}</a>`; })}
       <button type="button" class="who tip tr" data-tip=${JP.me.name + ' · ' + JP.me.role} aria-label="切换账号" onClick=${e => JP.menu(e, AccountMenu, { side: 'right' })}>${JP.me.ch}</button>
     </div>
   </nav>`;
@@ -52,7 +52,7 @@
       <p class="entry-sub">实习和校招的求职、招聘平台</p>
       <div class="entry-g">
         <section class="card pad"><h2 class="dsp">求职者</h2><p class="mut sm">找职位、做简历、练面试、跟进投递</p><div class="col g8 mt16">${who('seeker', '临江大学 · 2027 届硕士')}</div></section>
-        <section class="card pad ent"><h2 class="dsp">企业</h2><p class="mut sm">澄明支付 · 发职位、筛简历、安排面试</p><div class="col g8 mt16">${who('hr', 'HR')}${who('mgr', '用人经理')}${who('itv', '面试官')}</div></section>
+        <section class="card pad ent"><h2 class="dsp">企业</h2><p class="mut sm">澄明支付 · 发职位、筛简历、安排面试</p><div class="col g8 mt16">${who('hr', 'HR')}${who('mgr', '用人负责人')}${who('admin', '管理者')}</div></section>
       </div>
       <p class="entry-foot"><button type="button" class="lnk" onClick=${() => JP.confirm({ title: '重置数据', body: '求职者和企业两边的操作记录都会清空。', ok: '重置', k: 'd', on: () => { JP.reset(); JP.toast('已重置'); } })}>重置数据</button></p>
     </div></div>`;
@@ -64,6 +64,7 @@
   }
   const NotFound = () => html`<div class="page"><div class="page-in"><div class="empty"><i><${Ic} n="compass" c="l" /></i><b>没有这个页面</b><${Btn} on=${() => JP.go('/' + JP.me.side + '/home')}>回首页<//></div></div></div>`;
 
+  const PageDenied = () => html`<div class="page"><h2>这个功能由其他角色负责</h2><p class="mut mt12">可以从首页查看工作流中的交接进度。</p><${Btn} on=${() => JP.go('/e/home')}>返回我的工作台<//></div>`;
   const App = () => {
     const [, up] = useState(0);
     useEffect(() => JP.sub(() => up(n => n + 1)), []);
@@ -71,6 +72,7 @@
     if (!seg.length) { JP.route.pat = ''; return html`<${Entry} /><${Layers} />`; }
     const side = seg[0] === 'e' ? 'e' : 's';
     if ((JP.me.side === 's') !== (side === 's')) { setTimeout(() => JP.setMe(side === 's' ? 'seeker' : 'hr', JP.route.path), 0); return null; }
+    if (side === 'e' && JP.RoleCanVisit && !JP.RoleCanVisit(seg)) return html`<div class="shell ent"><${Rail} side="e" cur=${seg[1]} open=${false} toggle=${() => {}} /><main class="main"><${PageDenied} /></main><${Layers} /></div>`;
     const m = match(seg), o = m ? m.r.opts : {}, pat = m ? m.r.pat : '';
     JP.route.pat = pat;
     const ctx = Object.assign({ key: side + ':all', label: '' }, o.ctx ? o.ctx(m.p, JP.route.q) : {});
@@ -79,7 +81,7 @@
     const toggle = () => JP.ui(u => { u.asst[pat] = !open; });
     return html`<div class=${cls('shell', side === 'e' && 'ent')}>
       <${Rail} side=${side} cur=${seg[1]} open=${open} toggle=${toggle} />
-      ${open ? html`<${Asst} key=${JP.me.id + ctx.key} ctx=${ctx} onHide=${toggle} />` : null}
+      ${open && !(side === 'e' && JP.RoleCanVisit) ? html`<${Asst} key=${JP.me.id + ctx.key} ctx=${ctx} onHide=${toggle} />` : null}
       <main class="main"><${Guard} key=${JP.route.path + JP.me.id}>${m ? html`<${m.r.C} ...${m.p} q=${JP.route.q} ctx=${ctx} />` : html`<${NotFound} />`}<//></main>
     </div><${Layers} />${JP.U.print && JP.UI.CleanPaper ? html`<div class="print-only"><${JP.UI.CleanPaper} rid=${JP.U.print} /></div>` : null}`;
   };

@@ -78,3 +78,7 @@ node tools/test.mjs --role=hr --routes=/e/home,/e/workspace/j1,/e/workflow/j1,/e
 本次把 SOP 审核与复用做成了可交互闭环，巡检和对话仍采用本地规则与实时原型数据。seed 升到 11，会重建旧浏览器演示数据。自定义流程仍未接管候选人执行引擎。
 
 新增代码：`prototype/js/e-process.js`；新增回归：`tools/flows/sop.js`。已复验 SOP 6 项、现有企业端交互 8 项、原投递录用主流程 24 项，以及页面与窄桌面布局。代码更新继续通过 company → main 的现有 PR 交接。
+
+## 最新交付：三角色重构
+
+企业端已改为 HR、用人负责人、管理者独立导航与页面，首页左流程右 Agent。当前入口、验证及旧功能衔接状态以 [三角色交接说明](company-role-redesign.md) 为准。seed 当前为 12。
