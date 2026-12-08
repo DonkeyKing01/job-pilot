@@ -798,3 +798,13 @@ ol.plain.dec{list-style:decimal}
 .company-collab{display:flex;gap:24px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}.company-collab:last-child{border:0}.company-collab>span:nth-child(2){flex:1}.company-collab small{display:block;color:var(--ink-3);font-size:12px;margin-top:3px}
 @media(max-width:1250px){.company-builder{grid-template-columns:270px minmax(0,1fr)}.company-heading h1{font-size:24px}.company-workfoot{gap:16px}}
 @media(prefers-reduced-motion:reduce){.company-node{transition:none}}
+/* 可组合工作台：拖拽只发生于布局模式，业务按钮保持正常可点击。 */
+.company-board-hint{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0;color:var(--ink-3);font-size:12px}
+.company-board{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;padding:16px;border:1px solid var(--line);border-radius:14px;background-color:var(--panel);background-image:radial-gradient(var(--hair) .7px,transparent .7px);background-size:18px 18px}
+.company-widget{min-width:0;background:var(--card);border:1px solid var(--hair);border-radius:12px;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.company-widget.wide{grid-column:1/-1}.company-widget .company-module{padding:0 16px 16px}.company-widget .company-module>.h{display:none}.company-widget .company-module>.card{margin-top:0;border:0;box-shadow:none}.company-widget .company-module>.card.pad{padding:6px 0 0}.company-widget .company-todo{padding:14px 0;gap:10px}.company-widget .company-todo:first-child{background:transparent}.company-widget .company-todo .grow{font-size:13px}.company-widget .tbl{font-size:12px}.company-widget .tbl td,.company-widget .tbl th{padding:12px 10px}
+.company-widget-tools{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.company-widget-tools>button{font-size:12px;white-space:nowrap;color:var(--ink-2)}.company-widget-tools>button:disabled{opacity:.35;cursor:default}
+.company-widget-tools .company-drag-handle{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--ink)}.company-drag-handle>span{font-size:20px;color:var(--ink-3)}
+.editing .company-drag-handle{cursor:grab}.editing .company-drag-handle:active{cursor:grabbing}.editing .company-widget{border-style:dashed}.company-widget.drop-target{border:2px solid var(--sky-ink);box-shadow:0 0 0 3px var(--sky-2)}
+@media(prefers-reduced-motion:reduce){.company-widget{transition:none}}
