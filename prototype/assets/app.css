@@ -748,3 +748,123 @@ ol.plain.dec{list-style:decimal}
 
 /* 页头的返回按钮：和面包屑对齐 */
 .ph>.back{align-self:flex-start;margin-top:1px;width:34px;height:34px}
+
+/* ── 专业能力画像（成长里的看板） ───────────────────────────────────── */
+.cap-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:stretch}
+.cap-sum > .card{margin-top:0}
+.cap-k{display:grid;grid-template-rows:auto 1fr auto;gap:2px;min-height:112px;padding:14px 16px}
+.cap-k small{font-size:12.5px;line-height:18px;color:var(--ink-3)}
+.cap-k b{display:flex;align-items:flex-end;font-family:var(--dsp);font-size:30px;line-height:1.05;letter-spacing:.01em;white-space:nowrap}
+.cap-k b.cap-k-date{font-size:30px;letter-spacing:0}
+.cap-k span{font-size:12.5px;line-height:18px;color:var(--ink-3)}
+.dimrow{display:flex;align-items:center;gap:12px;width:100%;margin-top:8px;padding:9px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);text-align:left;transition:transform .08s,box-shadow .08s,border-color .08s}
+.dimrow:hover{border-color:var(--ink)}
+.dimrow.on{border-color:var(--ink);background:var(--lemon-2);box-shadow:var(--pop-s)}
+.dimrow small{display:block;font-size:12.5px;color:var(--ink-3)}
+.dimic{display:grid;place-items:center;flex:none;width:34px;height:34px;border:1.5px solid var(--ink);border-radius:10px;background:var(--panel)}
+.dimbars{display:flex;gap:3px;flex:none}
+.dimbars i{width:16px;height:10px;border:1.5px solid var(--ink);border-radius:3px;background:var(--card)}
+.dimbars i.f{background:var(--ink)}
+
+.capboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+.capcol{padding:12px;border:2px solid var(--ink);border-radius:var(--r);background:var(--panel)}
+.capcol.st-self{background:var(--lemon-2)}
+.capcol.st-ev{background:var(--mint-2)}
+.capcol.st-verified{background:var(--sky-2)}
+.capcol-h{display:flex;align-items:center;gap:8px}
+.capcol-h b{font-size:14px}
+.capcol-h em{margin-left:auto;min-width:22px;padding:1px 6px;border:1.5px solid var(--ink);border-radius:999px;background:var(--card);font:normal 700 11.5px/16px var(--ui);text-align:center}
+.capcol-d{margin:3px 0 10px;font-size:12px;line-height:1.5}
+.capcol-b{display:flex;flex-direction:column;gap:9px;min-height:48px}
+.capempty{padding:10px 0 6px;font-size:12.5px;color:var(--ink-3);text-align:center;border:1.5px dashed var(--hair);border-radius:10px}
+
+.capcard{display:flex;flex-direction:column;gap:5px;width:100%;padding:10px 12px 9px;border:1.5px solid var(--ink);border-radius:12px;background:var(--card);box-shadow:var(--pop-s);text-align:left;transition:transform .08s,box-shadow .08s}
+.capcard:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+.capcard-lv{font-size:12.5px;color:var(--ink-3)}
+.capsub{display:flex;flex-direction:column;gap:2px;margin-top:1px}
+.capsub-li{display:flex;gap:6px;font-size:12px;line-height:1.45;color:var(--ink-2)}
+.capsub-li em{flex:none;width:26px;color:var(--ink-3);font-style:normal}
+.capfoot{margin-top:3px;padding-top:6px;border-top:1px dashed var(--line)}
+.capfoot .tag{height:21px;font-size:11.5px}
+
+.capevs{display:flex;flex-direction:column;gap:6px}
+.capev{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+.capev.link:hover{border-color:var(--ink);box-shadow:var(--pop-s)}
+.capev small{display:block;font-size:12px;color:var(--ink-3)}
+.evkind{flex:none;width:52px;font-size:11.5px;line-height:1.35;font-weight:600;color:var(--ink-3)}
+.capev b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.5}
+.cap-h{font-size:13px;font-weight:700;color:var(--ink-2)}
+.caprow{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px dashed var(--line);font-size:13.5px}
+.caprow:first-of-type{border-top:0}
+.caprow em{flex:none;width:30px;color:var(--ink-3);font-style:normal;font-size:12.5px}
+.capok{display:inline-flex;color:var(--mint-ink)}
+.capno{display:inline-flex;color:var(--hair)}
+.capuse{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px dashed var(--line)}
+.capuse:first-child{border-top:0}
+.capuse b{display:block;font-size:13.5px}
+.capuse small{display:block;font-size:12px;color:var(--ink-3)}
+.capuse:hover b{text-decoration:underline}
+
+
+/* 两套岗位能力模型的对照 */
+.model-num{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.model{display:flex;flex-direction:column}
+.model .model-std{margin-top:auto}
+.model-score{font-size:30px;line-height:1}
+.model-num small{font-size:11.5px;color:var(--ink-3)}
+.model-std{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--panel);font-size:12.5px;line-height:1.55;color:var(--ink-2)}
+.model-std span{display:block;font-size:11.5px;font-weight:700;color:var(--ink-3);margin-bottom:1px}
+.model .row .lv i{width:12px;height:12px}
+.tbl .row.g6{gap:6px;flex-wrap:nowrap}
+
+/* 设置目标企业 */
+.cols.models{align-items:stretch}
+.cap-targets{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;padding-right:2px}
+.cap-target{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);text-align:left}
+.cap-target:hover{border-color:var(--ink);box-shadow:var(--pop-s)}
+.cap-target.on{border-color:var(--ink);background:var(--mint-2)}
+.cap-target small{display:block;font-size:12px;color:var(--ink-3)}
+.ct-logo{display:grid;place-items:center;flex:none;width:30px;height:30px;border:1.5px solid var(--ink);border-radius:8px;background:var(--lemon-2);font-weight:700}
+
+/* 市场模型里参与统计的公司 */
+.cap-cos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cap-co{display:flex;align-items:center;gap:6px;padding:5px 7px;border:1.5px solid var(--line);border-radius:9px;background:var(--card);text-align:left;min-width:0}
+.cap-co:hover{border-color:var(--ink);box-shadow:var(--pop-s)}
+.cap-co b{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap-co small{display:block;font-size:11px;color:var(--ink-3);line-height:1.3}
+.cap-co .ct-logo{width:22px;height:22px;border-radius:6px;font-size:11px}
+.cap-co .ic{color:var(--ink-3)}
+
+.model-req{font-size:12.5px;line-height:1.55;color:var(--ink-2)}
+.model-req > span{display:block;font-size:11.5px;font-weight:700;color:var(--ink-3);margin-bottom:1px}
+.model-req p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 成长趋势 */
+.trend{display:block;width:100%;height:auto;margin-top:10px}
+.trend-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+.trend-axis{font-size:11px;fill:var(--ink-3);font-family:var(--ui)}
+.trend-line{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.trend-legend{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+.cdot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%}
+.trend-an{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.ta-group{padding:10px 12px;border:1.5px solid var(--line);border-radius:10px}
+.ta-group .tag{height:21px;font-size:11.5px}
+.trend-evwrap{padding-top:6px}
+.trend-ev{display:flex;gap:10px;padding:9px 0;border-top:1px dashed var(--line)}
+.trend-ev:first-child{border-top:0}
+.trend-ev time{flex:none;width:78px;color:var(--ink-3);white-space:nowrap}
+.trend-ev .cdot{margin-top:6px}
+.trend-ev p{margin-top:2px}
+
+.capmore{margin-top:2px;padding:6px 0;border:1.5px dashed var(--hair);border-radius:10px;background:transparent;font-size:12px;font-weight:600;color:var(--ink-2);text-align:center}
+.capmore:hover{border-color:var(--ink);background:var(--card)}
+.g2 > .capuse{border-top:0;padding:8px 0}
+.capauth{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+
+/* 发展规划 */
+.devact{display:flex;align-items:flex-start;gap:6px;padding:3px 0;font-size:12.5px;line-height:1.5}
+.devact .chk{margin-top:2px}
+.devact .done{text-decoration:line-through;color:var(--ink-3)}
+.devverify{display:block;font-size:12px;padding:2px 0}
+.tbl td small{display:block;font-size:11.5px;color:var(--ink-3);font-weight:400;margin-top:2px}
+.g3 > .card.model{border-width:2px}
