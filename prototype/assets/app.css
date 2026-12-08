@@ -366,6 +366,12 @@ button.ev:hover{box-shadow:var(--pop-s)}
 .file:hover{background:var(--panel)}
 .file.on{background:var(--mint-2)}
 .file small{margin-left:auto;font-size:12px;color:var(--ink-3)}
+/* 材料卡里的文件夹树：文件多时显示细滚动条 */
+.mtree{scrollbar-width:thin}
+.mtree::-webkit-scrollbar{width:8px}
+.mtree::-webkit-scrollbar-track{background:transparent}
+.mtree::-webkit-scrollbar-thumb{background:var(--hair);border-radius:8px}
+.mtree::-webkit-scrollbar-thumb:hover{background:var(--ink-3)}
 .match > li{display:grid;grid-template-columns:26px minmax(0,5fr) 108px minmax(0,6fr);column-gap:14px;align-items:start;padding:13px 0;border-top:1.5px solid var(--line)}
 .match > li:first-child{border-top:0}
 .match .no{font:500 13px/1.7 var(--mono);color:var(--ink-3)}

@@ -1,7 +1,7 @@
 /* JobPilot 原型 · 求职者端 · 简历：个人信息、项目经历、简历版本、作品集、公开设置。 */
 (function () {
   'use strict';
-  const JP = window.JP, { html, useState, useEffect } = JP, L = JP.L, A = JP.A, UI = JP.UI, cls = JP.cls;
+  const JP = window.JP, { html, useState, useEffect, useLayoutEffect, useRef } = JP, L = JP.L, A = JP.A, UI = JP.UI, cls = JP.cls;
   const { Ic, Btn, Lnk, Tag, Ev, Stamp, Lv, Tabs, Empty, Hd, Note, PageHead, Page, Kv, Modal, EditLine, Sw, Chk, Input, FileView, Ava } = UI;
 
   const evCount = e => ({ ok: e.claims.filter(c => c.ok && c.ev === 'ok').length, self: e.claims.filter(c => c.ok && c.ev === 'self').length, todo: e.claims.filter(c => !c.ok).length });
@@ -15,48 +15,97 @@
       <p class="sm mut mt16">上传后助手会在材料里找和这句话对得上的内容。能读出文字的文件（文档、代码、日志）会标出具体是哪一行。</p><//>`; };
   UI.addEvidence = id => JP.modal(EvidenceModal, { id });
 
+  /* ── 添加项目文件夹：只读文件名、类型和大小 ───────────────── */
+  const PROJ_TYPES = ['课设', '竞赛', '获奖证书', '其它'];
+  const dirGroups = files => { const g = {}; files.forEach(f => { const d = f.dir || ''; (g[d] = g[d] || []).push(f); }); return Object.keys(g).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b, 'zh'))).map(d => ({ dir: d, files: g[d] })); };
+  const typeCounts = files => { const m = {}; files.forEach(f => { const k = UI.fileType(A.extOf(f.name)); (m[k] = m[k] || []).push(f); }); return Object.keys(m).map(t => ({ t: t, n: m[t].length })).sort((a, b) => b.n - a.n); };
+  const AddProjectModal = () => {
+    const [type, setType] = useState('课设'), [custom, setCustom] = useState(''), [name, setName] = useState(''), [folder, setFolder] = useState(null);
+    const typeName = type === '其它' ? custom.trim() : type, ok = !!name.trim() && !!folder && folder.files.length > 0 && !!typeName;
+    const pick = () => UI.pickFolder().then(fs => { if (!fs.length) { JP.toast('这个文件夹里没有能读取的文件'); return; } setFolder({ root: fs[0].root || '文件夹', files: fs }); });
+    const add = () => { if (!ok) return; const id = A.projAdd({ name: name.trim(), type: typeName, folder: folder.root, files: folder.files });
+      JP.close(); JP.toast('已添加「' + name.trim() + '」，记下 ' + folder.files.length + ' 个文件', { t: '打开', on: () => JP.go('/s/resume/exp/' + id) }); };
+    const groups = folder ? dirGroups(folder.files) : [], total = folder ? JP.sum(folder.files, f => f.size || 0) : 0;
+    return html`<${Modal} title="添加项目文件夹" w=${true} foot=${html`<${Btn} k="p" dis=${!ok} on=${add}>添加项目<//><${Btn} k="f" on=${JP.close}>取消<//><span class="sp"></span><span class="sm mut">只读文件名和类型，不上传内容</span>`}>
+      <div class="fld"><span>项目类型</span><div class="row wrap g6">${PROJ_TYPES.map(t => html`<button type="button" class=${cls('fchip', type === t && 'on')} onClick=${() => setType(t)}>${t}</button>`)}</div>
+        ${type === '其它' ? html`<div class="mt8"><${Input} v=${custom} set=${setCustom} ph="自己写一个类型，比如：科研训练" /></div>` : null}</div>
+      <div class="fld mt16"><span>项目名称</span><${Input} v=${name} set=${setName} ph="比如：操作系统课程设计 / 蓝桥杯省赛" onEnter=${add} /></div>
+      <div class="fld mt16"><span>文件夹</span>
+        ${folder ? html`<div class="box"><div class="row"><${Ic} n="folders" c="l" /><div class="grow"><b>${folder.root}</b><p class="sm mut">${folder.files.length} 个文件　合计 ${A.sizeT(total)}</p></div><${Btn} s="s" on=${pick}>重新选择<//></div>
+          <div class="row wrap g6 mt8">${typeCounts(folder.files).map(x => html`<${Tag} c="plain">${x.t} ${x.n}<//>`)}</div></div>
+          <div style="margin-top:10px;max-height:250px;overflow:auto;border:1.5px solid var(--hair);border-radius:10px;padding:4px">${groups.map(g => html`<div key=${g.dir}>
+            <div class="row g6" style="padding:6px 8px 2px"><${Ic} n="folders" c="s" /><b class="sm">${g.dir || '根目录'}</b><span class="sp"></span><span class="sm mut">${g.files.length} 个</span></div>
+            ${g.files.map(f => html`<div class="file" style="cursor:default;padding-left:22px"><${Ic} n=${UI.fileIc(A.extOf(f.name))} c="m" /><span class="mono grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${UI.fileName(f.name)}</span><small>${UI.fileType(A.extOf(f.name))} · ${A.sizeT(f.size || 0)}</small></div>`)}</div>`)}</div>`
+          : html`<div class="drop" style="padding:22px" onClick=${pick}><${Ic} n="folders" c="l" /><b>选择一个文件夹</b><span>读里面的文件名、类型和大小，不读内容。.git、node_modules 这类系统文件夹会自动跳过。</span></div>`}</div>
+    <//>`;
+  };
+  const addProject = () => JP.modal(AddProjectModal);
+
+  /* ── 材料卡里的文件夹树：根节点是上传的文件夹名，子文件夹默认收起 ── */
+  const fileTree = files => { const root = { name: '', path: '', dirs: {}, files: [] };
+    files.forEach(f => { let n = root; String(f.name).split('/').slice(0, -1).forEach(p => { const path = n.path ? n.path + '/' + p : p; n = n.dirs[p] = n.dirs[p] || { name: p, path: path, dirs: {}, files: [] }; }); n.files.push(f); });
+    return root; };
+  const TreeRows = ({ node, root, depth, open, toggle, sel, onPick }) => {
+    const isOpen = depth === 0 ? open[''] !== false : !!open[node.path], subs = Object.keys(node.dirs).sort((a, b) => a.localeCompare(b, 'zh')), pad = 10 + depth * 16;
+    return html`<div>
+      <div class="file" role="button" tabIndex="0" style=${'padding-left:' + pad + 'px'} onClick=${() => toggle(node.path)} onKeyDown=${ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(node.path); } }}>
+        <${Ic} n=${isOpen ? 'caret-down' : 'caret-right'} c="s" /><${Ic} n="folders" c="m" /><span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${depth === 0 ? root : node.name}</span></div>
+      ${isOpen ? html`${subs.map(k => html`<${TreeRows} key=${'d:' + node.dirs[k].path} node=${node.dirs[k]} root=${root} depth=${depth + 1} open=${open} toggle=${toggle} sel=${sel} onPick=${onPick} />`)}
+        ${node.files.slice().sort((a, b) => a.name.localeCompare(b.name, 'zh')).map(f => html`<a key=${f.id} class=${cls('file', sel && sel.f === f.id && 'on')} style=${'padding-left:' + (pad + 16) + 'px'} onClick=${() => onPick(f)}><${Ic} n=${UI.fileIc(f.type)} c="m" /><span class="mono grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${UI.fileName(f.name)}</span><small>${UI.fileType(f.type)} · ${f.size}</small></a>`)}` : null}
+    </div>`;
+  };
+
   /* ── 项目经历列表 ───────────────────────────────────── */
   const ExpCard = ({ e }) => { const n = evCount(e);
     return html`<a class="card pad-s act" onClick=${() => JP.go('/s/resume/exp/' + e.id)}><div class="row"><${Tag} c=${e.kind === 'intern' ? 'sky' : 'plain'}>${e.type}<//><b class="grow" style="font-size:15.5px">${e.name}</b>${n.todo ? html`<${Tag} c="lemon">${n.todo} 条待你确认<//>` : null}</div>
       <p class="sm mut mt4">${[e.role, e.time].filter(Boolean).join('　')}</p><p class="ink2 mt8" style="font-size:13.5px">${e.sum}</p>
       <div class="row wrap g6 mt12">${n.ok ? html`<${Ev} s="ok" t=${n.ok + ' 条有材料证明'} />` : null}${n.self ? html`<${Ev} s="self" t=${n.self + ' 条仅本人描述'} />` : null}<span class="sp"></span><span class="seen"><${Ic} n="paperclip" c="s" />${e.files.length} 份材料</span></div></a>`; };
-  const upload = () => UI.pickFiles(true).then(fs => { if (!fs.length) return; const name = fs.length === 1 ? fs[0].name.replace(/\.[^.]+$/, '') : '新上传的材料（' + fs.length + ' 个文件）'; const bid = A.upload(name, fs); JP.go('/s/resume/import/' + bid); });
   const ExpTab = () => { const s = JP.S, news = s.inbox.filter(b => b.st === 'new'), all = L.myClaims(), ok = all.filter(c => c.ev === 'ok').length;
     const sorted = s.exps.slice().sort((a, b) => evCount(b).todo - evCount(a).todo || (a.kind === 'intern' ? -1 : 1) - (b.kind === 'intern' ? -1 : 1));
     return html`${news.map(b => html`<div class="banner"><${Ic} n="folders" /><span>「${b.name}」${b.files.length} 个文件，${JP.fmt.agoX(b.at)}上传，还没整理。</span><${Btn} s="s" on=${() => JP.go('/s/resume/import/' + b.id)}>开始整理<//></div>`)}
-      <div class="row mt16"><p class="ink2 grow">${s.exps.length} 段经历，${all.length} 条已确认的经历描述，其中 ${ok} 条有材料证明。简历里的每句话都从这里来。</p><${Btn} ic="plus" on=${() => { const id = A.expAdd(); JP.go('/s/resume/exp/' + id); }}>新建一段经历<//><${Btn} k="p" ic="upload-simple" on=${upload}>上传材料<//></div>
+      <div class="row mt16"><p class="ink2 grow">${s.exps.length} 段经历，${all.length} 条已确认的经历描述，其中 ${ok} 条有材料证明。简历里的每句话都从这里来。</p><${Btn} ic="plus" on=${() => { const id = A.expAdd(); JP.go('/s/resume/exp/' + id); }}>新建一段经历<//><${Btn} k="p" ic="upload-simple" on=${addProject}>上传材料<//></div>
       <div class="g2 mt16 stack0">${sorted.map(e => html`<${ExpCard} key=${e.id} e=${e} />`)}</div>
-      <div class="drop mt16" onClick=${upload}><${Ic} n="upload-simple" c="l" /><b>上传材料，让助手整理成项目经历</b><span>文档、代码、压测输出、截图、证书都可以。能读出文字的，每句话会标出处；读不出的，作为附件保存。</span></div>`; };
+      <div class="drop mt16" onClick=${addProject}><${Ic} n="upload-simple" c="l" /><b>上传项目文件夹，直接建成一段经历</b><span>先填项目类型和名称，再选整个文件夹。只记下文件名和类型，不读取内容。</span></div>`; };
 
   /* ── 一段经历的详情：左边是经历描述，右边是材料 ───────────────── */
   const ExpDetail = ({ id }) => {
     const e = L.exp(id), [sel, setSel] = useState(null), [add, setAdd] = useState('');
-    useEffect(() => { setSel(null); }, [id]);
+    const [open, setOpen] = useState({ '': true });
+    const leftRef = useRef(), [cardH, setCardH] = useState(0);
+    useEffect(() => { setSel(null); setOpen({ '': true }); }, [id]);
+    useLayoutEffect(() => { const el = leftRef.current; if (!el) return; const h = el.offsetHeight; if (h && h !== cardH) setCardH(h); });
+    useEffect(() => { const el = leftRef.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => { const h = el.offsetHeight; if (h) setCardH(h); }); ro.observe(el); return () => ro.disconnect(); }, [id]);
     if (!e) return html`<${Page}><${Empty} ic="folders" t="没有这段经历"><${Btn} on=${() => JP.go('/s/resume?tab=exp')}>回个人经历<//><//><//>`;
     const n = evCount(e), cur = sel && L.file(e, sel.f), used = JP.S.resumes.filter(r => r.items.some(it => it.exp === id) && L.versOf(r.base)[0].id === r.id), sure = e.claims.filter(c => !c.ok && !c.guess);
+    const tree = e.folder ? fileTree(e.files) : null, groups = e.folder ? [] : dirGroups(e.files), labeled = !e.folder && e.files.some(f => f.dir);
+    const toggle = p => setOpen(o => Object.assign({}, o, { [p]: !o[p] }));
+    const addFile = () => UI.pickFiles(true).then(fs => { fs.forEach(f => JP.set(() => { L.exp(id).files.push({ id: JP.uid('f'), name: f.name, type: A.extOf(f.name), from: '你上传的', size: A.sizeT(f.size), secs: f.text ? [{ h: '', p: f.text.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 60) }] : [{ h: '说明', p: ['这类文件还不能读出文字，作为附件保存。'] }] }); })); if (fs.length) JP.toast('已添加 ' + fs.length + ' 份材料'); });
     const show = c => { if (c.src) setSel({ f: c.src.f, q: c.src.q, c: c.id }); else JP.showSrc(c.id); };
     return html`<${Page}>
       <${PageHead} back=${'/s/resume?tab=exp'} crumb=${[['我的', '/s/resume'], ['个人经历', '/s/resume?tab=exp'], [e.name]]} title=${html`<${EditLine} v=${e.name} on=${t => A.expSet(id, { name: t })} ph="经历名称" />`}
         sub=${html`<${Tag} c=${e.kind === 'intern' ? 'sky' : 'plain'}>${e.type}<//>　<${EditLine} v=${e.role} on=${t => A.expSet(id, { role: t })} ph="你的角色" />　<${EditLine} v=${e.time} on=${t => A.expSet(id, { time: t })} ph="起止时间" />`}>
         <button type="button" class="ibtn bd" aria-label="更多" onClick=${ev => JP.menuList(ev, [{ ic: 'trash', t: '删除这段经历', sub: '没定稿的简历里也会一起去掉', do: () => JP.confirm({ title: '删除「' + e.name + '」', body: '这段经历的描述和材料都会删掉。已经定稿和投递的简历不受影响。', ok: '删除', k: 'd', on: () => { A.expDel(id); JP.go('/s/resume?tab=exp'); } }) }])}><${Ic} n="dots-three" /></button><//>
       <div class="cols">
-        <div><div class="card"><div class="card-h"><h3>经历描述</h3><span>${n.ok} 条有材料证明${n.self ? '，' + n.self + ' 条仅本人描述' : ''}${n.todo ? '，' + n.todo + ' 条待你确认' : ''}</span>${sure.length > 1 ? html`<span class="r"><${Btn} s="s" k="p" on=${() => A.claimsOkAll(id)}>确认 ${sure.length} 条<//></span>` : null}</div>
+        <div><div class="card" ref=${leftRef}><div class="card-h"><h3>经历描述</h3><span>${e.claims.length ? n.ok + ' 条有材料证明' + (n.self ? '，' + n.self + ' 条仅本人描述' : '') + (n.todo ? '，' + n.todo + ' 条待你确认' : '') : e.folder ? '文件夹里只有文件清单' : '还没有经历描述'}</span>${sure.length > 1 ? html`<span class="r"><${Btn} s="s" k="p" on=${() => A.claimsOkAll(id)}>确认 ${sure.length} 条<//></span>` : null}</div>
           <div class="card-b">${e.claims.length ? html`<ol class="says">${e.claims.map(c => html`<li key=${c.id} class=${sel && sel.c === c.id ? 'on' : ''}><${Ev} s=${!c.ok ? (c.guess ? 'check' : 'todo') : c.ev} t=${!c.ok && c.guess ? '助手推断' : ''} on=${() => show(c)} />
               <div><p><${EditLine} v=${c.text} area=${true} on=${t => A.claimEdit(c.id, t)} /></p>
                 ${c.src ? html`<small><a class="srcl" onClick=${() => show(c)}><${Ic} n=${UI.fileIc((L.file(e, c.src.f) || {}).type)} />${(L.file(e, c.src.f) || {}).name}　${c.src.loc}</a></small>` : html`<small>${c.from || '你自己填写的'}${c.why ? '。' + c.why : ''}${c.attach ? '。已有一份材料，但没找到对得上的内容' : ''}</small>`}
                 ${c.note ? html`<small>${c.note}</small>` : null}
                 ${c.fix ? html`<div class="note mt8"><p>${c.fix.why}</p><p class="mt4">建议改成：${c.fix.text}</p><p class="row g6 mt8"><${Btn} s="xs" k="p" on=${() => A.claimFix(c.id, true)}>按材料改<//><${Btn} s="xs" on=${() => A.claimFix(c.id, false)}>保持原样<//></p></div>` : null}
                 ${!c.ok ? html`<p class="row g6 mt8">${c.guess ? html`<${Btn} s="s" on=${() => A.claimOk(c.id, true)}>是我推动的<//><${Btn} s="s" on=${() => A.claimOk(c.id, false)}>不是，删掉<//>` : html`<${Btn} s="s" k="p" on=${() => A.claimOk(c.id, true)}>确认<//><${Btn} s="s" on=${() => A.claimOk(c.id, false)}>不对，删掉<//>`}</p>` : null}</div>
-              <div class="row g6">${c.ok && c.ev === 'self' ? html`<${Btn} s="xs" on=${() => UI.addEvidence(c.id)}>补材料<//>` : null}<button type="button" class="ibtn tip" data-tip="删除" aria-label="删除这条" onClick=${() => A.claimDel(c.id)}><${Ic} n="trash" c="m" /></button></div></li>`)}</ol>` : html`<${Empty} ic="pencil-simple" t="还没有经历描述" sub="自己写一句，或者上传材料让助手整理。" />`}
+              <div class="row g6">${c.ok && c.ev === 'self' ? html`<${Btn} s="xs" on=${() => UI.addEvidence(c.id)}>补材料<//>` : null}<button type="button" class="ibtn tip" data-tip="删除" aria-label="删除这条" onClick=${() => A.claimDel(c.id)}><${Ic} n="trash" c="m" /></button></div></li>`)}</ol>` : html`<${Empty} ic="pencil-simple" t="还没有经历描述" sub=${e.folder ? '文件夹上传只记下了文件名和类型，助手读不到内容。你可以自己写几句，或者再补一份能读内容的材料。' : '自己写一句，或者上传材料让助手整理。'} />`}
             <div class="row mt12"><${Input} v=${add} set=${setAdd} ph="自己写一句，比如：负责订单模块的接口设计和单元测试" onEnter=${v => { if (v.trim()) { A.claimAdd(id, v); setAdd(''); } }} /><${Btn} dis=${!add.trim()} on=${() => { A.claimAdd(id, add); setAdd(''); }}>添加<//></div>
             <p class="sm mut mt8">自己写的会标成仅本人描述。点文字可以直接改；点左边的标记可以看材料。</p></div></div>
           ${used.length ? html`<p class="sm mut mt12">用到这段经历的简历：${used.map(r => L.resumeLabel(r)).join('、')}。这里改了文字，没定稿的简历会跟着变。</p>` : null}</div>
         <aside class="side">
-          <div class="card"><div class="card-h"><h3>材料</h3><span>${e.files.length} 份</span><span class="r"><${Lnk} on=${() => UI.pickFiles(true).then(fs => { fs.forEach(f => JP.set(() => { L.exp(id).files.push({ id: JP.uid('f'), name: f.name, type: A.extOf(f.name), from: '你上传的', size: A.sizeT(f.size), secs: f.text ? [{ h: '', p: f.text.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 60) }] : [{ h: '说明', p: ['这类文件还不能读出文字，作为附件保存。'] }] }); })); if (fs.length) JP.toast('已添加 ' + fs.length + ' 份材料'); })}>添加<//></span></div>
-            <div class="card-b" style="padding-top:6px">${e.files.map(f => html`<a class=${cls('file', sel && sel.f === f.id && 'on')} onClick=${() => setSel({ f: f.id, q: '' })}><${Ic} n=${UI.fileIc(f.type)} c="m" /><span class="mono grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</span><small>${f.from === '代码仓库' ? '仓库' : f.size}</small></a>`)}
+          <div class="card" style=${e.folder ? 'display:flex;flex-direction:column' + (cardH ? ';height:' + cardH + 'px' : '') : null}>
+            <div class="card-h" style="flex:none"><h3>材料</h3><span>${e.files.length} ${e.folder ? '个文件' : '份'}</span><span class="r"><${Lnk} on=${addFile}>添加<//></span></div>
+            <div class=${cls('card-b', e.folder && 'mtree')} style=${e.folder ? 'flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;padding-top:6px' : 'padding-top:6px'}>
+              ${e.folder ? html`<${TreeRows} node=${tree} root=${e.folder.name || e.name} depth=${0} open=${open} toggle=${toggle} sel=${sel} onPick=${f => setSel({ f: f.id, q: '' })} />`
+                : html`${groups.map(g => html`${labeled ? html`<div class="row g6" style="padding:6px 10px 2px"><${Ic} n="folders" c="s" /><b class="sm">${g.dir || '根目录'}</b><span class="sp"></span><span class="sm mut">${g.files.length} 个</span></div>` : null}${g.files.map(f => html`<a class=${cls('file', sel && sel.f === f.id && 'on')} style=${labeled ? 'padding-left:26px' : null} onClick=${() => setSel({ f: f.id, q: '' })}><${Ic} n=${UI.fileIc(f.type)} c="m" /><span class="mono grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</span><small>${f.from === '代码仓库' ? '仓库' : f.size}</small></a>`)}`)}`}
               ${e.files.length ? null : html`<p class="sm mut">还没有材料。</p>`}
               ${e.repo ? html`<hr class="hr" /><p class="row g6 sm mut"><${Ic} n="git-branch" c="s" />已连接代码仓库<span class="mono">${e.repo.name}</span></p>${e.repo.more.map(f => html`<div class="box row mt8"><div class="grow"><b class="mono sm">${f.name}</b><p class="sm mut">还没导入</p></div><${Btn} s="xs" on=${() => { const c = e.claims.find(x => x.ev === 'self' && x.tags.includes('perf')); if (c) UI.addEvidence(c.id); }}>看看能证明哪句<//></div>`)}` : null}</div></div>
-          ${cur ? html`<div class="card"><div class="card-h"><h3 class="mono" style="font-size:13.5px">${cur.name}</h3><span class="r"><button type="button" class="ibtn" aria-label="关闭" onClick=${() => setSel(null)}><${Ic} n="x" c="m" /></button></span></div><div class="card-b"><${FileView} file=${cur} q=${sel.q} /></div></div>` : html`<${Note} c="plain"><p>点一条经历左边的标记，这里会显示它出自哪份材料的哪一段。</p><//>`}
+          ${cur ? html`<div class="card"><div class="card-h"><h3 class="mono" style="font-size:13.5px">${cur.meta ? UI.fileName(cur.name) : cur.name}</h3><span class="r"><button type="button" class="ibtn" aria-label="关闭" onClick=${() => setSel(null)}><${Ic} n="x" c="m" /></button></span></div><div class="card-b">${cur.meta ? html`<div class="box row top"><${Ic} n=${UI.fileIc(cur.type)} c="l" /><div class="grow"><b>${UI.fileType(cur.type)}</b><p class="sm mut">${cur.dir || (e.folder ? e.folder.name : '根目录')}　${cur.size}</p></div></div><p class="sm mut mt12">文件夹上传只记下了文件名、类型和大小，没有读取里面的内容。</p><p class="sm mut mt4">在电脑里打开「${e.folder ? e.folder.name : '这个文件夹'}」才能看到文件内容。</p>` : html`<${FileView} file=${cur} q=${sel.q} />`}</div></div>` : html`<${Note} c="plain"><p>${e.folder ? '点右边的文件可以看它的类型和大小。文件夹上传只记名称和类型，不显示内容。' : '点一条经历左边的标记，这里会显示它出自哪份材料的哪一段。'}</p><//>`}
         </aside></div>
     <//>`;
   };
@@ -149,16 +198,17 @@
     const total = JP.sum(s.exps, e => e.files.length) + JP.sum(news, b => b.files.length);
     const [t, setT] = useState(''), [u, setU] = useState('');
     return html`${news.map(b => html`<div class="banner"><${Ic} n="folders" /><span>「${b.name}」${b.files.length} 个文件，${JP.fmt.agoX(b.at)}上传，还没整理。</span><${Btn} s="s" on=${() => JP.go('/s/resume/import/' + b.id)}>开始整理<//></div>`)}
-      <div class="row mt16"><p class="ink2 grow">${total} 份材料，分在 ${s.exps.length} 段经历里。素材是经历整理的输入，整理完才变成能引用的经历描述。</p><${Btn} ic="upload-simple" on=${upload}>上传材料<//></div>
+      <div class="row mt16"><p class="ink2 grow">${total} 份材料，分在 ${s.exps.length} 段经历里。素材是经历整理的输入，整理完才变成能引用的经历描述。</p><${Btn} ic="upload-simple" on=${addProject}>上传材料<//></div>
       <div class="cols mt16"><div>
         <div class="card"><div class="card-h"><h3>按项目分组</h3><span>${s.exps.length} 段经历</span></div>
-          <div class="card-b" style="padding-top:6px">${s.exps.map(e => html`<a class="file" style="padding:9px 10px" onClick=${() => JP.go('/s/resume/exp/' + e.id)}><${Ic} n=${e.repo ? 'git-branch' : 'folders'} c="m" /><div class="grow"><b>${e.name}</b><p class="sm mut">${e.files.length} 份材料${e.repo ? '　仓库 ' + e.repo.name : ''}</p></div><${Tag} c=${e.kind === 'intern' ? 'sky' : 'plain'}>${e.type}<//><${Ic} n="caret-right" c="s" /></a>`)}</div></div>
+          <div class="card-b" style="padding-top:6px">${s.exps.map(e => html`<a class="file" style="padding:9px 10px" onClick=${() => JP.go('/s/resume/exp/' + e.id)}><${Ic} n=${e.repo ? 'git-branch' : 'folders'} c="m" /><div class="grow"><b>${e.name}</b><p class="sm mut">${e.folder ? e.files.length + ' 个文件　只记名称和类型' : e.files.length + ' 份材料' + (e.repo ? '　仓库 ' + e.repo.name : '')}</p></div><${Tag} c=${e.kind === 'intern' ? 'sky' : 'plain'}>${e.type}<//><${Ic} n="caret-right" c="s" /></a>`)}</div></div>
         <div class="card pad mt16"><h3 class="b" style="font-size:15px">其他链接</h3><p class="sm mut mt4">博客、作品网站、项目录屏。添加后会显示在简历抬头。</p>
           ${links.map((x, i) => html`<div class="todo-li"><${Ic} n="link" /><div class="grow"><p>${x.t}</p><small class="mono">${x.u}</small></div><${Lnk} on=${() => JP.set(st => { st.links.splice(i, 1); })}>删除<//></div>`)}
           <div class="row g8 mt12"><${Input} v=${t} set=${setT} ph="名称，比如：技术博客" /><${Input} v=${u} set=${setU} ph="链接" /><${Btn} s="s" dis=${!t.trim() || !u.trim()} on=${() => { JP.set(st => { (st.links = st.links || []).push({ t: t.trim(), u: u.trim() }); }); setT(''); setU(''); }}>添加<//></div></div>
       </div><aside>
         <div class="card pad"><h3 class="b" style="font-size:15px">整理时怎么读这些文件</h3>
           <div class="col g8 mt8">${[['file-text', '文档', '抽背景、做法和结果'], ['image', '图片', '按草图 → 效果图归档'], ['video', '视频', '抽关键帧和转写'], ['file-code', '代码', '读提交节奏和测试']].map(x => html`<div class="row" style="font-size:13.5px"><${Ic} n=${x[0]} c="m" /><b style="min-width:44px">${x[1]}</b><span class="mut">${x[2]}</span></div>`)}</div>
+          <p class="sm mut mt8">文件夹上传只记名称和类型，读不到内容；要整理成经历描述，需要再补一份能读文字的材料。</p>
           <div class="chain"><${Ic} n="arrow-right" c="s" /><span><b>去向</b>：整理成经历卡片，每句话挂来源，再被简历和面试引用。</span></div></div>
         <div class="card pad mt16"><h3 class="b" style="font-size:15px">代码仓库</h3>
           <p class="sm mut mt4">助手读设计文档、提交记录和测试结果，作为项目经历的材料。</p>
