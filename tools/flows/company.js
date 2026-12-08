@@ -20,20 +20,15 @@ await step('用人负责人：首页配置与 HR 隔离', async () => {
   must(T.has('陈屹') && T.has('协作动态'), '负责人配置受到 HR 影响');
   must(!JP.S.ent.company.prefs.mgr, '负责人配置被写入');
 });
-await step('卡片拖动、宽度保存与返回页面恢复', async () => {
-  await T.click('编辑布局');
-  const source = T.q('[data-widget="activity"] .company-drag-handle'), target = T.q('[data-widget="tasks"]');
-  const dt = new DataTransfer(), r = target.getBoundingClientRect();
-  source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-  target.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: dt }));
-  target.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: dt, clientY: r.top + 2 }));
+await step('自由画布坐标、连线更新与返回恢复', async () => {
+  const handle = T.q('[data-widget="activity"] .company-free-title');
+  const before = T.q('.company-free-lines g:last-child path').getAttribute('d');
+  handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   await T.sleep(120);
-  must(JP.S.ent.company.prefs.mgr.order[0] === 'activity', '拖动排序未保存');
-  await T.click('整行', T.q('[data-widget="activity"]'));
-  must(JP.S.ent.company.prefs.mgr.widths.activity === 'wide', '宽度未保存');
-  await T.click('完成布局'); await T.go('/e/jobs'); await T.go('/e/home');
-  must(T.qa('[data-widget]')[0].dataset.widget === 'activity', '返回后排序未恢复');
-  must(T.q('[data-widget="activity"]').classList.contains('wide'), '返回后宽度未恢复');
+  must(JP.S.ent.company.prefs.mgr.freePositions.activity.x === 820, '自由坐标未保存');
+  must(T.q('.company-free-lines g:last-child path').getAttribute('d') !== before, '连线未跟随节点');
+  await T.go('/e/jobs'); await T.go('/e/home');
+  must(T.q('[data-widget="activity"]').style.left === '820px', '坐标未恢复');
 });
 await step('岗位工作区：切换画布并展开节点', async () => {
   await T.go('/e/workspace/j1'); await T.click('AI工作流');

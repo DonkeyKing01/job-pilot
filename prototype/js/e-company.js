@@ -41,10 +41,40 @@
       <div class="col mt16">${p.order.map((k, i) => html`<div class="company-pref row"><${Chk} on=${!p.hidden.includes(k)} set=${v => change(n => { n.hidden = v ? n.hidden.filter(x => x !== k) : n.hidden.concat(k); })}>${widgets[k]}<//><span class="sp"></span><${Btn} s="s" dis=${i === 0} on=${() => change(n => move(n.order, i, -1))}>上移<//><${Btn} s="s" dis=${i === p.order.length - 1} on=${() => change(n => move(n.order, i, 1))}>下移<//></div>`)}</div>
     <//>`;
   };
+  const deskDefaults = { jobs: { x: 60, y: 70 }, tasks: { x: 800, y: 70 }, schedule: { x: 1540, y: 70 }, activity: { x: 800, y: 720 } };
+  const FreeDesk = ({ module }) => {
+    const p = prefs(), [positions, setPositions] = useState(() => clone(p.freePositions || deskDefaults));
+    const [zoom, setZoom] = useState(.7), [active, setActive] = useState(''), hold = JP.useRef(null), port = JP.useRef(null);
+    const keys = p.order.filter(k => !p.hidden.includes(k));
+    const point = k => positions[k] || deskDefaults[k];
+    const dragStart = (e, key) => {
+      if (e.button !== 0 || e.target.closest('.company-free-hide')) return;
+      const at = point(key); hold.current = { key, sx: e.clientX, sy: e.clientY, x: at.x, y: at.y, last: at };
+      e.currentTarget.setPointerCapture(e.pointerId); setActive(key); e.preventDefault();
+    };
+    const dragMove = e => {
+      const d = hold.current; if (!d || !d.key) return;
+      const at = { x: Math.max(20, Math.min(2640, d.x + (e.clientX - d.sx) / zoom)), y: Math.max(20, Math.min(1740, d.y + (e.clientY - d.sy) / zoom)) };
+      d.last = at; setPositions(n => Object.assign({}, n, { [d.key]: at }));
+    };
+    const dragEnd = () => { const d = hold.current; if (!d || !d.key) return; prefSet(n => { n.freePositions = Object.assign({}, positions, { [d.key]: d.last }); }); hold.current = null; setActive(''); };
+    const keyboard = (e, key) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault(); const d = e.shiftKey ? 80 : 20, at = point(key);
+      const next = { x: Math.max(20, Math.min(2640, at.x + (e.key === 'ArrowRight' ? d : e.key === 'ArrowLeft' ? -d : 0))), y: Math.max(20, Math.min(1740, at.y + (e.key === 'ArrowDown' ? d : e.key === 'ArrowUp' ? -d : 0))) };
+      const all = Object.assign({}, positions, { [key]: next }); setPositions(all); prefSet(n => { n.freePositions = all; });
+    };
+    const links = [['jobs', 'tasks', '岗位与待处理事项'], ['tasks', 'schedule', '面试与跟进安排'], ['schedule', 'activity', '结果与协作记录']];
+    return html`<div class="company-free-shell"><div class="company-free-legend"><span>拖动卡片标题，自由安排位置；拖动画布空白处浏览</span><span><i class="company-dot"></i> 轮到我处理　<i class="company-dot mint"></i> 协作与记录</span></div>
+      <div class="company-free-viewport" ref=${port} onPointerDown=${e => { if (e.button !== 0 || e.target.closest('.company-free-card')) return; hold.current = { pan: true, sx: e.clientX, sy: e.clientY, x: port.current.scrollLeft, y: port.current.scrollTop }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove=${e => { const d = hold.current; if (d && d.pan) { port.current.scrollLeft = d.x - e.clientX + d.sx; port.current.scrollTop = d.y - e.clientY + d.sy; } }} onPointerUp=${() => { if (hold.current && hold.current.pan) hold.current = null; }} onPointerCancel=${() => { hold.current = null; }}>
+        <div style=${'width:' + 3240 * zoom + 'px;height:' + 2240 * zoom + 'px;position:relative'}><div class="company-free-world" style=${'transform:scale(' + zoom + ')'}>
+          <svg class="company-free-lines" width="3240" height="2240" aria-hidden="true"><defs><marker id="company-flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#16201B" /></marker></defs>${links.filter(l => keys.includes(l[0]) && keys.includes(l[1])).map(l => { const a = point(l[0]), b = point(l[1]), right = b.x >= a.x, sx = a.x + (right ? 560 : 0), sy = a.y + 190, tx = b.x + (right ? 0 : 560), ty = b.y + 190, bend = Math.max(100, Math.abs(tx - sx) / 2), sign = right ? 1 : -1; return html`<g><path d=${'M' + sx + ',' + sy + ' C' + (sx + bend * sign) + ',' + sy + ' ' + (tx - bend * sign) + ',' + ty + ' ' + tx + ',' + ty} fill="none" stroke="#16201B" stroke-width="3" marker-end="url(#company-flow-arrow)" /><rect x=${(sx + tx) / 2 - 95} y=${(sy + ty) / 2 - 18} width="190" height="36" rx="18" fill="white" stroke="#16201B" stroke-width="2" /><text x=${(sx + tx) / 2} y=${(sy + ty) / 2 + 5} text-anchor="middle" font-size="14" fill="#16201B">${l[2]}</text></g>`; })}</svg>
+          ${keys.map(k => { const at = point(k); return html`<article key=${k} data-widget=${k} class=${'company-free-card ' + k + (active === k ? ' dragging' : '')} style=${'left:' + at.x + 'px;top:' + at.y + 'px'}><div class="company-free-title" onPointerDown=${e => dragStart(e, k)} onPointerMove=${dragMove} onPointerUp=${dragEnd} onPointerCancel=${dragEnd} onKeyDown=${e => keyboard(e, k)} tabindex="0" role="button" aria-label=${'拖动' + widgets[k] + '，方向键移动'}><${Ic} n=${{ jobs: 'briefcase', tasks: 'check', schedule: 'chats-circle', activity: 'users-three' }[k]} /><b>${widgets[k]}</b><span class="sp"></span><span class="tag plain">${k === 'tasks' ? '待处理' : k === 'jobs' ? '工作来源' : '协作'}</span><button class="company-free-hide" aria-label=${'隐藏' + widgets[k]} onClick=${() => prefSet(n => { n.hidden.push(k); })}>×</button></div><div class="company-free-content">${module(k)}</div></article>`; })}
+        </div></div>
+      </div><div class="company-free-controls"><button onClick=${() => setZoom(Math.max(.35, +(zoom - .1).toFixed(2)))} aria-label="缩小画布">−</button><span>${Math.round(zoom * 100)}%</span><button onClick=${() => setZoom(Math.min(1.2, +(zoom + .1).toFixed(2)))} aria-label="放大画布">＋</button><button onClick=${() => { setPositions(clone(deskDefaults)); prefSet(n => { n.freePositions = clone(deskDefaults); }); port.current.scrollTo(0, 0); setZoom(.7); }}>整理画布</button></div></div>`;
+  };
   JP.CompanyHome = ({ ctx }) => {
-    const [ask, setAsk] = useState(''), [editing, setEditing] = useState(false), [over, setOver] = useState(''), drag = JP.useRef(null), todos = L.eTodos(JP.me.id), p = prefs();
-    const reorder = (from, target, after) => { if (!from || from === target) return; prefSet(n => { n.order = n.order.filter(k => k !== from); n.order.splice(n.order.indexOf(target) + (after ? 1 : 0), 0, from); }); };
-    const moveWidget = (key, delta) => prefSet(n => { const visible = n.order.filter(k => !n.hidden.includes(k)), other = visible[visible.indexOf(key) + delta]; if (other) { const a = n.order.indexOf(key), b = n.order.indexOf(other); [n.order[a], n.order[b]] = [n.order[b], n.order[a]]; } });
+    const [ask, setAsk] = useState(''), todos = L.eTodos(JP.me.id), p = prefs();
     const jobs = visibleJobs().slice().sort((a, b) => Number(p.pins.includes(b.id)) - Number(p.pins.includes(a.id)));
     const events = L.eEvents().filter(e => JP.D(e.at) >= JP.now() && (JP.me.id === 'itv' ? e.by === 'itv' : jobs.some(j => e.c && e.c.jobId === j.id))).slice(0, 5);
     const send = () => { if (!ask.trim()) return; JP.openAsst(); JP.ask(ctx, ask.trim()); setAsk(''); };
@@ -55,12 +85,11 @@
       const msgs = JP.S.ent.msgs.filter(m => !m.cand || jobs.some(j => (L.cand(m.cand) || {}).jobId === j.id)).slice(0, 4);
       return html`<section class="company-module"><${Hd} t="协作动态" /><div class="card pad"><ul class="tl">${msgs.map(m => html`<li class="y"><time>${JP.fmt.ago(m.at)}</time><b>${m.from}</b>　${m.t}</li>`)}</ul>${msgs.length ? null : html`<p class="mut">你关注的岗位动态会出现在这里。</p>`}<p class="sm mut mt12">当前视角：${JP.me.role}。切换账号可查看其他成员的工作台。</p></div></section>`;
     };
-    return html`<${Page}><div class="company-heading"><div><p class="hello">澄明支付 / ${JP.me.role}工作台</p><h1>${JP.me.name}，${todos.length ? html`有 <mark>${todos.length} 件事</mark> 等你处理` : '今天的待办已完成'}</h1><p class="mut">${{ hr: '跟进候选人、协调面试，让每个环节按时接续。', mgr: '确认能力标准，复核候选人，把用人判断接到培养。', itv: '准备好每场面试，记录能够支持判断的依据。' }[JP.me.id]}</p></div><div class="row"><${Btn} on=${() => JP.modal(Customize)}>添加与管理模块<//><${Btn} k=${editing ? 'p' : ''} on=${() => setEditing(!editing)}>${editing ? '完成布局' : '编辑布局'}<//></div></div>
+    return html`<div class="company-freepage"><div class="company-freehead"><div class="company-heading"><div><p class="hello">澄明支付 / ${JP.me.role}工作台</p><h1>${JP.me.name}，${todos.length ? html`有 <mark>${todos.length} 件事</mark> 等你处理` : '今天的待办已完成'}</h1><p class="mut">${{ hr: '跟进候选人、协调面试，让每个环节按时接续。', mgr: '确认能力标准，复核候选人，把用人判断接到培养。', itv: '准备好每场面试，记录能够支持判断的依据。' }[JP.me.id]}</p></div><div class="row"><${Btn} on=${() => JP.modal(Customize)}>添加与管理模块<//><${Btn} on=${() => JP.go('/e/jobs')}>招聘岗位<//></div></div>
       <form class="company-ask" onSubmit=${e => { e.preventDefault(); send(); }}><${Ic} n="sparkle" /><input aria-label="工作台助手指令" value=${ask} onInput=${e => setAsk(e.target.value)} placeholder=${JP.me.id === 'mgr' ? '让助手查一查：支付核心岗位还有哪些能力需要验证？' : '交给助手：今天有哪些需要我跟进的候选人？'} /><${Btn} s="s" dis=${!ask.trim()} on=${send}>交给助手<//></form>
-      <div class="company-board-hint"><span>${editing ? '拖动卡片顶部的手柄调整位置，也可使用前移、后移按钮。布局自动保存。' : '你的工作，你来安排。点击编辑布局，自由组合工作台模块。'}</span><span class="tag plain">${JP.me.role}个人布局</span></div>
-      <div class=${'company-modules company-board ' + (editing ? 'editing' : '')}>${p.order.filter(k => !p.hidden.includes(k)).map((k, i, visible) => { const wide = (p.widths || {})[k] ? p.widths[k] === 'wide' : false; return html`<article key=${k} data-widget=${k} class=${'company-widget ' + (wide ? 'wide ' : '') + (over === k ? 'drop-target' : '')} onDragOver=${e => { if (!editing || !drag.current || drag.current === k) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(k); }} onDrop=${e => { e.preventDefault(); const rect = e.currentTarget.getBoundingClientRect(); reorder(drag.current, k, e.clientY > rect.top + rect.height / 2); drag.current = null; setOver(''); }}><div class="company-widget-tools"><button type="button" class="company-drag-handle" draggable=${editing} aria-label=${'拖动' + widgets[k]} title=${editing ? '拖动卡片调整位置' : widgets[k]} onDragStart=${e => { drag.current = k; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k); }} onDragEnd=${() => { drag.current = null; setOver(''); }}><span aria-hidden="true">⠿</span>${widgets[k]}</button><span class="sp"></span>${editing ? html`<button disabled=${i === 0} onClick=${() => moveWidget(k, -1)}>前移</button><button disabled=${i === visible.length - 1} onClick=${() => moveWidget(k, 1)}>后移</button><button onClick=${() => prefSet(n => { n.widths = Object.assign({}, n.widths, { [k]: wide ? 'half' : 'wide' }); })}>${wide ? '半宽' : '整行'}</button><button aria-label=${'隐藏' + widgets[k]} onClick=${() => prefSet(n => { n.hidden.push(k); })}>隐藏</button>` : null}</div>${module(k)}</article>`; })}</div>
+      </div><${FreeDesk} module=${module} />
       ${p.order.every(k => p.hidden.includes(k)) ? html`<${Empty} t="工作台还没有模块"><${Btn} on=${() => JP.modal(Customize)}>添加模块<//><//>` : null}
-    <//>`;
+    </div>`;
   };
 
   const NodeDetail = ({ step, jobId }) => html`<${Drawer} title=${step.name} sub=${'负责人：' + L.who(step.owner)}><div class="col"><${Tag} c=${step.kind === 'AI 处理' ? 'mint' : 'lemon'}>${step.kind}<//><${Field} label="接收的内容"><p>${step.input}</p><//><${Field} label="本阶段产出"><p>${step.output}</p><//><${Field} label="进入下一步的条件"><p>${step.gate}</p><//><div class="note plain"><p>AI 整理材料并提出建议，阶段负责人确认本轮结果。</p></div><${Btn} k="p" on=${() => { JP.closeAll(); JP.go('/e/cands?job=' + jobId + '&stage=' + (JP.STG[step.id] ? step.id : 'screen')); }}>查看相关候选人<//></div><//>`;
