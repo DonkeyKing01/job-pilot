@@ -2,23 +2,36 @@
 (function () {
   'use strict';
   const JP = window.JP, { html, useState } = JP, L = JP.L, A = JP.A, cls = JP.cls;
-  const { Ic, Btn, Lnk, Tag, Ev, Logo, Tabs, Empty, Hd, Note, PageHead, Page, Kv, Sel, Input } = JP.UI;
+  const { Ic, Btn, Lnk, Tag, Ev, Logo, Tabs, Empty, Hd, Note, PageHead, Page, Kv, Sel, Input, Drawer } = JP.UI;
 
   const Tri = ({ sum }) => html`<div class="tri"><div class="ok"><b>${sum.ok}</b><small>有材料证明</small></div><div><b>${sum.self}</b><small>仅本人描述</small></div><div class="check"><b>${sum.check}</b><small>待面试核实</small></div>${sum.none ? html`<div><b>${sum.none}</b><small>暂无相关经历</small></div>` : null}</div>`;
   JP.UI.Tri = Tri;
   const FitLine = ({ v }) => html`<div class="fit">${v.sum.ok ? html`<${Ev} s="ok" t=${v.sum.ok + ' 条有材料证明'} />` : null}${v.sum.self ? html`<${Ev} s="self" t=${v.sum.self + ' 条仅本人描述'} />` : null}${v.sum.check ? html`<${Ev} s="check" t=${v.sum.check + ' 条待面试核实'} />` : null}${v.sum.none ? html`<${Ev} s="none" t=${v.sum.none + ' 条暂无相关经历'} />` : null}</div>`;
   const stateOf = v => (v.app ? (v.app.st === 'prep' ? '准备中' : v.app.st === 'end' ? '已结束' : '已投递') : v.closed ? '已截止' : '');
+  const JobQuickDrawer = ({ id }) => {
+    const job = L.job(id); if (!job) return null;
+    const v = L.jobView(job), co = v.co;
+    const start = () => { const aid = A.startApp(job.id); JP.close(); JP.go('/s/apps/' + aid); JP.toast('已生成匹配分析和第一版定制简历'); };
+    return html`<${Drawer} w="w" title=${co.name + ' · ' + (job.short || job.title)} sub=${[job.area || job.city, L.payText(job, true), job.type, JP.fmt.md(job.dl) + ' 截止'].join(' · ')} foot=${html`${v.app ? html`<${Btn} k="p" on=${() => { JP.close(); JP.go('/s/apps/' + v.app.id); }}>打开工作区<//>` : !v.closed ? html`<${Btn} k="p" ic="paper-plane-tilt" dis=${!v.pass} on=${start}>准备投递<//>` : null}<${Btn} on=${() => { JP.close(); JP.go('/s/jobs/' + job.id); }}>完整详情页<//><span class="sp"></span><${Btn} k="f" on=${JP.close}>关闭<//>`}>
+      <${Tri} sum=${v.sum} />
+      <h4 class="sech">硬性条件</h4><${JP.UI.HardList} rows=${v.hard} you=${true} />
+      <h4 class="sech">任职要求逐条对照</h4>
+      <ol class="mt8">${v.rows.map((r, i) => html`<li class="mrow"><span class="mono mut">${i + 1}</span><div class="grow"><p>${r.req.text}</p>${r.hit[0] ? html`<p class="sm mut">${r.hit[0].expName}：${JP.cut(r.hit[0].text, 34)}</p>` : html`<p class="sm mut">暂无相关经历</p>`}</div><${Ev} s=${r.st} /></li>`)}</ol>
+      <h4 class="sech">工作内容</h4><ul class="plain mt8">${job.duties.map(d => html`<li>${d}</li>`)}</ul>
+      ${co.facts.length ? html`<h4 class="sech">公司信息</h4><div class="col g6 mt8">${co.facts.map(f => html`<div class="box sm"><b>${f.k}：</b>${f.v} <span class="mut">(${f.src || '无来源'})</span></div>`)}</div>` : null}
+    <//>`;
+  };
   const JobCard = ({ v }) => { const j = v.job, bad = v.hard.filter(x => !x.pass), st = stateOf(v);
     return html`<article class=${cls('card job', (!v.pass || v.skip) && 'dim')}>
       <${Logo} co=${j.co} />
-      <div class="grow" style="min-width:0"><h3><a onClick=${() => JP.go('/s/jobs/' + j.id)}>${v.co.name} · ${j.short || j.title}</a>${v.isNew ? html`<span>新发布</span>` : null}</h3>
+      <div class="grow" style="min-width:0"><h3><a onClick=${() => JP.drawer(JobQuickDrawer, { id: j.id })}>${v.co.name} · ${j.short || j.title}</a>${v.isNew ? html`<span>新发布</span>` : null}</h3>
         <p class="meta"><span>${j.city}</span><span>${L.payText(j)}</span><span>${j.type}</span><span>${JP.fmt.md(j.dl)}截止</span><span class="mut">${j.srcName}</span>${j.wk !== '双休' ? html`<span class=${j.wk === '大小周' ? 'b' : 'mut'}>${j.wk === '未知' ? '作息未知' : j.wk}</span>` : null}</p>
         ${v.pass ? html`<${FitLine} v=${v} />${v.hits.length || v.unk.length ? html`<p class="sm mut mt8">${v.hits.length ? '对上了：' + v.hits.join('、') : ''}${v.hits.length && v.unk.length ? '　' : ''}${v.unk.length ? '不清楚：' + v.unk.join('、') : ''}</p>` : null}` : html`<p class="sm mt8" style="color:var(--coral-ink)">硬性条件不符：${bad.map(x => x.k + '要求 ' + x.need).join('，')}</p>`}
       </div>
       <div class="side-r">${st ? html`<${Tag} c=${st === '准备中' ? 'lemon' : st === '已投递' ? 'sky' : 'plain'}>${st}<//>` : null}
         <div class="row g6"><button type="button" class="ibtn tip" data-tip=${v.fav ? '取消收藏' : '收藏'} aria-label="收藏" onClick=${() => A.fav(j.id)}><${Ic} n=${v.fav ? 'star-fill' : 'star'} /></button>
           ${!v.app ? html`<button type="button" class="ibtn tip" data-tip=${v.skip ? '恢复' : '不感兴趣'} aria-label="不感兴趣" onClick=${() => A.skip(j.id)}><${Ic} n=${v.skip ? 'arrow-counter-clockwise' : 'eye-slash'} /></button>` : null}
-          <${Btn} s="s" on=${() => JP.go(v.app ? '/s/apps/' + v.app.id : '/s/jobs/' + j.id)}>${v.app ? '打开工作区' : '查看'}<//></div></div>
+          <${Btn} s="s" on=${() => (v.app ? JP.go('/s/apps/' + v.app.id) : JP.drawer(JobQuickDrawer, { id: j.id }))}>${v.app ? '打开工作区' : '快览'}<//></div></div>
     </article>`; };
 
   const Jobs = ({ q, ctx }) => {

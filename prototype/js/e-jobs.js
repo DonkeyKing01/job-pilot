@@ -53,7 +53,7 @@
   const EJob = ({ id }) => { const j = L.job(id); if (!j || j.co !== 'cm') return html`<${Page}><${Empty} ic="briefcase" t="没有这个职位"><${Btn} on=${() => JP.go('/e/jobs')}>回职位列表<//><//><//>`;
     const cnt = L.stageCount(id), bank = JP.S.ent.bank.items;
     return html`<${Page}>
-      <${PageHead} crumb=${[['职位', '/e/jobs'], [jn(j)]]} title=${j.title} sub=${[j.type, j.area || j.city, j.pay, '招 ' + j.hc + ' 人', j.st === 'open' ? JP.fmt.md(j.dl) + '截止' : ''].filter(Boolean).join('　')}>
+      <${PageHead} back=${() => JP.back('/e/jobs')} crumb=${[['职位', '/e/jobs'], [jn(j)]]} title=${j.title} sub=${[j.type, j.area || j.city, j.pay, '招 ' + j.hc + ' 人', j.st === 'open' ? JP.fmt.md(j.dl) + '截止' : ''].filter(Boolean).join('　')}>
         <${Tag} c=${ST[j.st][1]} lg=${true}>${ST[j.st][0]}<//>${j.st === 'draft' ? html`<${Btn} k="p" on=${() => JP.go('/e/jobs/' + id + '/edit')}>继续编辑<//>` : html`<${Btn} k="p" ic="users-three" on=${() => JP.go('/e/cands?job=' + id)}>看候选人<//>`}
         ${j.st === 'open' && me('hr') ? html`<${Btn} on=${() => JP.confirm({ title: '关闭「' + jn(j) + '」', body: '关闭后求职者搜不到这个职位，也不能再投。已经在流程里的候选人不受影响。', ok: '关闭职位', k: 'd', on: () => { A.jobClose(id); JP.toast('职位已关闭'); } })}>关闭职位<//>` : null}<//>
       ${j.st !== 'draft' ? html`<${Pipe} id=${id} />` : null}
@@ -73,7 +73,7 @@
     const F = (label, v, on, ph) => html`<${Field} label=${label}>${hr ? html`<${Input} v=${v || ''} set=${on} ph=${ph} />` : html`<p class="ro">${v || html`<span class="mut">还没填</span>`}</p>`}<//>`;
     const turn = !condOk ? ['hr', '填写招聘条件'] : !j.tasks.length ? ['mgr', '填写工作内容'] : !j.reqs.length ? ['mgr', '让助手起草任职要求'] : left ? ['mgr', '确认 ' + left + ' 条任职要求'] : !j.okMgr ? ['mgr', '生成 JD'] : ['hr', '检查 JD 并发布'];
     const mine = me(turn[0]);
-    return html`<header class="ws-h" style="padding-bottom:12px"><div class="ws-t"><a class="ibtn" aria-label="返回" onClick=${() => JP.go('/e/jobs')}><${Ic} n="arrow-left" /></a><h1>${jn(j)}</h1><${Tag} c="lemon">未发布<//>
+    return html`<header class="ws-h" style="padding-bottom:12px"><div class="ws-t"><a class="ibtn" aria-label="返回" onClick=${() => JP.back('/e/jobs')}><${Ic} n="arrow-left" /></a><h1>${jn(j)}</h1><${Tag} c="lemon">未发布<//>
         <span class="sm nw">${mine ? html`<b>轮到你：</b>` : html`等${L.who(turn[0])}：`}${turn[1]}</span>
         <div class="acts">${!left && j.reqs.length && !j.okMgr && mgr ? html`<${Btn} s="s" k="p" on=${() => { A.jobConfirm(id); JP.toast('任职要求已确认，JD 已生成，等周岚发布'); }}>确认并生成 JD<//>` : null}${j.okMgr && hr ? html`<${Btn} s="s" k="p" ic="megaphone" on=${() => JP.confirm({ title: '发布「' + jn(j) + '」', body: '发布后求职者马上能搜到，可以开始投递。之后看简历、出面试题，都按这份任职要求来。', ok: '发布', out: true, on: () => { A.jobPublish(id); JP.toast('已发布，求职者现在能搜到了'); JP.go('/e/jobs/' + id); } })}>发布<//>` : null}</div></div></header>
       <div class="ws-b"><div class="ws-scroll"><div class="ws-in" style="max-width:860px">

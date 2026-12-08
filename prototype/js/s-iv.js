@@ -8,7 +8,9 @@
 
   const Hub = ({ q }) => {
     const s = JP.S, tab = q.tab || 'cal', now = JP.now();
-    const evs = L.events().filter(e => e.kind !== 'cal'), up = evs.filter(e => JP.D(e.at) > now), clash = {}; L.clashes().forEach(c => { clash[c.a.id] = clash[c.b.id] = c; });
+    const evs = L.events().filter(e => e.kind !== 'cal'), up = evs.filter(e => JP.D(e.at) > now), clashes = L.clashes(), clash = {}; clashes.forEach(c => { clash[c.a.id] = clash[c.b.id] = c; });
+    const clashMailOf = c => { const b = c.b, a = L.app(b.appId), far = /线下/.test(b.where || ''); return JP.sp((a.contact || 'HR') + '您好：\n感谢安排' + JP.fmt.wd(b.at) + ' ' + JP.fmt.hm(b.at) + ' 的' + b.short + '。这个时间我前面还有别的安排，' + (far ? '赶不到' + b.where.split('，')[0] : '中间来不及') + '。请问能不能调整到下周一上午？给您添麻烦了。\n刘一航'); };
+    const openClashModal = c => { const a = L.app(c.b.appId), mail = clashMailOf(c); if (JP.UI.MailModal) JP.modal(JP.UI.MailModal, { title: '改期邮件', to: c.b.co + ' · ' + (a.contact || 'HR'), text: mail, on: x => { A.clashSend(a.id, x); JP.toast('改期邮件已发出'); } }); else { A.clashSend(a.id, mail); JP.toast('改期邮件已发出'); } };
     const invites = s.apps.filter(a => a.invite && a.invite.st === 'open'), mocks = s.mocks.filter(m => m.done && m.kind === 'mock').sort((a, b) => (a.at < b.at ? 1 : -1)), liveApps = s.apps.filter(a => a.st !== 'end');
     const [appId, setApp] = useState((liveApps.find(a => a.ev && JP.D(a.ev.at) > now) || liveApps[0] || {}).id || ''), [n, setN] = useState('5'), [kw, setKw] = useState('');
     const notes = JP.NOTES.filter(x => !kw || L.co(x.co).name.includes(kw) || x.pts.some(p => p.includes(kw)));
@@ -17,8 +19,9 @@
       <${PageHead} title="面试" sub=${'接下来有 ' + up.filter(e => e.kind === 'iv').length + ' 场面试，' + up.filter(e => e.kind === 'dl').length + ' 个截止时间。练过 ' + mocks.length + ' 次模拟面试。'} />
       <${Tabs} v=${tab} on=${k => JP.go('/s/iv?tab=' + k, true)} items=${[{ k: 'cal', t: '日程', n: invites.length }, { k: 'mock', t: '模拟面试', n: mocks.length, q: 1 }, { k: 'notes', t: '面经', n: JP.NOTES.length, q: 1 }]} />
       ${tab === 'cal' ? html`<div class="cols mt16"><div>
+          ${clashes.map(c => { const a = L.app(c.b.appId), mail = clashMailOf(c); return html`<div class="banner coral mb12"><${Ic} n="warning" /><div class="grow"><b>${JP.fmt.day(c.a.at)}两场面试只隔 ${c.gap} 分钟</b><span class="sm" style="margin-left:8px">${c.a.t}（${JP.fmt.hm(c.a.at)}）与 ${c.b.t}（${JP.fmt.hm(c.b.at)}）</span></div><${Btn} s="s" k="p" on=${() => { A.clashSend(a.id, mail); JP.toast('改期邮件已发出'); }}>发改期邮件<//><${Btn} s="s" on=${() => openClashModal(c)}>改邮件<//></div>`; })}
           ${invites.map(a => { const inv = a.invite, co = L.co(a.co).name; return html`<div class="card pad" style="background:var(--lemon-2)"><div class="row"><${Logo} co=${a.co} /><div class="grow"><b style="font-size:15.5px">${co} · ${inv.kind === 'ai' ? 'AI 面试邀请' : inv.round + '待选时间'}</b><p class="ink2 sm">${inv.kind === 'ai' ? '共 ' + inv.n + ' 道题，' + JP.fmt.mdw(inv.dl) + '前完成。正式面试，结果对企业可见。' : '有 ' + inv.slots.length + ' 个时间可选。'}</p></div><${Btn} k="p" on=${() => JP.go(inv.kind === 'ai' ? '/s/iv/formal/' + a.id : '/s/apps/' + a.id + '/prep')}>${inv.kind === 'ai' ? '开始面试' : '去选时间'}<//></div></div>`; })}
-          ${Object.keys(days).length ? Object.keys(days).map(d => html`<${Hd} t=${JP.fmt.day(d)} sub=${JP.fmt.mdw(d)} />${days[d].map(e => { const c = clash[e.id]; return html`<div class="card pad-s row"><time class="mono b" style="width:52px">${JP.fmt.hm(e.at)}</time><div class="grow"><b>${e.t}</b><p class="sm mut">${e.kind === 'dl' ? '截止时间' : e.where + '，约 ' + e.dur + ' 分钟'}${e.moving ? '　已申请改期，等对方回复' : ''}</p>${c ? html`<p class="sm" style="color:var(--coral-ink)">和同一天另一场只隔 ${c.gap} 分钟。<a class="srcl" onClick=${() => JP.go('/s/home')}>去处理</a></p>` : null}</div>
+          ${Object.keys(days).length ? Object.keys(days).map(d => html`<${Hd} t=${JP.fmt.day(d)} sub=${JP.fmt.mdw(d)} />${days[d].map(e => { const c = clash[e.id]; return html`<div class="card pad-s row"><time class="mono b" style="width:52px">${JP.fmt.hm(e.at)}</time><div class="grow"><b>${e.t}</b><p class="sm mut">${e.kind === 'dl' ? '截止时间' : e.where + '，约 ' + e.dur + ' 分钟'}${e.moving ? '　已申请改期，等对方回复' : ''}</p>${c ? html`<p class="sm" style="color:var(--coral-ink)">和同一天另一场只隔 ${c.gap} 分钟。<a class="srcl" onClick=${() => openClashModal(c)}>申请改期</a></p>` : null}</div>
             ${e.kind === 'iv' ? html`<${Btn} s="s" on=${() => JP.RUN.mockStart(e.appId)}>练一次<//>` : null}<${Btn} s="s" on=${() => JP.go('/s/apps/' + e.appId + (e.kind === 'iv' ? '/prep' : ''))}>${e.kind === 'iv' ? '面试准备' : '打开'}<//></div>`; })}`) : html`<div class="card"><${Empty} ic="calendar-dots" t="接下来没有面试和截止时间" /></div>`}
         </div><aside><${Hd} t="这一周" sub=${JP.fmt.md(L.week(0)[0]) + '到 ' + JP.fmt.md(L.week(0)[6])} /><div class="card pad-s"><${JP.UI.WeekGrid} /></div>
           <${Note} c="plain"><p>面试和截止时间来自投递进度；${s.conns.cal.on ? '个人日程来自你连接的日历。' : '连接日历后能看到个人日程，方便发现冲突。'}</p><//></aside></div>` : null}
@@ -48,7 +51,7 @@
     const hints = q ? L.myClaims().filter(c => c.tags.some(x => L.keysOf(q.key).includes(x))).slice(0, 3) : [];
     const quit = () => JP.confirm({ title: formal ? '现在提交' : '结束这次练习', body: formal ? '还有 ' + (m.qs.length - m.cur) + ' 道题没答。现在提交的话，没答的题会记为未作答，企业看得到。' : '已经答过的题会出报告，没答的不算。', ok: formal ? '提交' : '结束', k: formal ? 'd' : 'p', out: formal ? true : undefined, on: () => IV.finish(id) });
     return html`<div class="iv"><div class="iv-main">
-      <div class="iv-top"><a class="ibtn" aria-label="返回" onClick=${() => JP.go('/s/apps/' + a.id + '/prep')}><${Ic} n="arrow-left" /></a><b>${formal ? co + '的 AI 面试' : '模拟面试'}</b><span class="sm mut nw">${formal ? '' : co + ' · ' + m.round}</span>
+      <div class="iv-top"><a class="ibtn" aria-label="返回" onClick=${() => JP.back('/s/iv?tab=mock', '/s/iv/mock')}><${Ic} n="arrow-left" /></a><b>${formal ? co + '的 AI 面试' : '模拟面试'}</b><span class="sm mut nw">${formal ? '' : co + ' · ' + m.round}</span>
         <${Tag} c=${formal ? 'coral' : 'plain'}>${formal ? '正式 · 结果对' + co + '可见' : '练习 · 仅自己可见'}<//><span class="sp"></span>
         <span class="iv-prog">${m.qs.map((x, i) => html`<i class=${i < m.cur ? 'd' : i === m.cur ? 'c' : ''}></i>`)}</span><span class="sm mut nw">第 ${Math.min(m.cur + 1, m.qs.length)} / ${m.qs.length} 题</span><${Btn} s="s" on=${quit}>${formal ? '提交' : '结束'}<//></div>
       <div class="iv-b" ref=${body}>
@@ -73,7 +76,7 @@
     const a = L.app(m.appId), sum = IV.sum(m), prev = m.kind === 'mock' ? IV.prev(m) : null, formal = m.kind === 'formal';
     const cmp = prev ? m.qs.map(q => { const p = prev.qs.find(x => x.key === q.key); return p ? { key: q.key, was: IV.qGrade(p), now: IV.qGrade(q) } : null; }).filter(Boolean) : [];
     return html`<${Page}>
-      <${PageHead} crumb=${[['面试', '/s/iv?tab=mock'], [formal ? 'AI 面试作答记录' : '模拟面试报告']]} title=${formal ? 'AI 面试作答记录' : '模拟面试报告'} sub=${jobOf(m) + '　' + m.round + '　' + JP.fmt.mdw(m.at) + ' ' + JP.fmt.hm(m.at) + '　约 ' + m.dur + ' 分钟'}>
+      <${PageHead} back=${() => JP.back('/s/iv?tab=mock')} crumb=${[['面试', '/s/iv?tab=mock'], [formal ? 'AI 面试作答记录' : '模拟面试报告']]} title=${formal ? 'AI 面试作答记录' : '模拟面试报告'} sub=${jobOf(m) + '　' + m.round + '　' + JP.fmt.mdw(m.at) + ' ' + JP.fmt.hm(m.at) + '　约 ' + m.dur + ' 分钟'}>
         <${Stamp} out=${formal} /><${Btn} on=${() => JP.go('/s/apps/' + a.id + '/prep')}>回面试准备<//>${formal ? null : html`<${Btn} k="p" ic="play" on=${() => JP.RUN.mockStart(a.id)}>再练一次<//>`}<//>
       ${formal ? html`<div class="banner plain"><${Ic} n="info" />这是你在正式面试里的回答。结论由${L.co(a.co).name}的面试官复核后给出，结果会同步到投递进度。</div>` : html`<div class="cols">
         <div><div class="tri"><div class="ok"><b>${sum.good}</b><small>讲清楚了</small></div><div style="background:var(--lemon-2)"><b>${sum.weak}</b><small>不够具体</small></div><div style="background:var(--coral-2)"><b>${sum.miss}</b><small>没答到点上</small></div></div>

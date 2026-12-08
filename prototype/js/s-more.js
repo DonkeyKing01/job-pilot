@@ -8,7 +8,7 @@
   /* ── 成长 ───────────────────────────────────────────── */
   const gapText = (o, total) => { const last = o.turns.length ? o.turns.slice().sort((a, b) => (a.at < b.at ? 1 : -1))[0] : null;
     return total + ' 个意向职位里有 ' + o.need + ' 个要求它。' + (o.ok ? '你有 ' + o.ok + ' 条相关经历有材料证明' : o.self ? '你有 ' + o.self + ' 条相关经历，' + (o.self > 1 ? '都' : '') + '只有本人描述' : '项目经历里还没有相关内容') + (last ? '；最近一次模拟面试这方面' + JP.GRADE[last.g].t + '。' : '；还没在模拟面试里练过。'); };
-  const Grow = () => {
+  const GrowBody = () => {
     const s = JP.S, sk = L.skills(), list = sk.list.filter(o => o.need || o.ok || o.self), [t, setT] = useState(''), [showDone, setShowDone] = useState(false);
     const worst = o => (o.turns.length ? o.turns.slice().sort((a, b) => (a.at < b.at ? 1 : -1))[0].g : '');
     const gaps = list.filter(o => o.need >= 2 && (!o.ok || worst(o) === 'weak' || worst(o) === 'miss')).sort((a, b) => b.need - a.need).slice(0, 3);
@@ -16,9 +16,7 @@
     const mockApp = () => (s.apps.find(a => a.ev && JP.D(a.ev.at) > JP.now()) || s.apps.find(a => a.st !== 'end') || {}).id;
     const fromT = k => { const m = JP.by(s.mocks, k.from); return m ? JP.fmt.md(m.at) + '的模拟面试' : k.from && L.app(k.from) ? L.co(L.app(k.from).co).name + '的复盘' : k.from === 'rv1' ? '远舟科技的复盘' : '自己加的'; };
     const hist = mocks.map(m => ({ at: m.at, t: '模拟面试：' + L.co(L.app(m.appId).co).name + ' ' + m.round + '，' + JP.WS.mockLine(m), go: '/s/iv/report/' + m.id })).concat(done.filter(k => k.doneAt).map(k => ({ at: k.doneAt, t: '做完了：' + k.t }))).sort((a, b) => (a.at < b.at ? 1 : -1));
-    return html`<${Page}>
-      <${PageHead} title="成长" sub="对照意向职位的要求，看每项能力有没有材料、面试里讲得怎么样，接下来补什么。" />
-      <div class="cols"><div>
+    return html`<div class="cols mt16"><div>
         ${gaps.length ? html`<${Hd} t="现在的短板" sub="意向职位要求得多，目前材料或面试表现还不够的" />${gaps.map(o => { const c = L.myClaims().find(x => x.tags.includes(o.key) && x.ev === 'self'); return html`<div class="card pad"><div class="row"><b style="font-size:16px">${JP.SK[o.key]}</b><${Ev} s=${L.skillState(o)} />${worst(o) ? html`<${Tag} c=${JP.GRADE[worst(o)].c}>面试：${JP.GRADE[worst(o)].t}<//>` : null}</div><p class="ink2 mt8">${gapText(o, sk.total)}</p>
             <div class="row mt12">${c ? html`<${Btn} s="s" on=${() => UI.addEvidence(c.id)}>给现有的经历补材料<//>` : null}<${Btn} s="s" on=${() => JP.RUN.mockStart(mockApp())}>练一次<//>${s.tasks.some(k => k.key === o.key && !k.done) ? html`<${Tag} c="plain">已在计划里<//>` : html`<${Btn} s="s" on=${() => { A.taskAdd({ t: '把「' + JP.SK[o.key] + '」练到能讲清一件具体的事', why: gapText(o, sk.total), kind: 'practice', key: o.key }); JP.toast('已加入提升计划'); }}>加入计划<//>`}</div></div>`; })}` : null}
         <${Hd} t="能力评估" sub=${'对照 ' + sk.total + ' 个意向职位的任职要求'} />
@@ -34,9 +32,10 @@
           <div class="row mt12"><${Input} v=${t} set=${setT} s=${true} ph="自己加一件" onEnter=${v => { if (v.trim()) { A.taskAdd({ t: v.trim(), why: '', kind: 'self' }); setT(''); } }} /><${Btn} s="s" dis=${!t.trim()} on=${() => { A.taskAdd({ t: t.trim(), why: '', kind: 'self' }); setT(''); }}>添加<//></div>
           ${done.length ? html`<p class="mt12"><${Lnk} on=${() => setShowDone(!showDone)}>${showDone ? '收起' : '做完的 ' + done.length + ' 件'}<//></p>${showDone ? done.map(k => html`<div class="todo-li done"><${Chk} on=${true} set=${() => A.taskDone(k.id, false)} /><div class="grow"><p>${k.t}</p></div></div>`) : null}` : null}</div>
         <${Hd} t="成长记录" /><div class="card pad-s">${hist.length ? html`<ul class="tl">${hist.slice(0, 8).map(x => html`<li class="d"><time>${JP.fmt.md(x.at)}</time>${x.go ? html`<a class="srcl" onClick=${() => JP.go(x.go)}>${x.t}</a>` : x.t}</li>`)}</ul>` : html`<p class="sm mut">还没有记录。</p>`}</div>
-      </aside></div>
-    <//>`;
+      </aside></div>`;
   };
+  UI.GrowBody = GrowBody;
+  const Grow = () => html`<${Page}><${PageHead} title="成长" sub="对照意向职位的要求，看每项能力有没有材料、面试里讲得怎么样，接下来补什么。" /><${GrowBody} /><//>`;
 
   /* ── 消息 ───────────────────────────────────────────── */
   /* icons: chats-circle flag eye seal-check bell envelope-simple calendar-dots git-branch */

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const JP = window.JP, { html, useState, useEffect } = JP, L = JP.L, A = JP.A, UI = JP.UI, cls = JP.cls;
-  const { Ic, Btn, Lnk, Tag, Ev, Ava, Tabs, Empty, Hd, Note, PageHead, Page, Kv, Modal, Area, Input, Sel, Chk, Field } = UI;
+  const { Ic, Btn, Lnk, Tag, Ev, Ava, Tabs, Empty, Hd, Note, PageHead, Page, Kv, Modal, Drawer, Area, Input, Sel, Chk, Field } = UI;
   const me = id => JP.me.id === id;
   const jn = j => j.short || j.title;
   const stageTag = c => html`<${Tag} c=${c.stage === 'out' || c.stage === 'quit' ? 'plain' : c.stage === 'offer' || c.stage === 'hired' ? 'mint' : 'sky'}>${c.stage === 'quit' && c.offer && c.offer.st === 'no' ? '已放弃 Offer' : JP.STG[c.stage].t}<//>`;
@@ -83,7 +83,7 @@
     if (!c) return html`<${Page}><${Empty} ic="users-three" t="没有这位候选人"><${Btn} on=${() => JP.go('/e/cands')}>回候选人列表<//><//><//>`;
     const job = L.job(c.jobId), rep = c.iv && c.iv.report, tl = c.hist.map(h => ({ at: h.at, t: h.s === 'screen' ? '投递，进入简历初筛' : '进入' + (/^[A-Z]/.test(JP.STG[h.s].t) ? ' ' : '') + JP.STG[h.s].t, by: h.by })).concat((c.acts || []).map(x => ({ at: x.at, t: x.t, by: x.by }))).sort((a, b) => (a.at < b.at ? 1 : -1));
     return html`<${Page}>
-      <${PageHead} crumb=${[['候选人', '/e/cands?job=' + c.jobId], [jn(job), '/e/cands?job=' + c.jobId], [c.name]]} title=${c.name} sub=${html`${stageTag(c)}　${c.src}　${JP.fmt.md(c.at)}投递`} />
+      <${PageHead} back=${() => JP.back('/e/cands?job=' + c.jobId)} crumb=${[['候选人', '/e/cands?job=' + c.jobId], [jn(job), '/e/cands?job=' + c.jobId], [c.name]]} title=${c.name} sub=${html`${stageTag(c)}　${c.src}　${JP.fmt.md(c.at)}投递`} />
       <${Turn} c=${c} />
       <div class="mt16"><${CandBody} c=${c} left=${html`
         ${c.supp && c.supp.length ? html`<div class="card pad"><h3 class="b" style="font-size:15px">投递后补充的材料</h3>${c.supp.map(x => html`<div class="todo-li"><${Ic} n="paperclip" /><div class="grow"><p>${x.name}</p><small>${JP.fmt.agoX(x.at)}补充，对应「${JP.cut(x.text, 28)}」</small></div></div>`)}</div>` : null}
@@ -117,10 +117,11 @@
       <div class="pipe mt16"><a class=${!stage ? 'on' : ''} onClick=${() => JP.go(url(jobId, ''), true)}><small>全部</small><b>${cnt.all}</b></a>
         ${JP.STG_ORDER.map(k => { const n = L.candsOf(jobId).filter(c => c.stage === k && L.candTurn(c).who === JP.me.id).length; return html`<a class=${stage === k ? 'on' : ''} onClick=${() => JP.go(url(jobId, k), true)}><small>${JP.STG[k].t}</small><b>${cnt[k]}</b>${n ? html`<em>${n} 人轮到你</em>` : null}</a>`; })}
         <a class=${stage === 'out' ? 'on' : ''} onClick=${() => JP.go(url(jobId, 'out'), true)}><small>已淘汰</small><b>${cnt.out}</b></a></div>
-      <div class="row mt16"><div class="search" style="max-width:240px"><${Ic} n="magnifying-glass" c="m" /><${Input} v=${kw} set=${setKw} ph="搜姓名或学校" /></div><button type="button" class=${cls('fchip', mine && 'on')} onClick=${() => setMine(!mine)}>只看轮到我处理的</button><span class="sp"></span><span class="sm mut">匹配一栏的数字是任职要求的条数：有材料证明、仅本人描述、待面试核实、暂无相关经历</span></div>
+      <div class="row wrap g8 mt16"><div class="search" style="flex:0 0 210px;max-width:210px"><${Ic} n="magnifying-glass" c="m" /><${Input} v=${kw} set=${setKw} ph="搜姓名或学校" /></div><button type="button" class=${cls('fchip', mine && 'on')} onClick=${() => setMine(!mine)}>只看轮到我处理的</button><span class="sp"></span><span class="sm mut">匹配一栏的数字是任职要求的条数：有材料证明、仅本人描述、待面试核实、暂无相关经历</span></div>
       <div class="card tblw mt12">${list.length ? html`<table class="tbl"><thead><tr><th>候选人</th><th>匹配</th><th>硬性条件</th><th>环节</th><th>当前状态</th><th>来源</th><th>投递时间</th></tr></thead><tbody>${list.map(c => { const t = L.candTurn(c), sum = L.matchSum(L.candMatch(c)), bad = c.hard.filter(x => !x.pass);
+        const openQuick = ev => { ev.stopPropagation(); if (c.me) A.candSeen(c.id); JP.drawer(() => { const cur = L.cand(c.id); return cur ? html`<${Drawer} w="w" title=${cur.name} sub=${L.schLine(cur) + ' · ' + cur.src} foot=${html`<${Btn} k="p" on=${() => { JP.close(); JP.go('/e/cands/' + cur.id); }}>完整详情页<//><span class="sp"></span><${Btn} k="f" on=${JP.close}>关闭<//>`}><${Turn} c=${cur} /><div class="mt12"><${CandBody} c=${cur} /></div><//>` : null; }); };
         return html`<tr class="click" onClick=${() => JP.go('/e/cands/' + c.id)}><td><div class="row"><${Ava} ch=${c.name[0]} s="s" c="c4" /><div><b>${c.name}</b>${c.me && c.supp && c.supp.length ? html` <${Tag} c="lemon">补了材料<//>` : null}<small>${L.schLine(c)}</small></div></div></td>
-          <td>${sumChips(sum)}</td><td>${bad.length ? html`<span style="color:var(--coral-ink)">${bad.map(x => x.k).join('、')}不符</span>` : '符合'}</td><td>${stageTag(c)}</td><td>${t.who === JP.me.id ? html`<${Tag} c="lemon">轮到你<//> ` : null}<span class=${t.who === JP.me.id ? '' : 'ink2'}>${t.t}</span></td><td class="mut">${c.src}</td><td class="mut nw">${JP.fmt.ago(c.at)}</td></tr>`; })}</tbody></table>` : html`<${Empty} ic="users-three" t="这里没有候选人" sub=${stage || mine || kw ? '换个筛选条件试试。' : '职位发布后，投递会出现在这里。'} />`}</div>
+          <td>${sumChips(sum)}</td><td>${bad.length ? html`<span style="color:var(--coral-ink)">${bad.map(x => x.k).join('、')}不符</span>` : '符合'}</td><td>${stageTag(c)}</td><td>${t.who === JP.me.id ? html`<${Tag} c="lemon">轮到你<//> ` : null}<span class=${t.who === JP.me.id ? '' : 'ink2'}>${t.t}</span></td><td class="mut">${c.src}</td><td class="nw"><${Btn} s="xs" on=${openQuick}>快览<//></td></tr>`; })}</tbody></table>` : html`<${Empty} ic="users-three" t="这里没有候选人" sub=${stage || mine || kw ? '换个筛选条件试试。' : '职位发布后，投递会出现在这里。'} />`}</div>
     <//>`;
   };
 
