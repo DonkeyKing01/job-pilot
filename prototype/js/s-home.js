@@ -82,7 +82,7 @@
     return html`<${Page}>
       <section class="hero"><div><p class="hello">${JP.fmt.wd(now)}${part}好，${s.profile.name.slice(1) === '一航' ? '小刘' : s.profile.name}</p>
         <h1 class="dsp">${todos.length ? html`${when}有<mark>${todos.length} 件事</mark>等你处理` : html`${when}没有要你处理的事`}</h1>
-        <p class="sub">${first ? '最紧的一件：' + first.small.split(' · ')[0] + '，' + first.title + (first.dueT && first.type !== 'clash' ? '，' + first.dueT : '') + '。不着急的排在后面，一件一件来。' : '助手还在照常刷新进度、看邮件、搜新职位，有事会放到这里。'}</p></div>
+        <p class="sub">${first ? '最紧的一件：' + first.small.split(' · ')[0] + '，' + first.title + (first.dueT && first.type !== 'clash' ? '，' + first.dueT : '') + '。' : '助手还在照常刷新进度、看邮件、搜新职位，有事会放到这里。'}</p></div>
         <div><form class="ask big" onSubmit=${e => { e.preventDefault(); send(); }}><${Ic} n="sparkle" /><input type="text" aria-label="交给助手" placeholder="交给助手，比如：准备屿山网络的面试" value=${ask} onInput=${e => setAsk(e.target.value)} /><kbd>Ctrl K</kbd><button type="submit" class="send" aria-label="发送" disabled=${!ask.trim()}><${Ic} n="arrow-up" c="m" /></button></form>
           <div class="sug mt8">${ctx.sug.map(x => html`<button type="button" onClick=${() => send(x)}>${x}</button>`)}</div></div></section>
 
