@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const JP = window.JP;
-  JP.SEED_V = 10;
+  JP.SEED_V = 11;
   const D = (off, hm) => JP.iso(new Date(2026, 11, 2 + off, +hm.slice(0, 2), +hm.slice(3)));
   JP.D0 = D;
   const NOW0 = new Date(2026, 11, 2, 21, 40);

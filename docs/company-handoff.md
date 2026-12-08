@@ -70,3 +70,11 @@ node tools/test.mjs --role=hr --routes=/e/home,/e/workspace/j1,/e/workflow/j1,/e
 - [完整目标信息架构](company-target-information-architecture.md)：包含计划功能，不能视为已全部实现。
 - [企业工作台预览](company-preview/workbench.png)
 - [流程配置预览](company-preview/workflow.png)
+
+## 最新补做：流程助手与 SOP
+
+新增入口：岗位工作区 → 流程助手与复盘；左侧 → 知识库。具体交接见 [company-agent-sop.md](company-agent-sop.md)。
+
+本次把 SOP 审核与复用做成了可交互闭环，巡检和对话仍采用本地规则与实时原型数据。seed 升到 11，会重建旧浏览器演示数据。自定义流程仍未接管候选人执行引擎。
+
+新增代码：`prototype/js/e-process.js`；新增回归：`tools/flows/sop.js`。已复验 SOP 6 项、现有企业端交互 8 项、原投递录用主流程 24 项，以及页面与窄桌面布局。代码更新继续通过 company → main 的现有 PR 交接。
