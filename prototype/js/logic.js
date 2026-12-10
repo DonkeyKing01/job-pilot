@@ -252,6 +252,266 @@
   });
   L.skillState = o => (o.ok ? 'ok' : o.self ? 'self' : 'none');
 
+  /* ── 专业能力画像：把经历、笔试、面试里的证据按统一维度汇总 ───────── */
+  L.capProfile = () => L.memo('capProfile', () => {
+    const s = S(), claims = L.myClaims(), mocks = s.mocks.filter(m => m.done);
+    const need = {};
+    L.skills().list.forEach(o => { need[o.key] = o.need; });
+
+    const items = [], byKey = {};
+    JP.CAP_DIM.forEach(d => d.keys.forEach(k => {
+      if (!JP.SK[k]) return;
+      const o = { key: k, name: JP.SK[k], sub: JP.CAP_SUB[k] || ['', '', ''], dim: d, ok: 0, self: 0,
+        need: need[k] || 0, evidence: [], turns: [], level: 0, state: 'none', last: '' };
+      items.push(o); byKey[k] = o;
+    }));
+
+    claims.forEach(c => c.tags.forEach(t => {
+      const o = byKey[t]; if (!o) return;
+      o[c.ev === 'ok' ? 'ok' : 'self']++;
+      if (c.ev === 'ok') o.evidence.push({ kind: '项目成果', tag: 'mint', t: c.text, sub: c.expName, src: c.src, at: '', go: '/s/resume/exp/' + c.exp });
+      else o.evidence.push({ kind: '本人描述', tag: 'plain', t: c.text, sub: c.expName, src: c.src, at: '', go: '/s/resume/exp/' + c.exp });
+    }));
+    mocks.forEach(m => m.qs.forEach(q => {
+      const o = byKey[q.key]; if (!o) return;
+      q.turns.forEach(t => {
+        if (!t.g) return;
+        const formal = m.kind === 'formal';
+        o.turns.push({ at: m.at, g: t.g, mid: m.id, formal, q: q.q });
+        o.evidence.push({ kind: formal ? '企业 AI 面试' : '模拟面试', tag: 'plain', t: t.a || q.q, sub: JP.GRADE[t.g].t + (formal ? ' · 企业评价' : ' · 只有你自己能看到'), at: m.at, g: t.g, go: '/s/iv/report/' + m.id });
+      });
+    }));
+    s.apps.forEach(a => {
+      const done = (a.tl || []).find(x => /完成笔试/.test((x && (x.t || x[1])) || '')); if (!done) return;
+      const job = L.job(a.jobId); if (!job) return;
+      const doneAt = done.at || done[0] || '';
+      job.reqs.forEach(r => {
+        const o = byKey[r.key]; if (!o) return;
+        o.evidence.push({ kind: '企业笔试', tag: 'plain', t: L.co(a.co).name + ' · ' + (job.short || job.title), sub: '完成笔试，成绩不对外公开', at: doneAt, go: '/s/apps/' + a.id });
+      });
+    });
+
+    items.forEach(o => {
+      const goodMock = o.turns.some(t => !t.formal && t.g === 'good');
+      const goodFormal = o.turns.some(t => t.formal && t.g === 'good');
+      o.level = Math.max(o.ok ? 2 : o.self ? 1 : 0, goodMock ? 3 : 0, goodFormal ? 4 : 0);
+      o.state = goodMock || goodFormal ? 'verified' : o.ok ? 'ev' : o.self ? 'self' : 'none';
+      o.evidence.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
+      o.turns.sort((x, y) => (x.at < y.at ? -1 : 1));
+      o.last = (o.evidence.find(x => x.at) || {}).at || '';
+    });
+
+    const dims = JP.CAP_DIM.map(d => {
+      const list = items.filter(o => o.dim.k === d.k);
+      const sum = list.reduce((n, o) => n + o.level, 0);
+      return Object.assign({}, d, {
+        items: list,
+        level: list.length ? Math.round(sum / list.length) : 0,
+        ok: JP.sum(list, o => o.ok), self: JP.sum(list, o => o.self),
+        evidence: JP.sum(list, o => o.evidence.length),
+        covered: list.filter(o => o.state !== 'none').length,
+        verified: list.filter(o => o.state === 'verified').length
+      });
+    });
+
+    const count = k => items.filter(o => o.state === k).length;
+    return {
+      items, dims,
+      stats: {
+        n: items.length, evidence: JP.sum(items, o => o.evidence.length),
+        verified: count('verified'), ev: count('ev'), self: count('self'), none: count('none'),
+        last: items.map(o => o.last).filter(Boolean).sort().pop() || ''
+      }
+    };
+  });
+  L.capOf = key => L.capProfile().items.find(o => o.key === key);
+
+  L.capTrend = range => L.memo('capTrend:' + (range || 6), () => {
+    const N = range || 6, s = S(), now = JP.now(), sNow = now.getTime();
+    const months = [];
+    for (let i = N - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const nx = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      months.push({ y: d.getFullYear(), m: d.getMonth() + 1, label: (d.getMonth() + 1) + ' 月', start: d.getTime(), end: nx.getTime() - 1 });
+    }
+    const endOf = t => {
+      const m = /(\d{4})\.(\d{1,2})\s*(?:至\s*(\d{4})\.(\d{1,2}))?/.exec(t || '');
+      if (!m) return 0;
+      const y = +(m[3] || m[1]), mo = +(m[4] || m[2]);
+      return new Date(y, mo, 1).getTime() - 1;
+    };
+    const by = {};
+    JP.CAP_DIM.forEach(d => d.keys.forEach(k => { if (JP.SK[k]) by[k] = { key: k, t: JP.SK[k], dim: d, events: [] }; }));
+    L.myClaims().forEach(c => {
+      const e = L.exp(c.exp), at = endOf(e && e.time);
+      const ev = { at: at || 0, kind: c.ev === 'ok' ? '材料' : '自述', text: c.text, go: '/s/resume/exp/' + c.exp, exp: e ? e.name : '' };
+      c.tags.forEach(k => { if (by[k]) by[k].events.push(Object.assign({}, ev)); });
+    });
+    s.mocks.filter(m => m.done).forEach(m => m.qs.forEach(q => {
+      const o = by[q.key]; if (!o) return;
+      q.turns.forEach(t => { if (t.g) o.events.push({ at: JP.D(m.at).getTime(), kind: m.kind === 'formal' ? '企业 AI 面试' : '模拟面试', g: t.g, text: t.a || q.q, go: '/s/iv/report/' + m.id }); });
+    }));
+    s.apps.forEach(a => {
+      const done = (a.tl || []).find(x => /完成笔试/.test((x && (x.t || x[1])) || '')); if (!done) return;
+      const job = L.job(a.jobId), doneAt = done.at || done[0];
+      if (!doneAt) return;
+      ((job && job.reqs) || []).forEach(r => {
+        const o = by[r.key]; if (!o) return;
+        o.events.push({ at: JP.D(doneAt).getTime(), kind: '企业笔试', text: L.co(a.co).name + ' · ' + (job.short || job.title), go: '/s/apps/' + a.id });
+      });
+    });
+    const levelAt = (evs, t) => {
+      let ok = 0, self = 0, gm = 0, gf = 0;
+      for (const e of evs) {
+        if (e.at > t) break;
+        if (e.kind === '材料') ok++;
+        else if (e.kind === '自述') self++;
+        else if (e.g === 'good') { if (e.kind === '企业 AI 面试') gf = 1; else gm = 1; }
+      }
+      return Math.max(ok ? 2 : self ? 1 : 0, gm ? 3 : 0, gf ? 4 : 0);
+    };
+    const dims = {}, events = [];
+    JP.CAP_DIM.forEach(d => { dims[d.k] = { k: d.k, t: d.t, col: d.col, items: [] }; });
+    Object.keys(by).forEach(k => {
+      const o = by[k]; o.events.sort((a, b) => a.at - b.at);
+      const levels = months.map(m => levelAt(o.events, m.end));
+      const start = levelAt(o.events, months[0].start - 1), end = levels[levels.length - 1];
+      const inRange = o.events.filter(e => e.at >= months[0].start);
+      const last = o.events.length ? o.events[o.events.length - 1].at : 0;
+      const recent = inRange.filter(e => e.at > sNow - 60 * 86400000);
+      const state = !inRange.length ? 'quiet' : end - start >= 1 ? 'up' : recent.length ? 'flat' : 'quiet';
+      const row = { key: k, t: o.t, dimK: JP.CAP_DIM_MAP[k], levels, start, end, delta: end - start, last, state,
+        months: new Set(inRange.map(e => new Date(e.at).getMonth())).size, evals: inRange.filter(e => e.g).length, materials: inRange.filter(e => e.kind === '材料').length };
+      dims[o.dim.k].items.push(row);
+      inRange.forEach(e => events.push(Object.assign({}, e, { key: k, t: o.t, dimK: o.dim.k, col: o.dim.col })));
+    });
+    events.sort((a, b) => b.at - a.at);
+    const series = JP.CAP_DIM.map(d => ({ k: d.k, t: d.t, col: d.col, levels: months.map((m, i) => {
+      const list = dims[d.k].items;
+      return list.length ? +(list.reduce((n, x) => n + x.levels[i], 0) / list.length).toFixed(2) : 0;
+    }) }));
+    const flat = [];
+    JP.CAP_DIM.forEach(d => dims[d.k].items.forEach(x => flat.push(x)));
+    return { N, months, dims, series, events, items: flat, now: sNow };
+  });
+
+  L.capDirections = () => L.memo('capDirections', () => {
+    const s = S(), mine = {};
+    L.capProfile().dims.forEach(d => { mine[d.k] = d.level; });
+    const want = s.profile.want;
+    return Object.keys(JP.CATS).map(k => {
+      const jobs = JP.JOBS.filter(j => (j.cat || 'be') === k && j.type === '校招');
+      if (!jobs.length) return null;
+      const cnt = {};
+      jobs.forEach(j => (j.reqs || []).map(r => r.key).concat(j.keys || []).forEach(x => { const dk = JP.CAP_DIM_MAP[x]; if (dk) cnt[dk] = (cnt[dk] || 0) + 1; }));
+      const sum = JP.sum(JP.CAP_DIM, d => cnt[d.k] || 0) || 1;
+      const cov = {};
+      jobs.forEach(j => { const seen = {}; (j.reqs || []).map(r => r.key).concat(j.keys || []).forEach(x => { const dk = JP.CAP_DIM_MAP[x]; if (dk && !seen[dk]) { seen[dk] = 1; cov[dk] = (cov[dk] || 0) + 1; } }); });
+      const rows = JP.CAP_DIM.map(d => {
+        const w = (cnt[d.k] || 0) / sum, cv = (cov[d.k] || 0) / jobs.length;
+        const need = cv > 0 ? 1 + (cv >= 0.5 ? 1 : 0) + (w >= 0.2 ? 1 : 0) : 0;
+        return { k: d.k, t: d.t, need, w, cover: cv, mine: mine[d.k] };
+      });
+      const got = JP.sum(rows, r => r.w * Math.min(r.mine, r.need)), needS = JP.sum(rows, r => r.w * r.need);
+      const gap = rows.filter(r => r.need > r.mine).sort((a, b) => (b.need - b.mine) - (a.need - a.mine))[0];
+      const pay = Math.round(jobs.reduce((n, j) => n + (j.min || 0), 0) / jobs.length);
+      const job = jobs.find(j => j.site === 'in') || jobs[0];
+      return {
+        k, t: JP.CATS[k].dir, match: needS ? got / needS : 0, n: jobs.length, pay,
+        gap, jobId: job.id, jobName: L.co(job.co).name + ' · ' + (job.short || job.title),
+        want: want.dir === JP.CATS[k].dir, payOk: pay >= (want.pay || 0)
+      };
+    }).filter(Boolean).sort((a, b) => b.match - a.match).slice(0, 3);
+  });
+
+  L.capDevPlan = () => L.memo('capDevPlan', () => {
+    const s = S(), M = L.capModels(), mine = M.mine;
+    const job = L.job(s.capTarget || 'j1') || M.ent.job;
+    const gaps = M.ent.rows.filter(r => r.need > mine[r.k])
+      .sort((a, b) => (b.need - mine[b.k]) - (a.need - mine[a.k])).slice(0, 2)
+      .map(g => Object.assign({}, g, { mine: mine[g.k] }));
+    const items = L.capProfile().items.filter(o => gaps.some(g => g.k === o.dim.k))
+      .sort((a, b) => (b.need - a.need) || (a.level - b.level)).slice(0, 3);
+    const first = gaps[0] || { k: 'eng', t: '编程与工程', need: 3, mine: 2 }, second = gaps[1] || first;
+    const cap = i => (items[i] || items[0] || { key: 'eng', name: 'Go / Java' });
+    const mk = (kind, key, t, out, verify, go) => ({ id: kind[0] + ':' + key, kind, key, t, out, verify, go });
+    const actions = [
+      mk('学习', first.k, '补「' + first.t + '」：把做法、代价和一次真实结果整理成能讲 2 分钟的材料', '能口述一遍，不卡壳', '自己录音复述 2 分钟'),
+      mk('项目', cap(0).key, '给「' + cap(0).name + '」补一份材料', '画像里这项升到 L' + Math.min(4, cap(0).level + 1), '画像等级升一级'),
+      mk('面试', second.k, '模拟面试练「' + second.t + '」', '追问两轮内讲清', '模拟面试评级 >= 讲得清'),
+      mk('学习', second.k, '复盘一次被追问回答不清的经历，写清下次怎么说', '能说出改进点', '复盘记录一条'),
+      mk('项目', cap(1).key, '把「' + cap(1).name + '」的产出整理成可引用的材料', '证据条数 +1', '画像新增一条证据'),
+      mk('面试', first.k, '用一次正式 AI 面试检验「' + first.t + '」', '企业评价达到能独立做', '企业 AI 面试评级 >= 能独立做')
+    ];
+    const phases = [
+      { id: 'p1', span: '第 1 至 4 周', t: '先补最短的一块', goal: '「' + first.t + '」从 L' + M.mine[first.k] + ' 到 L' + Math.min(4, M.mine[first.k] + 1), acts: [actions[0], actions[1]] },
+      { id: 'p2', span: '第 5 至 8 周', t: '把第二块讲清楚', goal: '「' + second.t + '」能在追问下讲清', acts: [actions[2], actions[3]] },
+      { id: 'p3', span: '第 9 至 12 周', t: '拿去面试里验证', goal: '目标岗位的核心要求都有材料或评价', acts: [actions[4], actions[5]] }
+    ];
+    const sig = [job.id, JP.CAP_DIM.map(d => d.k + ':' + mine[d.k]).join(','), L.capProfile().stats.evidence].join('|');
+    return { sig, jobId: job.id, job, phases, actions, gaps, mine, at: JP.stamp() };
+  });
+
+  L.capRoles = () => {
+    const by = {};
+    JP.JOBS.filter(j => j.type === '校招').forEach(j => {
+      const k = j.cat || 'be';
+      by[k] = by[k] || { k, t: (JP.CATS[k] && JP.CATS[k].dir) || k, n: 0, cos: {} };
+      by[k].n++; by[k].cos[j.co] = 1;
+    });
+    return Object.values(by).map(x => ({ k: x.k, t: x.t, n: x.n, cos: Object.keys(x.cos).length })).sort((a, b) => b.n - a.n);
+  };
+
+  L.capTargets = () => L.memo('capTargets', () => {
+    const s = S(), seen = {}, out = [];
+    const push = (job, why) => { if (!job || seen[job.id]) return; seen[job.id] = 1; out.push({ job, why }); };
+    s.apps.forEach(a => push(L.job(a.jobId), '投递中'));
+    s.ent.jobs.forEach(j => push(j, '企业发布'));
+    JP.JOBS.filter(j => j.site === 'in').slice(0, 24).forEach(j => push(j, '企业发布'));
+    const cur = s.capTarget || 'j1', rank = x => (x.job.id === cur ? 0 : x.why === '投递中' ? 1 : 2);
+    return out.sort((a, b) => rank(a) - rank(b));
+  });
+
+  L.capModels = () => L.memo('capModels', () => {
+    const p = L.capProfile(), mine = {};
+    p.dims.forEach(d => { mine[d.k] = d.level; });
+    const roleK = S().capRole || 'be';
+    const roleT = (JP.CATS[roleK] && JP.CATS[roleK].dir) || roleK;
+    const jobs = JP.JOBS.filter(j => (j.cat || 'be') === roleK && j.type === '校招');
+    const cover = {};
+    JP.CAP_DIM.forEach(d => { cover[d.k] = 0; });
+    const keysOf = j => (j.reqs || []).map(r => r.key).concat(j.keys || []);
+    jobs.forEach(j => {
+      const seen = {};
+      keysOf(j).forEach(k => { const dk = JP.CAP_DIM_MAP[k]; if (dk && !seen[dk]) { seen[dk] = 1; cover[dk]++; } });
+    });
+    const totalM = jobs.length || 1;
+    const cnt = {};
+    JP.CAP_DIM.forEach(d => { cnt[d.k] = 0; });
+    jobs.forEach(j => keysOf(j).forEach(k => { const dk = JP.CAP_DIM_MAP[k]; if (dk) cnt[dk]++; }));
+    const ksum = JP.sum(JP.CAP_DIM, d => cnt[d.k]) || 1;
+    const market = JP.CAP_DIM.map(d => {
+      const w = cnt[d.k] / ksum, cv = cover[d.k] / totalM;
+      return { k: d.k, t: d.t, ic: d.ic, cover: cv, weight: w, need: cv > 0 ? 1 + (cv >= 0.5 ? 1 : 0) + (w >= 0.2 ? 1 : 0) : 0 };
+    });
+    const job = L.job(S().capTarget || 'j1') || L.job('j1') || JP.JOBS[0] || { reqs: [] };
+    const reqs = (job.reqs && job.reqs.length) ? job.reqs : (job.keys || []).map((k, i) => ({
+      key: k, text: (JP.REQ_T[k] || ['满足这一类岗位的通用要求'])[0], w: i < 2 ? 3 : 2, vf: 'both', from: 'JD 第 ' + (i + 1) + ' 条'
+    }));
+    const ent = JP.CAP_DIM.map(d => {
+      const rs = reqs.filter(r => JP.CAP_DIM_MAP[r.key] === d.k);
+      const w = JP.sum(rs, r => r.w || 1);
+      return { k: d.k, t: d.t, ic: d.ic, reqs: rs, need: rs.length ? Math.max.apply(null, rs.map(r => (r.w >= 3 ? 3 : 2))) : 0, weight: w, vf: rs.length ? rs[0].vf : '', texts: rs.map(r => r.text) };
+    });
+    const esum = JP.sum(ent, x => x.weight) || 1;
+    ent.forEach(x => { x.weight = x.weight / esum; });
+    const score = rows => { const got = JP.sum(rows, x => x.weight * Math.min(mine[x.k], x.need)), need = JP.sum(rows, x => x.weight * x.need); return need ? got / need : 0; };
+    const byCo = {};
+    jobs.forEach(j => { const o = byCo[j.co] || (byCo[j.co] = { co: j.co, n: 0, jobId: j.id }); o.n++; });
+    const cos = Object.values(byCo).map(x => ({ co: x.co, name: L.co(x.co).name, ch: L.co(x.co).ch, n: x.n, jobId: x.jobId })).sort((a, b) => b.n - a.n);
+    return { mine, market: { rows: market, score: score(market), total: totalM, job: null, cos, role: { k: roleK, t: roleT } }, ent: { rows: ent, score: score(ent), total: reqs.length, job, structured: !!(job.reqs && job.reqs.length) } };
+  });
+
   /* ── 企业端 ─────────────────────────────────────────── */
   L.candsOf = jobId => S().ent.cands.filter(c => !jobId || c.jobId === jobId);
   L.stageCount = jobId => { const o = { all: 0, live: 0 }; Object.keys(JP.STG).forEach(k => { o[k] = 0; }); L.candsOf(jobId).forEach(c => { o[c.stage]++; o.all++; if (JP.STG_ORDER.includes(c.stage)) o.live++; }); return o; };
