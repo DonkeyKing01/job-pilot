@@ -43,7 +43,7 @@
       const delay = JP.sp(L.co(a.co).name + ' HR 您好：\n非常感谢贵司的 Offer。我还有一家公司的书面结果预计本周内出来，想把情况了解清楚再做决定。请问答复时间能否延到 ' + to + '？\n刘一航');
       return html`<p class="q-s">${L.co(a.co).name}：年薪约 ${o.year} 万，${o.form}。${u ? L.co(u.co).name + '的书面 Offer 还没到，有 ' + u.offer.unknown.length + ' 项没确认。' : ''}</p>
         ${u ? html`<${Note}>建议先向${L.co(a.co).name}申请延期，同时请${L.co(u.co).name}把书面 Offer 发过来。<//>` : null}
-        <footer class="q-f"><${Btn} k="p" on=${() => JP.go('/s/apps/offers')}>看逐项对比<//><${Btn} on=${() => JP.modal(MailModal, { title: '申请延期答复', to: L.co(a.co).name + ' · HR', text: delay, on: x => { A.offerAsk(a.id, 'delay', x); JP.toast('延期邮件已发出'); } })}>起草延期邮件<//><span class="sp"></span><${Lnk} on=${() => A.snooze(t.key, true)}>稍后<//></footer>`; },
+        <footer class="q-f"><${Btn} k="p" on=${() => JP.go('/s/apps?tab=offers')}>看逐项对比<//><${Btn} on=${() => JP.modal(MailModal, { title: '申请延期答复', to: L.co(a.co).name + ' · HR', text: delay, on: x => { A.offerAsk(a.id, 'delay', x); JP.toast('延期邮件已发出'); } })}>起草延期邮件<//><span class="sp"></span><${Lnk} on=${() => A.snooze(t.key, true)}>稍后<//></footer>`; },
     pref: ({ t }) => html`<p class="q-s">${t.p.from}。记住以后，这类职位会排到后面，不会藏起来。</p>
         <footer class="q-f"><${Btn} k="p" on=${() => A.prefSet(t.p.id, 'on')}>记住<//><span class="sp"></span><${Lnk} on=${() => A.prefSet(t.p.id, 'del')}>不用<//></footer>`,
     verify: ({ t }) => { const a = t.a, m = a.mail;

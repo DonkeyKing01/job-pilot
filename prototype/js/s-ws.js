@@ -7,7 +7,7 @@
   const WS = (JP.WS = {});
 
   const JdDrawer = ({ id }) => { const j = L.job(id), co = L.co(j.co);
-    return html`<${Drawer} title=${co.name + ' · ' + (j.short || j.title)} sub=${[j.area || j.city, L.payText(j, true), j.type, j.srcName + (j.ver ? ' · 第 ' + j.ver + ' 版' : '')].join('　')} foot=${html`<${Btn} on=${() => { JP.close(); JP.go('/s/jobs/' + j.id); }}>打开职位页<//>`}>
+    return html`<${Drawer} title=${co.name + ' · ' + (j.short || j.title)} sub=${[j.area || j.city, L.payText(j, true), j.type, j.srcName + (j.ver ? ' · 第 ' + j.ver + ' 版' : '')].join('　')} foot=${html`<${Btn} k="f" on=${JP.close}>关闭<//>`}>
       <h4 class="b">工作内容</h4><ul class="plain mt8">${j.duties.map(d => html`<li>${d}</li>`)}</ul>
       <h4 class="b mt20">任职要求</h4><ol class="plain dec mt8">${j.reqs.map(r => html`<li>${r.text}</li>`)}</ol>
       ${j.plus && j.plus.length ? html`<h4 class="b mt20">加分项</h4><ul class="plain mt8">${j.plus.map(d => html`<li>${d}</li>`)}</ul>` : null}
@@ -155,13 +155,16 @@
     const job = L.job(a.jobId), i = L.appInfo(a), steps = L.wsSteps(a), base = '/s/apps/' + id, rid = step === 'resume' && q.v && L.resume(q.v) ? q.v : a.resume;
     const more = e => JP.menuList(e, [a.src !== 'sync' && a.at >= 0 ? { ic: 'pencil-simple', t: '手动更新进度', sub: '企业没有同步、邮箱也没识别到的时候用', do: () => JP.modal(JP.UI.StageModal, { id }) } : null, { ic: 'briefcase', t: '打开职位页', do: () => JP.go('/s/jobs/' + job.id) }, '-', a.st !== 'end' && !(a.at >= 0 && a.st === 'offer') ? { ic: 'x', t: a.at < 0 ? '不投了，删除这个岗位工作区' : '撤回投递', do: () => (a.at < 0 ? JP.confirm({ title: '删除这个岗位工作区', body: '定制简历和匹配分析会一起删除，项目经历不受影响。', ok: '删除', k: 'd', on: () => { A.appDrop(id); JP.go('/s/apps'); } }) : WS.withdraw(a, () => JP.go('/s/apps'))) } : null]);
     const C = !step ? Overview : step === 'match' ? Match : step === 'submit' ? Submit : step === 'prep' ? WS.Prep : step === 'review' ? WS.Review : null;
+    const pendSupp = (a.supp || []).filter(x => !x.sent && !x.skip);
     return html`<header class="ws-h">
-      <div class="ws-t"><a class="ibtn" onClick=${() => JP.go('/s/apps')} aria-label="回投递列表"><${Ic} n="arrow-left" /></a><${Logo} co=${a.co} s="s" /><h1>${L.co(a.co).name} · ${job.short || job.title}</h1>
+      <div class="ws-t"><a class="ibtn" onClick=${() => JP.back('/s/apps', '/s/apps/' + id)} aria-label="返回"><${Ic} n="arrow-left" /></a><${Logo} co=${a.co} s="s" /><h1>${L.co(a.co).name} · ${job.short || job.title}</h1>
         <${Tag} c=${i.cls === 'you' ? 'lemon' : i.cls === 'offer' ? 'mint' : i.cls === 'end' ? 'plain' : 'sky'}>${i.label}<//><span class="sm mut nw">${i.note}</span>
-        <div class="acts"><${Btn} s="s" k="f" ic="briefcase" on=${() => JP.drawer(JdDrawer, { id: job.id })}>查看 JD<//><button type="button" class="ibtn" aria-label="更多" onClick=${more}><${Ic} n="dots-three" /></button></div></div>
+        <div class="acts"><select class="sel inp s" style="width:152px" aria-label="切换其他投递" value=${id} onChange=${e => JP.go('/s/apps/' + e.target.value + (step ? '/' + step : ''))}>${L.appsSorted().map(x => html`<option value=${x.id}>${L.co(x.co).name} · ${L.appInfo(x).label}</option>`)}</select><${Btn} s="s" k="f" ic="briefcase" on=${() => JP.drawer(JdDrawer, { id: job.id })}>查看 JD<//><button type="button" class="ibtn" aria-label="更多" onClick=${more}><${Ic} n="dots-three" /></button></div></div>
       <nav class="stepper"><a class=${cls('ov', !step && 'on')} onClick=${() => JP.go(base)}><${Ic} n="flow-arrow" c="m" />总览</a>
         ${steps.map((s, n) => html`${n ? html`<span class="sep"></span>` : null}<a class=${cls(s.st, step === s.k && 'on')} onClick=${() => JP.go(base + '/' + s.k)}><i>${s.st === 'done' ? html`<${Ic} n="check" c="s" />` : n + 1}</i>${s.t}</a>`)}</nav>
     </header>
+    ${a.st === 'check' && a.mail ? html`<div class="ws-alert"><${Tag} c="lemon">结果邮件待核实<//><span class="sm grow">发件地址 <b class="mono">${a.mail.from}</b>（历史来自 ${a.mail.usual}）：${a.mail.sub}</span><${Btn} s="xs" k="p" on=${() => { A.verifyMail(a.id, true); JP.toast('已记为未通过'); }}>记为未通过<//><${Btn} s="xs" on=${() => { A.verifyMail(a.id, false); JP.toast('已忽略继续等'); }}>忽略继续等<//></div>` : null}
+    ${pendSupp.length ? html`<div class="ws-alert"><${Tag} c="mint">补充材料<//><span class="sm grow">新补了 ${pendSupp.length} 条材料（${pendSupp.map(x => x.name).join('、')}），是否同步给${L.co(a.co).name}？</span><${Btn} s="xs" k="p" on=${() => { A.suppSend(a.id, true); JP.toast('已同步'); }}>同步给对方<//><${Btn} s="xs" on=${() => A.suppSend(a.id, false)}>不用<//></div>` : null}
     ${step === 'resume' ? html`<${JP.UI.ResumeEditor} key=${rid} rid=${rid} appId=${id} pick=${v => JP.go(base + '/resume?v=' + v, true)} onLocked=${() => JP.go(base + '/submit')} />` : C ? html`<${C} a=${a} />` : html`<${Empty} t="没有这一步" />`}`;
   };
   const SUG = { '': ['下一步该做什么', '帮我准备这家的面试'], match: ['哪条最该补', '帮我找这句话的材料'], resume: ['按 JD 调整项目顺序', '突出性能优化', '检查一下还差什么', '帮我找这句话的材料'], submit: ['检查一下还差什么'], prep: ['出几道题练练', '写一段自我介绍'], review: ['下一步该做什么'] };

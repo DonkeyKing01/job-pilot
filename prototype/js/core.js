@@ -55,6 +55,20 @@
     setTimeout(() => JP.ui(u => { u.toasts = u.toasts.filter(t => t.id !== id); }), act ? 5200 : 2800);
   };
 
+  /* ── 视图模式：agent（AI 工作台）或 classic（传统视图），每个窗口各自记 ── */
+  const VIEW_KEY = 'jobpilot.view';
+  let view = 'agent';
+  try { view = sessionStorage.getItem(VIEW_KEY) || 'agent'; } catch (e) { view = 'agent'; }
+  if (view !== 'agent' && view !== 'classic') view = 'agent';
+  Object.defineProperty(JP, 'view', { get: () => view });
+  JP.setView = (v, path) => {
+    if (v !== 'agent' && v !== 'classic') return;
+    view = v;
+    try { sessionStorage.setItem(VIEW_KEY, v); } catch (e) { /* 忽略 */ }
+    JP.U.menu = null; JP.U.modal = null; JP.U.drawer = null;
+    if (path && path !== curFull) JP.go(path); else emit();
+  };
+
   /* ── 身份：每个窗口各自记 ─────────────────────────────── */
   const ME_KEY = 'jobpilot.me';
   JP.ROLES = {
@@ -67,13 +81,32 @@
   try { me = sessionStorage.getItem(ME_KEY) || 'seeker'; } catch (e) { me = 'seeker'; }
   if (!JP.ROLES[me]) me = 'seeker';
   Object.defineProperty(JP, 'me', { get: () => JP.ROLES[me] });
+  const hist = [];
+  let curFull = '', backing = false;
+  const fullOf = r => r.path + (Object.keys(r.q).length ? '?' + new URLSearchParams(r.q).toString() : '');
+  JP._hist = hist;
+  JP.clearHist = () => { hist.length = 0; };
+  JP.back = (fallback, skipPrefix) => {
+    while (hist.length) {
+      const last = hist.pop(), lp = last.split('?')[0];
+      if (lp === JP.route.path) continue;
+      if (JP.view === 'agent' && (lp === '/s/home' || lp === '/e/home')) continue;
+      if (skipPrefix && (lp === skipPrefix || lp.startsWith(skipPrefix + '/'))) continue;
+      backing = true;
+      JP.go(last);
+      return;
+    }
+    JP.go(fallback || ('/' + JP.me.side + '/home'));
+  };
+
   JP.setMe = (id, path) => {
     if (!JP.ROLES[id]) return;
     me = id;
     try { sessionStorage.setItem(ME_KEY, id); } catch (e) { /* 忽略 */ }
+    JP.clearHist();
     JP.U.menu = null; JP.U.modal = null; JP.U.drawer = null;
     const to = path || (JP.ROLES[id].side === 's' ? '/s/home' : '/e/home');
-    if (JP.route.path === to) emit(); else JP.go(to);
+    if (to !== curFull) JP.go(to); else emit();
   };
 
   /* ── 路由：#/s/... 求职者端，#/e/... 企业端 ─────────────── */
@@ -87,10 +120,16 @@
     return { seg, path: '/' + seg.join('/'), q };
   };
   JP.route = parse();
+  curFull = fullOf(JP.route);
   JP.go = (path, replace) => { if (replace) location.replace('#' + path); else location.hash = path; };
   window.addEventListener('hashchange', () => {
-    const prev = JP.route.path;
+    const prev = JP.route.path, prevFull = curFull;
     JP.route = parse();
+    curFull = fullOf(JP.route);
+    if (backing) { backing = false; }
+    else if (prev && prev !== '/' && JP.route.path !== prev) {
+      if (hist[hist.length - 1] !== prevFull) { hist.push(prevFull); if (hist.length > 30) hist.shift(); }
+    }
     if (JP.route.path !== prev) { JP.U.modal = null; JP.U.drawer = null; }
     JP.U.menu = null;
     emit();

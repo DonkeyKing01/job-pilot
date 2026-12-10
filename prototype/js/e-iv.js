@@ -32,8 +32,8 @@
     const job = L.job(c.jobId), plan = c.iv.plan || { qs: [], ok: false }, can = me('itv') && !plan.ok, rows = L.candMatch(c), bank = JP.S.ent.bank.items;
     const qs = plan.qs || [], set = fn => A.planSet(id, fn), more = job.reqs.filter(r => !qs.some(x => x.key === r.key));
     const add = k => set(p => { p.qs = (p.qs || []).concat(A.planDraft(c, [k])); });
-    return html`<header class="ws-h" style="padding-bottom:12px"><div class="ws-t"><a class="ibtn" aria-label="返回" onClick=${() => JP.go('/e/cands/' + id)}><${Ic} n="arrow-left" /></a><h1>${c.name} · AI 面试方案</h1><${Tag} c=${plan.ok ? 'mint' : 'lemon'}>${plan.ok ? '已确认' : '待确认'}<//><span class="sm mut nw">${jn(job)}</span>
-        <div class="acts">${can ? html`<${Btn} s="s" k="p" dis=${!qs.length} on=${() => { A.planOk(id); JP.toast('方案已确认，等周岚发邀请'); JP.go('/e/cands/' + id); }}>确认方案<//>` : plan.ok ? html`<span class="sm mut">${L.who(plan.by)} · ${JP.fmt.agoX(plan.at)}确认</span>` : html`<span class="sm mut">等宋砚确认</span>`}</div></div></header>
+    return html`<header class="ws-h" style="padding-bottom:12px"><div class="ws-t"><a class="ibtn" aria-label="返回" onClick=${() => JP.back('/e/cands/' + id)}><${Ic} n="arrow-left" /></a><h1>${c.name} · AI 面试方案</h1><${Tag} c=${plan.ok ? 'mint' : 'lemon'}>${plan.ok ? '已确认' : '待确认'}<//><span class="sm mut nw">${jn(job)}</span>
+        <div class="acts">${can ? html`<${Btn} s="s" k="p" dis=${!qs.length} on=${() => { A.planOk(id); JP.toast('方案已确认，等周岚发邀请'); JP.back('/e/cands/' + id); }}>确认方案<//>` : plan.ok ? html`<span class="sm mut">${L.who(plan.by)} · ${JP.fmt.agoX(plan.at)}确认</span>` : html`<span class="sm mut">等宋砚确认</span>`}</div></div></header>
       <div class="ws-b"><div class="ws-scroll"><div class="ws-in" style="max-width:880px">
         <div class="card pad"><div class="row"><h3 class="b" style="font-size:15px">这场面试要核实什么</h3><span class="sp"></span><span class="sm mut">${L.who(job.mgr)}选的</span></div>
           <div class="col g8 mt12">${c.iv.keys.map(k => { const r = rows.find(x => x.req.key === k); return r ? html`<div class="box row top"><div class="grow"><p class="b">${r.req.text}</p><p class="sm mut">${r.hit[0] ? '简历上写的是：' + r.hit[0].text : '简历里没有相关内容'}</p></div><${Ev} s=${r.st} /></div>` : null; })}</div></div>
@@ -56,7 +56,7 @@
     const job = L.job(c.jobId), done = !!rep.reviewed, can = me('itv') && !done, t = L.candTurn(c);
     const val = it => (done ? it.score : sc[it.key] || it.ai), M = UI.candModals;
     return html`<${Page}>
-      <${PageHead} crumb=${[['候选人', '/e/cands?job=' + c.jobId], [c.name, '/e/cands/' + id], ['AI 面试报告']]} title=${c.name + ' · AI 面试报告'} sub=${jn(job) + '　' + JP.fmt.mdw(rep.at) + '完成　' + rep.items.length + ' 道题'}>
+      <${PageHead} back=${() => JP.back('/e/cands/' + id)} crumb=${[['候选人', '/e/cands?job=' + c.jobId], [c.name, '/e/cands/' + id], ['AI 面试报告']]} title=${c.name + ' · AI 面试报告'} sub=${jn(job) + '　' + JP.fmt.mdw(rep.at) + '完成　' + rep.items.length + ' 道题'}>
         <${Tag} c=${done ? 'mint' : 'lemon'} lg=${true}>${done ? L.who(rep.reviewed.by) + '已复核' : '待复核'}<//>
         ${can ? html`<${Btn} k="p" on=${() => { A.reportReview(id, Object.assign({}, ...rep.items.map(it => ({ [it.key]: val(it) }))), note.trim()); JP.toast('已复核，等陈屹决定'); }}>复核完成<//>` : null}
         ${done && c.sub === 'decide' && me('mgr') ? html`<${Btn} k="p" on=${() => JP.modal(M.DecideModal, { id, pass: true })}>进入二面<//><${Btn} on=${() => JP.modal(M.DecideModal, { id, pass: false })}>不通过<//>` : null}<//>

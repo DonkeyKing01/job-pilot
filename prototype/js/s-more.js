@@ -5,6 +5,7 @@
   const { Ic, Btn, Lnk, Tag, Ev, Stamp, Tabs, Empty, Hd, Note, PageHead, Page, Sw, Chk, Input } = UI;
   const RANK = { good: 2, weak: 1, miss: 0 };
 
+  /* icons: file-code git-merge chart-bar briefcase users-three buildings lightbulb caret-right check-circle circle-notch sparkle */
   /* ── 成长 ───────────────────────────────────────────── */
   const gapText = (o, total) => { const last = o.turns.length ? o.turns.slice().sort((a, b) => (a.at < b.at ? 1 : -1))[0] : null;
     return total + ' 个意向职位里有 ' + o.need + ' 个要求它。' + (o.ok ? '你有 ' + o.ok + ' 条相关经历有材料证明' : o.self ? '你有 ' + o.self + ' 条相关经历，' + (o.self > 1 ? '都' : '') + '只有本人描述' : '项目经历里还没有相关内容') + (last ? '；最近一次模拟面试这方面' + JP.GRADE[last.g].t + '。' : '；还没在模拟面试里练过。'); };
@@ -127,7 +128,7 @@
     const list = dim === 'all' ? p.items : p.items.filter(o => o.dim.k === dim);
     const worst = p.dims.slice().sort((a, b) => a.level - b.level)[0];
     const K = [['覆盖能力', p.items.length, '项，' + p.dims.length + ' 个维度'], ['能力证据', p.stats.evidence, '条，来自项目、笔试、面试'],
-      ['经过评价', p.stats.verified, '项，另 ' + p.stats.ev + ' 项有材料'], ['最近更新', p.stats.last ? JP.fmt.md(p.stats.last) : '—', '有新证据就自动更新']];
+      ['经过评价', p.stats.verified, '项，另 ' + p.stats.ev + ' 项有材料'], ['最近更新', p.stats.last ? JP.fmt.md(p.stats.last) : '暂无', '有新证据就自动更新']];
     return html`
       <div class="cap-sum mt16">${K.map(x => html`<div class="card cap-k"><small>${x[0]}</small><b class=${cls('dsp', typeof x[1] === 'string' && 'cap-k-date')}>${x[1]}</b><span>${x[2]}</span></div>`)}</div>
       <div class="card pad mt16">
@@ -375,6 +376,7 @@
       <div class="card pad"><h3 class="b" style="font-size:15px">助手记住的偏好</h3><p class="sm mut mt4">会影响职位怎么排。每条都写了是从哪来的，不对就删掉。</p>${s.prefs.map(x => html`<div class="todo-li"><div class="grow"><p>${x.t}${x.st === 'ask' ? html`<${Tag} c="lemon">等你确认<//>` : null}</p><small>来自：${x.from}</small></div>${x.st === 'ask' ? html`<${Btn} s="xs" k="p" on=${() => A.prefSet(x.id, 'on')}>记住<//>` : null}<${Lnk} on=${() => A.prefSet(x.id, 'del')}>删除<//></div>`)}</div>
     <//>`; };
 
+  UI.GrowBody = Plan;
   JP.page('s/grow', Grow, { ctx: () => ({ key: 'grow', label: '', sug: ['我的短板是什么', '这周有什么安排'] }) });
   JP.page('s/msg', Msgs, { ctx: () => ({ key: 'home', label: '', sug: ['哪些需要我处理'] }) });
   JP.page('s/set', Settings, { ctx: () => ({ key: 'home', label: '', sug: ['暂停自动处理'] }) });

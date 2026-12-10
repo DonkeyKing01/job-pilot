@@ -31,6 +31,16 @@
   A.claimDel = id => act(1, s => { const x = L.claim(id); if (!x) return; x.e.claims = x.e.claims.filter(c => c.id !== id); s.resumes.forEach(r => { if (!r.locked) r.items.forEach(it => { it.bullets.forEach(b => { if (b.c === id) { b.t = b.t || x.c.text; b.c = null; } }); }); }); });
   A.claimAdd = (expId, text) => { const id = JP.uid('c'); act(1, () => { L.exp(expId).claims.push({ id, text: text.trim(), ev: 'self', ok: true, tags: A.guessTags(text), from: '你自己填写的' }); }); return id; };
   A.expAdd = o => { const id = JP.uid('p'); act(1, s => { s.exps.push(Object.assign({ id, kind: 'proj', type: '个人项目', name: '新的项目经历', role: '', time: '', sum: '', files: [], claims: [] }, o || {})); }); return id; };
+  /* 添加一个项目文件夹：只记下文件名、类型和大小，不读文件内容 */
+  A.projAdd = o => {
+    const id = JP.uid('p');
+    act(2, s => {
+      const files = (o.files || []).map(f => ({ id: JP.uid('f'), name: f.name, type: extOf(f.name), from: '文件夹', size: A.sizeT(f.size || 0), dir: f.dir || '', meta: true, secs: [] }));
+      s.exps.unshift({ id, kind: 'proj', type: o.type, name: o.name, role: '', time: '', sum: '', files, claims: [], folder: { name: o.folder || o.name } });
+      log('你添加了项目文件夹「' + o.name + '」，记下 ' + files.length + ' 个文件的名称和类型。', { go: '/s/resume/exp/' + id });
+    });
+    return id;
+  };
   A.expSet = (id, patch) => act(0, () => { Object.assign(L.exp(id), patch); });
   A.expDel = id => act(1, s => { s.exps = s.exps.filter(e => e.id !== id); s.resumes.forEach(r => { if (!r.locked) r.items = r.items.filter(it => it.exp !== id); }); });
 
@@ -52,7 +62,17 @@
     afterEvidence(s, x, f.name);
   });
   A.claimFix = (id, yes) => act(1, () => { const x = L.claim(id); if (!x || !x.c.fix) return; if (yes) x.c.text = x.c.fix.text; delete x.c.fix; });
-  const extOf = n => { const m = /\.([a-z0-9]+)$/i.exec(n); const e = m ? m[1].toLowerCase() : ''; return /^(md|markdown)$/.test(e) ? 'md' : /^(txt|log|csv|out)$/.test(e) ? 'txt' : /^(pdf)$/.test(e) ? 'pdf' : /^(ppt|pptx|key)$/.test(e) ? 'ppt' : /^(doc|docx)$/.test(e) ? 'doc' : /^(png|jpg|jpeg|gif|webp)$/.test(e) ? 'img' : /^(mp4|mov|avi)$/.test(e) ? 'video' : /^(zip|rar|7z|gz)$/.test(e) ? 'zip' : 'code'; };
+  const extOf = n => { const m = /\.([a-z0-9]+)$/i.exec(n); const e = m ? m[1].toLowerCase() : '';
+    return /^(md|markdown)$/.test(e) ? 'md'
+      : /^(txt|log|out|csv|tex)$/.test(e) ? 'txt'
+      : /^(pdf)$/.test(e) ? 'pdf'
+      : /^(ppt|pptx|key|odp)$/.test(e) ? 'ppt'
+      : /^(doc|docx|odt|pages|rtf|xls|xlsx|ods|numbers)$/.test(e) ? 'doc'
+      : /^(png|jpg|jpeg|gif|webp|bmp|svg|heic)$/.test(e) ? 'img'
+      : /^(mp4|mov|avi|mkv|wmv|m4v|webm)$/.test(e) ? 'video'
+      : /^(zip|rar|7z|gz|tar|tgz|bz2)$/.test(e) ? 'zip'
+      : /^(go|java|py|js|mjs|cjs|ts|tsx|jsx|c|h|cpp|cc|hpp|rs|rb|php|swift|kt|cs|sql|sh|bash|lua|html|htm|css|scss|less|json|yml|yaml|xml|toml|ini|conf|cfg|gradle|m|r|scala|pl|vue|svelte|proto)$/.test(e) ? 'code'
+      : 'file'; };
   A.extOf = extOf;
   A.sizeT = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
   const toSecs = text => { const lines = String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 60); return lines.length ? [{ h: '', p: lines }] : []; };
