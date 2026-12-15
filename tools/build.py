@@ -110,11 +110,14 @@ pages = sorted(k for k in src if k not in ORDER)
 order = ORDER + [p for p in pages if p.startswith("s-")] + [p for p in pages if p.startswith("e-")] + [p for p in pages if not p.startswith(("s-", "e-"))]
 css = read(os.path.join(ROOT, "assets", "app.css"))
 seeker_css = read(os.path.join(ROOT, "assets", "seeker.css"))
+h = lambda t: hashlib.md5(t.encode("utf-8")).hexdigest()[:8]
+work_styles = ["workbench", "work-editor", "work-goals"]
+work_links = "\n".join('<link rel="stylesheet" href="assets/%s.css?v=%s">' %
+                       (k, h(read(os.path.join(ROOT, "assets", k + ".css")))) for k in work_styles)
 fonts_css = os.path.join(ROOT, "assets", "fonts.css")
 if not os.path.exists(fonts_css):
     sys.exit("缺少 prototype/assets/fonts.css。从仓库里恢复这个文件，或者运行 python tools/fonts.py 重新生成。")
 fonts = read(fonts_css)
-h = lambda t: hashlib.md5(t.encode("utf-8")).hexdigest()[:8]
 tags = "\n".join('<script src="js/%s.js?v=%s"></script>' % (k, h(src[k])) for k in order)
 html = """<!doctype html>
 <html lang="zh-CN">
@@ -127,6 +130,7 @@ html = """<!doctype html>
 <link rel="stylesheet" href="assets/fonts.css?v=%s">
 <link rel="stylesheet" href="assets/app.css?v=%s">
 <link rel="stylesheet" href="assets/seeker.css?v=%s">
+%s
 </head>
 <body>
 <div id="app"></div>
@@ -136,6 +140,6 @@ html = """<!doctype html>
 <script>JP.start();</script>
 </body>
 </html>
-""" % (h(fonts), h(css), h(seeker_css), h(icons_js), tags)
+""" % (h(fonts), h(css), h(seeker_css), work_links, h(icons_js), tags)
 open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8", newline="\n").write(html)
 print("index.html：%d 个脚本，js %.0f KB，css %.0f KB" % (len(order), sum(len(v.encode("utf-8")) for v in src.values()) / 1024, len((css + seeker_css).encode("utf-8")) / 1024))

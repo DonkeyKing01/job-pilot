@@ -412,7 +412,7 @@
       finish: () => ({ widget: 'offers', drawerPath: '/s/apps/offers', ctx: { widget: 'offers' }, reply: '你有 ' + s.apps.filter(a => L.offerOpen(a)).length + ' 个 Offer 待答复，可在下方核对条款和截止日期。' })
     };
     if (kind === 'mock') {
-      const a = appHit || JP.nextInterview();
+      const a = appHit || (/下一场/.test(text) ? null : L.app(activeCtx?.appId)) || JP.nextInterview();
       if (!a) return { steps: [], finish: () => ({ drawerPath: '/s/iv?tab=mock', reply: '暂无即将开始的面试。可以在模拟面试页选择岗位练习。' }) };
       const wantIntro = /自我介绍/.test(text);
       return {
@@ -691,6 +691,7 @@
   const saveSess = st => { try { sessionStorage.setItem(S_KEY(), JSON.stringify(st)); } catch (e) {} };
 
   const HarnessShell = ({ side, m, pat, path, q, ctx }) => {
+    if (side === 's') return html`<${UI.Workbench} planAgent=${planAgent} ActionCard=${ActionCard} ctx=${ctx} path=${path} q=${q} />`;
     const stages = side === 'e' ? entStages() : seekerStages();
     const subMap = {}; stages.forEach(st => st.subs.forEach(sub => { subMap[sub.k] = { sub, stage: st }; }));
 

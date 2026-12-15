@@ -1,0 +1,30 @@
+/* 工作台内的求职目标编辑器和结果卡 */
+.wg-form .wg-line,.wg-result .wg-job,.wg-result .wg-buttons,.wg-form .wg-tags,.wg-result .wg-tags {
+  display:flex; align-items:center; flex-wrap:wrap; gap:7px;
+}
+.wg-form .wg-line {justify-content:space-between; font-size:13px; font-weight:600}
+.wg-form .wg-line small,.wg-result .wg-job p {color:var(--ink-3); font-weight:400; font-size:12px}
+.wg-form .wg-prompt {background:var(--panel); padding:10px; border-radius:12px}
+.wg-form .wg-prompt .wg-line {margin-top:8px}
+.wg-form .wg-city .wg-line {margin-bottom:5px}
+.wg-form .wg-chip,.wg-form .wg-add,.wg-form .wg-chip button {
+  display:inline-flex; align-items:center; gap:4px; min-height:28px; font-size:12px; border-radius:8px;
+}
+.wg-form .wg-chip {background:var(--mint-2); color:var(--mint-ink); gap:0}
+.wg-form .wg-chip:has([aria-pressed=false]) {background:var(--panel); color:var(--ink-3)}
+.wg-form .wg-chip button {padding-inline:6px}
+.wg-form .wg-add {padding:2px 9px; border:1px dashed var(--jp-rule); color:var(--ink-2)}
+.wg-form .wg-add:hover,.wg-form .wg-chip button:hover {background:var(--mint)}
+.wg-form .wg-note,.wg-result .wg-note {background:var(--lemon-2); color:var(--jp-gold); border-radius:9px; padding:8px 10px; font-size:13px}
+.wg-result {overflow-wrap:anywhere; font-size:13px}
+.wg-result .cf-card-h {flex-wrap:wrap; gap:8px}
+.wg-result .cf-card-h b {min-width:110px}
+.wg-result .wg-total {font-size:12px; color:var(--ink-3); margin-top:10px}
+.wg-result .wg-job {border-top:1px solid var(--line); padding:10px 0}
+.wg-result .wg-job:last-child {padding-bottom:0}
+.wg-result .wg-job .grow {flex:1 1 180px; min-width:0}
+.wg-result .wg-job p {margin-top:3px}
+.wg-result .wg-buttons {margin-left:auto}
+.wg-result .wg-tags:empty {display:none}
+.wg-result .wg-tags:not(:empty)+.wg-note {margin-top:8px}
+.wg-result .wg-total+.wg-job {margin-top:6px}

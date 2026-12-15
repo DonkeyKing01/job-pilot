@@ -1,0 +1,66 @@
+// node tools/test.mjs --script=tools/flows/work-map.js
+const steps=[];
+const check=(ok,t)=>{if(!ok||T.err())throw Error(t+' '+(T.err()||''));steps.push(t);};
+const log=()=>JP.WorkLog.current();
+const last=()=>log()?.turns.at(-1);
+const tap=async sel=>{const x=T.q(sel);if(!x)throw Error(sel);x.click();await T.sleep(180);};
+const send=async text=>{await T.type('.wb-composer textarea',text);await tap('.wb-send');};
+const idle=async()=>{for(let i=0;i<55&&last()?.busy;i++)await T.sleep(90);await T.sleep(150);};
+try {
+  JP.setView('agent');
+  await T.as('seeker','/s/home');
+  check(!log()&&T.qa('.wm-node:disabled').length===12,'初始只显示灰色示意，未生成执行记录');
+  await T.shot('empty');
+  const view=T.q('.wm-reference select');
+  for(const option of [...view.options]) {
+    view.value=option.value;
+    view.dispatchEvent(new Event('change',{bubbles:true}));
+    await T.sleep(100);
+    check(T.qa('.wm-node:disabled').length>=5&&!T.q('.wm-node:enabled')&&!log(),option.value+' 仅供参考');
+  }
+  await T.click('检查定制简历',T.q('.wb-hints'));
+  await T.sleep(260);
+  check(last().busy&&last().stepLogs.length>0&&!T.q('.wm-result'),'执行中只出现本轮实际步骤');
+  await idle();
+  check(last().status==='completed'&&last().stepLogs.length===4&&T.qa('.wm-node').length===6,'检查简历产生四个步骤和结果');
+  await T.shot('resume');
+  await tap('[data-step="exps"]');
+  check(T.has('执行详情')&&T.q('.wb-detail [data-item="exp"]'),'点击节点查看对应经历');
+  const snapshot=last().stepLogs[0].refs[0];
+  const title=snapshot.title;
+  await T.shot('detail');
+  JP.A.expSet(snapshot.id,{name:'更新后的项目名称'});
+  await T.sleep(160);
+  check(T.has('有更新')&&snapshot.title===title&&T.q('.wb-line').innerText.includes('更新后的项目名称'),'历史信息固定，关联资料显示最新改动');
+  await T.click('从这里继续');
+  check(T.q('.wb-mention'),'引用历史步骤');
+  await send('查看投递进度');
+  await idle();
+  check(log().turns.length===2&&last().parent===log().turns[0].id&&last().status==='completed','从历史步骤发起新的对话分支');
+  await tap('[aria-label="查看全部轮次"]');
+  check(T.q('.wm-overview')&&T.q('.wm-branch')&&T.qa('.wm-input').length===2,'全览包含上游任务和分支连线');
+  await T.shot('overview');
+  await tap('[aria-label="返回对话"]');
+  await tap('[aria-label="上一轮"]');
+  check(T.q('[data-step="resume"]'),'回到上轮画布');
+  await tap('[aria-label="收起画布"]');
+  check(!T.q('.wm-world')&&T.q('.wb-composer'),'画布可收起');
+  await tap('[aria-label="展开画布"]');
+  await T.click('新对话');
+  check(!log()&&T.q('.wm-wait'),'新对话恢复空画布');
+  await T.click('历史对话');
+  await tap('.wb-panel .wb-line');
+  check(log().turns.length===2,'重新载入历史对话');
+  await send('查看待办');
+  await T.click('停止执行');
+  check(last().status==='stopped'&&!last().busy,'停止后保留实际步骤');
+  const sid=log().id;
+  await send('检查定制简历');
+  await T.click('新对话');
+  await send('查看本周日程');
+  await T.sleep(2750);
+  check(log().id!==sid&&last().stepLogs[0].k==='schedule'&&JP.WorkLog.list().find(x=>x.id===sid).turns.at(-1).status==='completed','跨对话并行任务写回各自上下文');
+  await T.click('传统视图');
+  check(!T.q('.seeker-nav em')&&T.has('求职概览')&&!T.has('等你处理')&&!T.has('最紧的一件'),'首页无数字标签与问候式标题');
+  return {ok:true,steps};
+} catch(e) {return {ok:false,steps,error:e.message,route:location.hash,context:document.body.innerText.slice(0,360)};}

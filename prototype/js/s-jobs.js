@@ -21,9 +21,26 @@
           <${Btn} s="s" on=${() => JP.go(v.app ? '/s/apps/' + v.app.id : '/s/jobs/' + j.id)}>${v.app ? '打开工作区' : '查看'}<//></div></div>
     </article>`; };
 
-  /* 本页独立保存目标，不覆盖队友维护的个人资料、成长与投递数据结构。 */
+  /* 传统视图和执行画布共用同一份求职目标，草稿只在用户确认后写入。 */
   const goalKey = () => 'jobpilot.jobGoals.v1:' + JP.S.profile.name;
-  const loadGoals = () => { try { const v = JSON.parse(localStorage.getItem(goalKey())); if (v && Array.isArray(v.goals) && Array.isArray(v.active)) return v; } catch (_) {} return { goals: [], active: [], history: [] }; };
+  const loadGoals = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(goalKey()));
+      if (v && Array.isArray(v.goals) && Array.isArray(v.active)) return { ...v, history: Array.isArray(v.history) ? v.history : [] };
+    } catch (_) {}
+    return { goals: [], active: [], history: [] };
+  };
+  const notifyGoals = source => window.dispatchEvent(new CustomEvent('jobpilot:goals', { detail: { source } }));
+  const writeGoals = (store, source) => {
+    store.history = store.history.slice(0, 30);
+    try { localStorage.setItem(goalKey(), JSON.stringify(store)); }
+    catch (_) { JP.toast('本地保存失败，请检查浏览器存储'); return false; }
+    notifyGoals(source);
+    return true;
+  };
+  window.addEventListener('storage', e => {
+    if (JP.S && (e.key === goalKey() || e.key === null)) notifyGoals('storage');
+  });
   const copy = x => JSON.parse(JSON.stringify(x));
   const tag = (key, label, kind, value, source) => ({ key, label, kind, value, enabled: true, source: source || '你的求职要求' });
   const baseDraft = () => ({ id: '', name: '', tags: [], chat: [], talked: false });
@@ -44,7 +61,7 @@
     }
     const aliases = [['后端开发',/后端|Java|Go开发|服务端/i],['前端开发',/前端|web开发/i],['数据分析',/数据分析|商业分析|BI分析/i],['数据开发',/数据开发|数据工程|大数据开发/],['算法',/算法|大模型/],['测试开发',/测试|QA/i],['运维开发',/运维|SRE/i],['产品经理',/产品经理|产品岗/],['交互设计',/交互设计|UX设计/i],['视觉设计',/视觉设计|UI设计|平面设计/i],['用户研究',/用户研究|用研/],['产品设计',/产品设计|工业设计/],['运营',/运营/],['市场营销',/市场营销|市场推广/],['人力资源',/人力资源|HR招聘/i],['财务',/财务|会计/]];
     const dirs = [...new Set(Object.values(JP.CATS).map(x=>x.dir).concat(aliases.map(x=>x[0])))];
-    const explicit = text.match(/(?:方向[是为：:]|目标[是为：:]|想做|想找|求职|应聘)\s*([^，。；、!?？\n]{2,30})/);
+    const explicit = text.match(/(?:方向[是为：:]|目标[是为：:]|想做|想找|求职(?!目标|意向|条件|要求|偏好|类型)|应聘)\s*([^，。；、!?？\n]{2,30})/);
     const custom = explicit && explicit[1].replace(/上海|杭州|苏州|南京|北京|深圳|广州|成都|武汉|校招|社招|实习|岗位|职位|工作|一份|一个|的/g,'').trim();
     const dir = (aliases.find(x=>x[1].test(text)) || [])[0] || (custom && /^[A-Za-z\u4e00-\u9fa5 ·-]{2,18}$/.test(custom) ? custom : '') || (text.match(/([A-Za-z\u4e00-\u9fa5]{2,12}(?:工程师|设计师|分析师|经理|编辑|策划|教师|律师))/)||[])[1] || '';
     if (dir) put(tag('direction', dir, 'scope', dir));
@@ -66,7 +83,8 @@
     if (/支付|交易|金融科技/.test(text)) put(tag('industry', '支付 / 交易方向优先', 'soft', '支付'));
     if (/能力|成长|适合我|匹配我/.test(text)) put(tag('ability', '匹配当前能力与成长方向', 'ability', .5, '成长：专业能力画像与发展规划'));
     if (/\d{4}\s*年\s*\d{1,2}\s*月/.test(text)) put(tag('start', '到岗：' + text.match(/\d{4}\s*年\s*\d{1,2}\s*月/)[0], 'hard', text.match(/\d{4}\s*年\s*\d{1,2}\s*月/)[0]));
-    if(cancelled(/薪资|薪水|年薪|日薪/)) remove('pay');
+    if (pay || daily) delete next.pendingMonthly;
+    if(cancelled(/薪资|薪水|年薪|月薪|日薪/)) { remove('pay'); delete next.pendingMonthly; }
     if(cancelled(/双休|作息|大小周/)) remove('weekend');
     if(cancelled(/带教|导师/)) remove('mentor');
     if(cancelled(/能力匹配|能力筛选/)) remove('ability');
@@ -116,12 +134,92 @@
     const soft = !known.length || known.filter(Boolean).length / known.length >= .5;
     return { hard, soft, ability: ts.filter(t => t.kind === 'ability').every(t => check(t)), match: Math.round(ability * 100), pending, failure, score: known.filter(Boolean).length * 10 + ability * 60 };
   };
+  const newIntent = text => /新建|新增|另一套|新一套|再建|另一个求职目标/.test(text);
+  const goalDraft = (text, base) => {
+    const raw = String(text || '').trim();
+    const prev = !base || newIntent(raw) ? baseDraft() :
+      typeof base === 'string' ? loadGoals().goals.find(g => g.id === base) : base;
+    if (!prev) return null;
+    if (!raw) return copy(prev);
+    return parseGoal(prev, raw, /(?:导入|沿用|参考)(?:资料中的|我的|当前)?(?:求职)?意向/.test(raw));
+  };
+  const missingGoalFields = candidate => ['direction', 'type', 'cities'].filter(k => !candidate.tags.some(t => t.key === k));
+  const signature = g => JSON.stringify(g.tags.map(t => [t.key, t.kind, t.enabled, Array.isArray(t.value) ? [...t.value].sort() : t.value]).sort((a,b) => a[0].localeCompare(b[0])));
+  const goalIssues = (candidate, store = loadGoals()) => {
+    if (!candidate || !Array.isArray(candidate.tags)) return ['请先选择或新建求职目标。'];
+    if (candidate.id && !store.goals.some(g => g.id === candidate.id && g.version === candidate.version))
+      return ['这套目标已在其他页面更新，请重新打开后再编辑。'];
+    const questions = [...(candidate.questions || [])], missing = missingGoalFields(candidate);
+    if (missing.length) questions.push('还需要确认：' + missing.map(k => ({direction:'具体岗位方向（如产品设计、数据分析）',type:'实习、校招或社招',cities:'意向城市，也可回复城市不限'}[k])).join('；') + '。');
+    if (candidate.pendingMonthly && !questions.some(q => q.includes('几薪'))) questions.push('请确认一年发几薪，或取消月薪限制。');
+    if (!candidate.talked && !questions.length) questions.push('请先输入求职目标。');
+    return questions;
+  };
+  const saveGoal = (candidate, source) => {
+    const store = loadGoals(), issues = goalIssues(candidate, store);
+    if (issues.length) { JP.toast(issues[0]); return null; }
+    const duplicate = store.goals.find(g => g.id !== candidate.id && signature(g) === signature(candidate));
+    if (duplicate && candidate.id) { JP.toast('已有相同目标，请选择其他条件或直接使用该目标。'); return null; }
+    const goal = duplicate || copy(candidate);
+    if (!duplicate) {
+      goal.id ||= JP.uid('goal');
+      const index = store.goals.findIndex(g => g.id === goal.id);
+      goal.version = (store.goals[index]?.version || 0) + 1;
+      goal.at = JP.stamp();
+      goal.dirty = false;
+      if (index < 0) store.goals.push(goal); else store.goals[index] = goal;
+      store.history.unshift(copy(goal));
+    }
+    if (!store.active.includes(goal.id)) store.active.push(goal.id);
+    if (!writeGoals(store, source)) return null;
+    if (source === 'classic') JP.toast(duplicate ? '已有相同目标，已启用' : '已保存为第 ' + goal.version + ' 版筛选条件');
+    return goal;
+  };
+  // 工作台展示每一步的真实筛选数量，与职位页共享同一套判定和排序。
+  const stagesFor = (goals, caps) => {
+    const raw = goals.length ? L.jobsOpen().map(v => ({
+      v, matches: goals.map(goal => ({goal,result:evaluateGoal(v,goal,caps)}))
+    })) : [];
+    const hard = raw.filter(x=>x.matches.some(m=>m.result.hard));
+    const soft = hard.filter(x=>x.matches.some(m=>m.result.hard && m.result.soft));
+    const ability = soft.filter(x=>x.matches.some(m=>m.result.hard && m.result.soft && m.result.ability));
+    return [raw,hard,soft,ability];
+  };
+  const bestScore = x => Math.max(...x.matches.map(m=>m.result.score));
+  const byScore = (a,b) => bestScore(b)-bestScore(a);
+  const funnel = goal => {
+    const [raw,hard,soft,ranked]=stagesFor([].concat(goal||[]),growthInfo().items);
+    return {raw:raw.length,hard:hard.length,soft:soft.length,ids:ranked.sort(byScore).map(x=>x.v.job.id)};
+  };
+  JP.Goals = {
+    list: () => loadGoals().goals,
+    active: () => { const s = loadGoals(); return s.goals.filter(g => s.active.includes(g.id)); },
+    draft: goalDraft,
+    issues: goal => goalIssues(goal),
+    save: goal => saveGoal(goal, 'agent'),
+    summary: goal => (goal?.tags || []).filter(t => t.enabled && t.key !== 'eligibility').map(t => t.label).join(' · '),
+    funnel,
+    results: goal => funnel(goal).ids
+  };
   const Jobs = () => {
     const [store, setStore] = useState(loadGoals), [open, setOpen] = useState(true), [draft, setDraft] = useState(baseDraft), [input, setInput] = useState(''), [stage, setStage] = useState(3), [expanded, setExpanded] = useState(null), [kw, setKw] = useState(''), [limit, setLimit] = useState(12), [growthRead, setGrowthRead] = useState(false), end = JP.useRef();
     const [guide, setGuide] = useState(0);
-    const growth = growthInfo(), all = L.jobsOpen(), first = !store.goals.length || location.hash.includes('onboarding=1');
+    const growth = growthInfo(), first = !store.goals.length || location.hash.includes('onboarding=1');
     JP.useEffect(() => { if (end.current) end.current.scrollIntoView({ block: 'nearest' }); }, [draft.chat.length]);
-    const persist = fn => { const next = copy(store); fn(next); setStore(next); if(draft.id&&!draft.dirty){const synced=next.goals.find(g=>g.id===draft.id);if(synced)setDraft(copy(synced));} try { localStorage.setItem(goalKey(), JSON.stringify(next)); } catch (_) { JP.toast('本地保存失败，请检查浏览器存储'); } };
+    JP.useEffect(() => {
+      const sync = () => {
+        const next = loadGoals();
+        setStore(next);
+        setDraft(prev => prev.id && !prev.dirty ? (next.goals.find(g => g.id === prev.id) || baseDraft()) : prev);
+      };
+      window.addEventListener('jobpilot:goals', sync);
+      return () => window.removeEventListener('jobpilot:goals', sync);
+    }, []);
+    const persist = fn => {
+      const next = loadGoals();
+      fn(next);
+      writeGoals(next, 'classic');
+    };
     const start = goal => { const n = goal ? copy(goal) : baseDraft(); n.talked = !!goal; setDraft(n); setOpen(true); setGrowthRead(!first); };
     const experiences = JP.S.exps.filter(e=>e.claims.some(c=>c.ok));
     const strengths = growth.items.filter(c=>c.level>=2).sort((a,b)=>b.level-a.level);
@@ -148,25 +246,24 @@
       if(first && !existing && guide<2 && !/校招|社招|实习|求职|想找|城市|招聘|开发|经理|设计|分析|算法|测试|后端|前端/.test(text) && !draft.tags.length){
         record(text,guide+1); return;
       }
-      const newIntent = /新建|新增|另一套|新一套|再建|另一个求职目标/.test(text); let next = parseGoal(newIntent ? baseDraft() : draft, text, existing); if(first){
+      const next = existing ? parseGoal(draft, text, true) : goalDraft(text, draft); if(first){
         const has=k=>next.tags.some(t=>t.key===k);
         setGuide(!has('cities')||!has('type')?2:!has('direction')?3:4);
       }
       if (growthRead && /能力|成长|适合我|匹配我/.test(text)) next.chat.push({ who: 'ai', text: '已读取成长分析：' + growth.evidence + ' 条能力证据；当前推荐方向为' + growth.directions.map(x => x.t).join('、') + '。能力标签会按岗位要求逐项对照，确认后才纳入筛选。' }); setDraft(next); setInput(''); };
     const save = () => {
-      const candidate = input.trim() ? parseGoal(/新建|新增|另一套|新一套/.test(input) ? baseDraft() : draft, input) : draft;
+      const candidate = input.trim() ? goalDraft(input, draft) : draft;
       if(input.trim()) { setDraft(candidate); setInput(''); }
-      if (!candidate.talked || ['direction', 'type', 'cities'].some(k => !candidate.tags.some(t => t.key === k))) { const missing = ['direction','type','cities'].filter(k=>!candidate.tags.some(t=>t.key===k)); const message='还需要确认：'+missing.map(k=>({direction:'具体岗位方向（如产品设计、数据分析）',type:'实习、校招或社招',cities:'意向城市，也可回复城市不限'}[k])).join('；')+'。请在下方补充，我会接着整理这套目标。'; setDraft({...candidate, chat:candidate.chat.concat({who:'ai',text:message})}); return; }
-      if (candidate.questions && candidate.questions.length || candidate.pendingMonthly) return JP.toast('先回答对话中的待确认问题，再保存目标');
-      const signature=g=>JSON.stringify(g.tags.map(t=>[t.key,t.kind,Array.isArray(t.value)?[...t.value].sort():t.value]).sort((a,b)=>a[0].localeCompare(b[0])));
-      const duplicate=store.goals.find(g=>g.id!==candidate.id&&signature(g)===signature(candidate));
-      if(duplicate){setDraft({...copy(duplicate),dirty:false});persist(s=>{if(!s.active.includes(duplicate.id))s.active.push(duplicate.id)});JP.toast('已有相同目标，已启用');return;}
-      const next = copy(candidate); next.id ||= JP.uid('goal'); next.version = (store.goals.find(g => g.id === next.id)?.version || 0) + 1; next.at = JP.stamp();
-      persist(s => { next.dirty=false; const at = s.goals.findIndex(g => g.id === next.id); if (at >= 0) s.goals[at] = next; else s.goals.push(next); if (!s.active.includes(next.id)) s.active.push(next.id); s.history.unshift(copy(next)); s.history = s.history.slice(0, 30); }); setDraft({...copy(next), dirty:false}); setKw(""); setStage(3); setLimit(12); JP.toast('已保存为第 ' + next.version + ' 版筛选条件');
+      if (missingGoalFields(candidate).length) {
+        const message = goalIssues(candidate).join(' ') + '请在下方补充，我会接着整理这套目标。';
+        setDraft({...candidate, chat:candidate.chat.concat({who:'ai',text:message})}); return;
+      }
+      const next = saveGoal(candidate, 'classic');
+      if (next) { setDraft(next); setKw(''); setStage(3); setLimit(12); }
     };
-    const active = store.goals.filter(g => store.active.includes(g.id)), evaluated = all.map(v => ({ v, matches: active.map(g => ({ goal: g, result: evaluateGoal(v, g, growth.items) })) }));
-    const raw = active.length ? evaluated : [], hard = raw.filter(x => x.matches.some(m => m.result.hard)), soft = hard.filter(x => x.matches.some(m => m.result.hard && m.result.soft)), ability = soft.filter(x => x.matches.some(m => m.result.hard && m.result.soft && m.result.ability));
-    const steps = [raw, hard, soft, ability], selected = steps[stage], list = selected.filter(x => !kw || (x.v.co.name + x.v.job.title).includes(kw)).sort((a, b) => Math.max(...b.matches.map(m => m.result.score)) - Math.max(...a.matches.map(m => m.result.score)));
+    const active = store.goals.filter(g => store.active.includes(g.id));
+    const steps = stagesFor(active, growth.items);
+    const selected = steps[stage], list = selected.filter(x => !kw || (x.v.co.name + x.v.job.title).includes(kw)).sort(byScore);
     const toggleTag = (id, key) => persist(s => { const g = s.goals.find(x => x.id === id); const t = g.tags.find(x => x.key === key); t.enabled = !t.enabled; g.version++; g.at = JP.stamp(); s.history.unshift(copy(g)); s.history = s.history.slice(0, 30); });
     const labels = ['已收录原始岗位', '符合硬性条件', '符合软偏好推荐', '匹配个人能力目标'];
     const rules = [active.map(g => g.tags.filter(t => t.enabled && ['hard', 'scope'].includes(t.kind)).map(t => t.label).join('、')).join('；或 '), '按已知软偏好匹配至少一半；未知信息保留并标注', '读取成长画像，逐项取关联能力最高等级，L0 计 0 分、L1 计半分、L2 及以上计 1 分，平均达到 50%；未勾选能力标签的目标不额外限制'];
