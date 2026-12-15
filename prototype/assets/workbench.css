@@ -1,4 +1,4 @@
-/* 求职者 · 对话与执行画布 */
+/* 对话与执行画布 */
 @media screen {
   .wb {--wb-line:#cedbd0;--wb-deep:#285c47;--wb-softer:#f3f7f2}
   .wb .wb-workspace{display:flex;position:relative;flex:1;min-height:0;min-width:0}
@@ -175,6 +175,9 @@
   .wb .wb-panel.wide {flex-basis:50%}
   .wb .wb-panel .wb-chat-head {border-bottom:1px solid var(--line)}
   .wb .wb-panel-body {min-height:0;overflow:auto;flex:1;padding:18px 20px 28px;overscroll-behavior:contain}
+  .wb .wb-recruit-list {max-width:720px;margin-block:5px 8px}
+  .wb .wb-recruit-list .wb-line {padding:10px 8px;gap:16px}
+  .wb .wb-recruit-list .wb-line small {font-size:13px}
   .wb .wb-panel .wb-lines {display:flex;flex-direction:column}
   .wb .wb-line {display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:14px 4px;width:100%;text-align:left}
   .wb .wb-line:hover,.wb .wb-line.on {background:#f3f8f4}
@@ -218,8 +221,8 @@
 }
 
 @media screen {
-  .shell:not(.ent) .page-continue {display:inline-flex;align-items:center;gap:6px;border-radius:9px;min-height:32px;padding:5px 10px;background:var(--mint-2);color:var(--mint-ink);font-size:13px;font-weight:500;white-space:nowrap}
-  .shell:not(.ent) .page-continue:hover {background:#cfead9}
+  .shell .page-continue {display:inline-flex;align-items:center;gap:6px;border-radius:9px;min-height:32px;padding:5px 10px;background:var(--mint-2);color:var(--mint-ink);font-size:13px;font-weight:500;white-space:nowrap}
+  .shell .page-continue:hover {background:#cfead9}
   .wb .wb-chat-head .page-continue {max-width:40%}
   .wb .wb-chat-head .page-continue span {overflow:hidden;text-overflow:ellipsis}
   .wb .wb-page-out .msg.ai {margin:8px 0 0;max-width:none;background:transparent;border:0;padding:0}

@@ -5,14 +5,14 @@
   const L = (JP.L = {});
   const S = () => JP.S;
 
-  /* 企业端的招聘环节。see 是求职者看到的叫法：初筛和用人经理筛选对外都叫简历筛选。 */
+  /* 企业端的招聘环节。see 是求职者看到的叫法：初筛和业务复筛对外都叫简历筛选。 */
   JP.STG = {
-    screen: { t: '简历初筛', who: 'hr', see: '简历筛选' }, mgr: { t: '用人经理筛选', who: 'mgr', see: '简历筛选' },
-    ai: { t: 'AI 面试', who: 'itv', see: 'AI 面试' }, r2: { t: '二面', who: 'itv', see: '二面' }, hr: { t: 'HR 面', who: 'hr', see: 'HR 面' },
+    screen: { t: '简历初筛', who: 'hr', see: '简历筛选' }, mgr: { t: '业务复筛', who: 'mgr', see: '简历筛选' },
+    ai: { t: 'AI 面试', who: 'mgr', see: 'AI 面试' }, r2: { t: '二面', who: 'mgr', see: '二面' }, hr: { t: 'HR 面', who: 'hr', see: 'HR 面' },
     offer: { t: 'Offer', who: 'hr', see: 'Offer' }, hired: { t: '已接受 Offer', see: 'Offer' }, out: { t: '已淘汰' }, quit: { t: '候选人已撤回' }
   };
   JP.STG_ORDER = ['screen', 'mgr', 'ai', 'r2', 'hr', 'offer'];
-  /* 每个环节的去留由谁定：初筛是 HR，之后每一轮都是用人经理 */
+  /* 每个环节的去留由谁定：初筛是 HR，之后每一轮都是用人负责人 */
   JP.STG_WHO = { screen: 'hr', mgr: 'mgr', ai: 'mgr', r2: 'mgr', hr: 'mgr', offer: 'hr' };
   JP.EV = {
     ok: { t: '有材料证明', ic: 'check' }, self: { t: '仅本人描述', ic: 'quotes' }, check: { t: '待面试核实', ic: 'question' },
@@ -42,8 +42,8 @@
   L.candOfApp = appId => S().ent.cands.find(c => c.appId === appId);
   L.resume = id => JP.by(S().resumes, id);
   L.versOf = base => S().resumes.filter(r => r.base === base).sort((a, b) => b.n - a.n);
-  L.member = id => JP.by(S().ent.members, id) || JP.ROLES[id];
-  /* 「HR 周岚」「用人经理陈屹」：角色名以字母结尾时中间加空格 */
+  L.member = id => JP.by(S().ent.members, id) || JP.ROLES[id] || (id === 'itv' ? { id, name: '宋砚', role: '面试官' } : null);
+  /* 「HR 周岚」「用人负责人陈屹」：角色名以字母结尾时中间加空格 */
   L.roleName = r => r.role + (/[A-Za-z]$/.test(r.role) ? ' ' : '') + r.name;
   L.who = id => (id === 'ai' ? '助手' : id === 'sys' ? '系统' : (L.member(id) || {}).name || id);
 
@@ -524,49 +524,59 @@
   L.candsOf = jobId => S().ent.cands.filter(c => !jobId || c.jobId === jobId);
   L.stageCount = jobId => { const o = { all: 0, live: 0 }; Object.keys(JP.STG).forEach(k => { o[k] = 0; }); L.candsOf(jobId).forEach(c => { o[c.stage]++; o.all++; if (JP.STG_ORDER.includes(c.stage)) o.live++; }); return o; };
   L.candMatch = c => L.matchOf(L.job(c.jobId), L.candClaims(c));
+  /* 首页和职位编辑页共用当前交接步骤。 */
+  L.jobTurn = j => {
+    if (j?.st !== 'draft') return null;
+    if (!j.title?.trim() || !j.pay?.trim() || !j.cond?.grad?.trim()) return { who: 'hr', t: '填写招聘条件', step: 'conditions' };
+    if (!j.tasks.length) return { who: 'mgr', t: '填写工作内容', step: 'tasks' };
+    if (!j.reqs.length) return { who: 'mgr', t: '起草任职要求', step: 'draft' };
+    const n = j.reqs.filter(r => !r.ok).length;
+    if (n) return { who: 'mgr', t: '确认 ' + n + ' 条任职要求', step: 'review', n };
+    return j.okMgr ? { who: 'hr', t: '审核并发布职位', step: 'publish' } : { who: 'mgr', t: '确认并生成 JD', step: 'confirm' };
+  };
   /* 这位候选人现在等谁做什么 */
   L.candTurn = c => {
     const s = c.stage, sub = c.sub;
     if (s === 'screen') return { who: 'hr', t: '待初筛' };
-    if (s === 'mgr') return { who: 'mgr', t: '待用人经理筛选' };
+    if (s === 'mgr') return { who: 'mgr', t: '待业务复筛' };
     if (s === 'out') return c.out && c.out.notice && !c.out.notice.sent ? { who: 'hr', t: '淘汰通知待发送' } : { who: '', t: '已淘汰' };
     if (s === 'quit') return { who: '', t: c.offer && c.offer.st === 'no' ? '候选人放弃了 Offer' : '候选人已撤回' };
     if (s === 'hired') return { who: '', t: '已接受 Offer' };
     if (s === 'offer') return sub === 'draft' ? { who: 'hr', t: 'Offer 待发送' } : { who: 'cand', t: 'Offer 已发出，等答复' };
-    if (sub === 'plan') return { who: 'itv', t: '面试方案待确认' };
+    if (sub === 'plan') return { who: 'mgr', t: '面试方案待确认' };
     if (sub === 'invite') return { who: 'hr', t: '面试邀请待发送' };
     if (sub === 'invited') return { who: 'cand', t: '已邀请，等候选人作答' };
-    if (sub === 'report') return { who: 'itv', t: 'AI 面试报告待复核' };
+    if (sub === 'report') return { who: 'mgr', t: 'AI 面试报告待复核' };
     if (sub === 'decide') return { who: 'mgr', t: JP.STG[s].t + '后待决定' };
     if (sub === 'notify') return { who: 'hr', t: JP.STG[s].t + '通知待发送' };
     if (sub === 'slot') return { who: 'cand', t: '等候选人选时间' };
-    if (sub === 'eval') return { who: s === 'hr' ? 'hr' : 'itv', t: '面试评价待填写' };
+    if (sub === 'eval') return { who: s === 'hr' ? 'hr' : 'mgr', t: '面试评价待填写' };
     const iv = s === 'r2' ? c.r2 : s === 'hr' ? c.hrIv : null;
-    if (iv && iv.at) return JP.D(iv.at) > JP.now() ? { who: '', t: JP.STG[s].t + '已约 ' + JP.fmt.dt(iv.at) } : { who: s === 'hr' ? 'hr' : 'itv', t: '面试评价待填写' };
+    if (iv && iv.at) return JP.D(iv.at) > JP.now() ? { who: '', t: JP.STG[s].t + '已约 ' + JP.fmt.dt(iv.at) } : { who: s === 'hr' ? 'hr' : 'mgr', t: '面试评价待填写' };
     return { who: JP.STG[s].who, t: JP.STG[s].t };
   };
   /* 同事的提醒：只在这位候选人还停在被提醒的那一步时有效 */
-  L.remindOf = c => { const r = c.remind; if (!r) return null; const t = L.candTurn(c); return r.t === t.t && r.to === t.who ? r : null; };
+  L.remindOf = c => { const r = c.remind; if (!r || r.by === r.to) return null; const t = L.candTurn(c); return r.t === t.t && r.to === t.who ? r : null; };
   L.remindT = r => L.who(r.by) + '提醒你处理';
   L.eTodos = role => {
     const s = S().ent, out = [], jobs = s.jobs;
     const cnt = (jobId, f) => L.candsOf(jobId).filter(f);
-    const add = (t, sub, go, n, ic, c) => { const r = c && L.remindOf(c); out.push({ key: go + t, t: JP.sp(t), sub: r && r.to === role ? [sub, L.remindT(r)].filter(Boolean).join(' · ') : sub, go, n: n || 0, ic: ic || 'user-list', nudge: !!(r && r.to === role) }); };
+    const add = (t, sub, go, n, ic, c) => { const r = c && L.remindOf(c); out.push({ key: go + t, t: JP.sp(t), sub: r && r.to === role ? [sub, L.remindT(r)].filter(Boolean).join(' · ') : sub, go, n: n || 0, ic: ic || 'users-three', nudge: !!(r && r.to === role), interview: !!c && ['ai', 'r2', 'hr'].includes(c.stage) }); };
     jobs.forEach(j => {
-      const jn = j.short || j.title;
-      if (role === 'hr') {
-        if (j.st === 'draft') { const left = j.reqs.filter(r => !r.ok).length; if (!left && j.okMgr) add('「' + jn + '」可以发布了', '任职要求已确认，JD 已生成', '/e/jobs/' + j.id + '/edit', 1, 'megaphone'); }
-        const a = cnt(j.id, c => c.stage === 'screen'); if (a.length) add(a.length + ' 份简历待初筛', jn, '/e/cands?job=' + j.id + '&stage=screen', a.length);
-        cnt(j.id, c => L.candTurn(c).who === 'hr' && c.stage !== 'screen').forEach(c => add(c.name + ' · ' + L.candTurn(c).t, jn, '/e/cands/' + c.id, 1, c.stage === 'out' ? 'envelope-simple' : 'paper-plane-tilt', c));
+      const jn = j.short || j.title || '未命名职位', turn = L.jobTurn(j);
+      if (turn?.who === role) add(turn.t, jn, '/e/jobs/' + j.id + '/edit', turn.n || 1, j.okMgr ? 'megaphone' : 'list-checks');
+      const stage = role === 'hr' ? 'screen' : 'mgr';
+      const screening = cnt(j.id, c => c.stage === stage && L.candTurn(c).who === role);
+      if (screening.length) {
+        const reminded = screening.find(L.remindOf);
+        add(screening.length + ' 份简历待' + (stage === 'screen' ? '初筛' : '业务复筛'), jn, '/e/cands?job=' + j.id + '&stage=' + stage, screening.length, 'users-three', reminded);
       }
-      if (role === 'mgr') {
-        if (j.st === 'draft') { const left = j.reqs.filter(r => !r.ok).length; if (left) add('「' + jn + '」有 ' + left + ' 条任职要求待确认', '助手按你写的工作内容起草的', '/e/jobs/' + j.id + '/edit', left, 'list-checks'); else if (!j.okMgr) add('「' + jn + '」的 JD 待你确认', '', '/e/jobs/' + j.id + '/edit', 1, 'list-checks'); }
-        const a = cnt(j.id, c => c.stage === 'mgr'); if (a.length) add(a.length + ' 位候选人待筛选', jn, '/e/cands?job=' + j.id + '&stage=mgr', a.length);
-        cnt(j.id, c => c.sub === 'decide').forEach(c => add(c.name + ' · ' + L.candTurn(c).t, jn, '/e/cands/' + c.id, 1, 'gavel', c));
-      }
-      if (role === 'itv') {
-        cnt(j.id, c => L.candTurn(c).who === 'itv').forEach(c => add(c.name + ' · ' + L.candTurn(c).t, jn, c.sub === 'plan' ? '/e/iv/plan/' + c.id : c.sub === 'report' ? '/e/iv/report/' + c.id : '/e/cands/' + c.id, 1, c.sub === 'plan' ? 'list-checks' : 'clipboard-text', c));
-      }
+      cnt(j.id, c => c.stage !== stage && L.candTurn(c).who === role).forEach(c => {
+        const path = { plan: '/e/iv/plan/', report: '/e/iv/report/' }[c.sub] || '/e/cands/';
+        const ic = { plan: 'list-checks', report: 'clipboard-text', decide: 'gavel', eval: 'clipboard-text' }[c.sub] ||
+          (c.stage === 'out' ? 'envelope-simple' : role === 'hr' ? 'paper-plane-tilt' : 'clipboard-text');
+        add(c.name + ' · ' + L.candTurn(c).t, jn, path + c.id, 1, ic, c);
+      });
     });
     if (role === 'mgr') { const n = s.review.finds.filter(f => f.st === 'open').length; if (n) add('上一轮复盘有 ' + n + ' 条建议待确认', s.review.job, '/e/data?tab=review', n, 'arrows-clockwise'); }
     if (role === 'hr') { const n = s.treqs.filter(q => q.st === 'ok' && !q.seen).length; if (n) add(n + ' 位人才同意了查看申请', '人才搜索', '/e/talent?tab=req', n, 'users-three'); }

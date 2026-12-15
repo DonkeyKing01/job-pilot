@@ -9,35 +9,15 @@
   /* {id, side, when(ctx), m: 正则, run(ctx, text) → {steps, done() → {text, card, acts}}} */
   JP.skill = o => skills.push(o);
   const tkey = ctx => JP.me.id + '|' + ctx.key;
-  const thread = ctx => JP.me.side==='s'
-    ? JP.PageChat.messages(JP.PageChat.find(ctx),ctx) : JP.S.threads[tkey(ctx)] || [];
-  JP.thread = thread;
+  JP.thread = ctx => JP.PageChat.messages(JP.PageChat.find(ctx),ctx);
   const find = (ctx, text) => skills.filter(k => k.side === JP.me.side && (!k.when || k.when(ctx))).sort((a, b) => (b.when ? 1 : 0) - (a.when ? 1 : 0)).find(k => k.m.test(text));
   JP.findSkill = find;
   /* 当前页面能用的说法，给建议按钮和兜底回复用 */
   const sugOf = ctx => (ctx.sug || []).filter(t => find(ctx, t));
 
-  let timer = 0;
   JP.ask = (ctx, text) => {
     if (JP.view === 'agent' && !JP.route.path.startsWith('/s/apps') && JP.harnessAsk) { JP.harnessAsk(text, ctx); return; }
-    if (JP.me.side==='s') return JP.PageChat.ask(ctx,text);
-    if (JP.U.busy) return;
-    const key = tkey(ctx), mid = JP.uid('ms'), k = find(ctx, text);
-    let r;
-    try { r = k ? k.run(ctx, text) : null; } catch (e) { console.error(e); r = null; }
-    if (!r) { const sg = sugOf(ctx); r = { steps: [], done: () => ({ text: sg.length ? '这句话我在这个页面还处理不了。这里可以让我做这些：' : '这句话我还处理不了。可以到具体的页面再试，比如岗位工作区或者简历。', acts: sg.map(t => ({ t, run: 'send', arg: t })) }) }; }
-    JP.set(s => { const th = (s.threads[key] = s.threads[key] || []); th.push({ id: JP.uid('ms'), who: 'me', text, at: JP.stamp() }); th.push({ id: mid, who: 'ai', steps: r.steps || [], n: 0, busy: true, at: JP.stamp() }); });
-    JP.ui(u => { u.busy = 1; u.asst = u.asst || {}; u.asst[JP.route.pat || ''] = true; });
-    const total = (r.steps || []).length;
-    let n = 0;
-    const end = () => {
-      let res; try { res = r.done ? r.done() : {}; } catch (e) { console.error(e); res = { text: '这一步没做成，稍后再试一次。' }; }
-      JP.set(s => { const m = JP.by(s.threads[key], mid); if (m) Object.assign(m, { text: res.text || '', card: res.card || null, acts: res.acts || null, busy: false, n: total }); });
-      JP.ui(u => { u.busy = 0; });
-      if (res.go) JP.go(res.go);
-    };
-    const step = () => { if (n >= total) return end(); n++; JP.set(s => { const m = JP.by(s.threads[key], mid); if (m) m.n = n - 1; }); timer = setTimeout(step, 520); };
-    timer = setTimeout(step, total ? 380 : 620);
+    return JP.PageChat.ask(ctx,text);
   };
   /* 助手主动说一句，不需要用户先开口 */
   JP.aiSay = (key, o) => JP.set(s => { const th = (s.threads[key] = s.threads[key] || []); th.push(Object.assign({ id: JP.uid('ms'), who: 'ai', at: JP.stamp(), steps: [], n: 0 }, o)); });
@@ -60,27 +40,27 @@
       ${m.text ? html`<div class="txt">${m.text}</div>` : null}
       ${m.card ? html`<div class="msg-card">${m.card.title && html`<h5>${m.card.title}</h5>`}<ul>${m.card.items.map((it, i) => html`<li><i>${it.k || i + 1}</i><span>${it.t}</span></li>`)}</ul></div>` : null}
       ${m.acts && m.acts.length ? html`<div class="acts">${m.acts.map(a => html`<${Btn} s="s" k=${a.pri ? 'p' : ''} on=${() => click(a)}>${a.t}<//>`)}</div>` : null}
+      ${m.turn?.items?.length>0&&html`<div class="acts">${m.turn.items.slice(0,3).map(x=>html`<${Btn} s="s" on=${()=>JP.go(x.url)}>${x.title}<//>`)}</div>`}
       ${m.picked ? html`<p class="sm mut mt8">你选了：${m.picked}</p>` : null}
     </div>`;
   };
 
   JP.UI.PageMessage=Msg;
   const Asst = ({ ctx, onHide, children }) => {
-    const seeker=JP.me.side==='s', bridge=JP.PageChat;
+    const bridge=JP.PageChat;
     const [,refresh]=useState(0);
-    const session=seeker&&bridge.find(ctx),busy=seeker?!!session?.turns.at(-1)?.busy:!!JP.U.busy;
+    const session=bridge.find(ctx),busy=!!session?.turns.at(-1)?.busy;
     JP.useLayoutEffect(()=>{
-      if(!seeker)return;
       bridge.visible=ctx;
       const sub=JP.WorkLog.sub(()=>refresh(v=>v+1));
       return ()=>{sub();if(bridge.visible===ctx)bridge.visible=null;};
-    },[seeker,ctx]);
+    },[bridge,ctx]);
     const clear=()=>{
-      if(seeker&&session){JP.WorkLog.archive(session.id);JP.toast('对话已归档');}
+      if(session){JP.WorkLog.archive(session.id);JP.toast('对话已归档');}
       else JP.set(s => { s.threads[tkey(ctx)] = []; });
     };
-    const tk = tkey(ctx), th = seeker?bridge.messages(session,ctx):thread(ctx), [t, setT] = useState(()=>seeker?bridge.draft(session,ctx):''), body = useRef(), box = useRef();
-    JP.useLayoutEffect(()=>{if(seeker)setT(bridge.draft(session,ctx));},[seeker,session?.id,tk]);
+    const tk = tkey(ctx), th = bridge.messages(session,ctx), [t, setT] = useState(()=>bridge.draft(session,ctx)), body = useRef(), box = useRef();
+    JP.useLayoutEffect(()=>{setT(bridge.draft(session,ctx));},[bridge,session?.id,tk]);
     const last = th[th.length - 1], sig = th.length + ':' + (last?.text?.length||0) + ':' + (last ? (last.n || 0) + (last.busy ? 'b' : '') + (last.acts ? 'a' : '') : '');
     JP.useLayoutEffect(()=>{
       const el=body.current;
@@ -92,12 +72,12 @@
       else el.scrollTop=el.scrollHeight;
     },[sig,tk,session?.id]);
     useEffect(() => { JP.focusAsk = () => box.current && box.current.focus(); return () => { JP.focusAsk = null; }; }, []);
-    const send = v => { const x = (v || t).trim(); if (!x || busy) return; setT(''); if(seeker)bridge.write(session,ctx,''); JP.ask(ctx, x); };
+    const send = v => { const x = (v || t).trim(); if (!x || busy) return; setT(''); bridge.write(session,ctx,''); JP.ask(ctx, x); };
     const sug = sugOf(ctx), paused = JP.me.side === 's' && JP.S.auto.paused;
     return html`<section class="asst" aria-label="助手">
-      <header class="asst-h"><span class="bot-i"><${Ic} n="sparkle" c="m" /></span><div class="grow"><b>${seeker?'本页助手':'助手'}</b><small class=${cls('asst-st', busy ? 'busy' : paused ? 'off' : '')}><i></i>${busy ? '处理中' : paused ? '自动处理已暂停' : '在线'}</small></div>
-        ${seeker&&html`<button type="button" class="page-continue" onClick=${()=>bridge.open(ctx)}><${Ic} n="flow-arrow" c="s"/>${th.length?'查看画布':'去工作台'}</button>`}
-        ${th.length ? html`<button type="button" class="ibtn tip tb" disabled=${seeker&&busy} data-tip=${session?'归档对话':'清空对话'} aria-label=${session?'归档对话':'清空对话'} onClick=${clear}><${Ic} n=${session?'tray':'broom'} c="m" /></button>` : null}
+      <header class="asst-h"><span class="bot-i"><${Ic} n="sparkle" c="m" /></span><div class="grow"><b>本页助手</b><small class=${cls('asst-st', busy ? 'busy' : paused ? 'off' : '')}><i></i>${busy ? '处理中' : paused ? '自动处理已暂停' : '在线'}</small></div>
+        ${html`<button type="button" class="page-continue" onClick=${()=>bridge.open(ctx)}><${Ic} n="flow-arrow" c="s"/>${th.length?'查看画布':'去工作台'}</button>`}
+        ${th.length ? html`<button type="button" class="ibtn tip tb" disabled=${busy} data-tip=${session?'归档对话':'清空对话'} aria-label=${session?'归档对话':'清空对话'} onClick=${clear}><${Ic} n=${session?'tray':'broom'} c="m" /></button>` : null}
         <button type="button" class="ibtn tip tb" data-tip="收起" aria-label="收起助手" onClick=${onHide}><${Ic} n="sidebar-simple" c="m" /></button></header>
       ${ctx.label ? html`<div class="asst-ctx"><${Ic} n="map-pin" c="s" />当前：<b>${ctx.label}</b></div>` : null}
       <div class="asst-b" ref=${body}>
@@ -106,8 +86,8 @@
       </div>
       <footer class="asst-f">
         ${sug.length && !busy ? html`<div class="sug">${sug.slice(0, 4).map(x => html`<button type="button" onClick=${() => send(x)}>${x}</button>`)}</div>` : null}
-        <div class="ask"><textarea ref=${box} rows="1" placeholder="给助手发消息" value=${t} onInput=${e => { setT(e.target.value);if(seeker)bridge.write(session,ctx,e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); e.target.style.height = 'auto'; } }}></textarea>
-          ${seeker&&busy ? html`<button class="send" aria-label="停止执行" title="停止执行" onClick=${()=>JP.WorkLog.stop(session.id)}><${Ic} n="pause" c="m"/></button>` : html`<button type="button" class="send" aria-label="发送" disabled=${!t.trim() || !!busy} onClick=${() => send()}><${Ic} n="arrow-up" c="m" /></button>`}</div>
+        <div class="ask"><textarea ref=${box} rows="1" placeholder="给助手发消息" value=${t} onInput=${e => { setT(e.target.value);bridge.write(session,ctx,e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); e.target.style.height = 'auto'; } }}></textarea>
+          ${busy ? html`<button class="send" aria-label="停止执行" title="停止执行" onClick=${()=>JP.WorkLog.stop(session.id)}><${Ic} n="pause" c="m"/></button>` : html`<button type="button" class="send" aria-label="发送" disabled=${!t.trim() || !!busy} onClick=${() => send()}><${Ic} n="arrow-up" c="m" /></button>`}</div>
       </footer>
     </section>`;
   };

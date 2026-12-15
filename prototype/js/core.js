@@ -28,7 +28,33 @@
       data.v = JP.SEED_V;
       delete data.ent.company;
     }
+    if (data?.v === JP.SEED_V && data.ent) migrateHiring(data);
     return data;
+  };
+  /* 原面试官的在途分派、待办和同一页面的对话交给用人负责人。历史签名保持原样。 */
+  const migrateHiring = ({ ent, threads }) => {
+    if (ent.members?.some(m => m.id === 'itv' || m.role === '用人经理')) {
+      ent.members = JP.hiringMembers();
+      for (const row of ent.review?.time || []) if (row[0] === '用人经理筛选') row[0] = '业务复筛';
+    }
+    for (const c of ent.cands || []) {
+      if (c.r2?.by === 'itv' && !c.r2.eval) c.r2.by = 'mgr';
+      if (c.remind) {
+        c.remind.to = currentRole(c.remind.to);
+        if (c.remind.t === '待用人经理筛选') c.remind.t = '待业务复筛';
+        if (currentRole(c.remind.by) === c.remind.to) delete c.remind;
+      }
+      if (c.seenBy?.itv) {
+        c.seenBy.mgr ||= c.seenBy.itv;
+        delete c.seenBy.itv;
+      }
+    }
+    for (const key of Object.keys(threads || {})) {
+      if (!key.startsWith('itv|')) continue;
+      const dest = 'mgr' + key.slice(3);
+      threads[dest] = [...(threads[dest] || []), ...threads[key]].sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+      delete threads[key];
+    }
   };
   JP.boot = () => {
     let o = null;
@@ -83,11 +109,19 @@
   JP.ROLES = {
     seeker: { id: 'seeker', name: '刘一航', short: '小刘', role: '求职者', side: 's', ch: '刘' },
     hr: { id: 'hr', name: '周岚', short: '周岚', role: 'HR', side: 'e', ch: '周' },
-    mgr: { id: 'mgr', name: '陈屹', short: '陈屹', role: '用人经理', side: 'e', ch: '陈' },
-    itv: { id: 'itv', name: '宋砚', short: '宋砚', role: '面试官', side: 'e', ch: '宋' }
+    mgr: { id: 'mgr', name: '陈屹', short: '陈屹', role: '用人负责人', side: 'e', ch: '陈' }
   };
+  JP.hiringMembers = () => [
+    { ...JP.ROLES.hr, scope: '职位发布、简历初筛、HR 面、通知与 Offer', dept: '人力资源部' },
+    { ...JP.ROLES.mgr, scope: '任职要求、业务复筛、面试与录用决策', dept: '支付核心组' }
+  ];
+  const currentRole = id => id === 'itv' ? 'mgr' : id;
   let me = 'seeker';
   try { me = sessionStorage.getItem(ME_KEY) || 'seeker'; } catch (e) { me = 'seeker'; }
+  if (me !== currentRole(me)) {
+    me = currentRole(me);
+    try { sessionStorage.setItem(ME_KEY, me); } catch (e) { /* 仅在当前页生效 */ }
+  }
   if (!JP.ROLES[me]) me = 'seeker';
   Object.defineProperty(JP, 'me', { get: () => JP.ROLES[me] });
   const hist = [];
@@ -109,7 +143,14 @@
   };
 
   JP.setMe = (id, path) => {
+    id = currentRole(id);
     if (!JP.ROLES[id]) return;
+    if (me !== id) {
+      delete JP.U.workPage;
+      delete JP.U.resumeDesk;
+      JP.U.busy = 0;
+      JP.WorkLog?.stopAll();
+    }
     me = id;
     try { sessionStorage.setItem(ME_KEY, id); } catch (e) { /* 忽略 */ }
     JP.clearHist();

@@ -111,7 +111,7 @@ order = ORDER + [p for p in pages if p.startswith("s-")] + [p for p in pages if 
 css = read(os.path.join(ROOT, "assets", "app.css"))
 seeker_css = read(os.path.join(ROOT, "assets", "seeker.css"))
 h = lambda t: hashlib.md5(t.encode("utf-8")).hexdigest()[:8]
-work_styles = ["workbench", "work-editor", "work-goals", "work-sidebar", "work-settings"]
+work_styles = ["workbench", "work-editor", "work-goals", "work-sidebar", "work-settings", "employer"]
 work_links = "\n".join('<link rel="stylesheet" href="assets/%s.css?v=%s">' %
                        (k, h(read(os.path.join(ROOT, "assets", k + ".css")))) for k in work_styles)
 fonts_css = os.path.join(ROOT, "assets", "fonts.css")

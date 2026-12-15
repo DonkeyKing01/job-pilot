@@ -13,7 +13,7 @@
 //
 // 参数：
 //   --routes=a,b,c     要打开的页面，默认 /s/home
-//   --role=hr          用哪个账号进入：seeker（默认）、hr、mgr、itv
+//   --role=hr          用哪个账号进入：seeker（默认）、hr、mgr
 //   --w=1440 --h=900   窗口大小
 //   --shot=目录        每页截一张图存到这个目录；再加 --full 截整页
 //   --script=文件      在页面里执行这个文件并打印返回值，可以用下面 window.T 里的辅助函数

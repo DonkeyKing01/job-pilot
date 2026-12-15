@@ -79,11 +79,14 @@ try {
   A.rLock(a.resume);
   A.submit(a.id, {full: []});
   const c = L.candOfApp(a.id);
+  await T.as('hr', '/e/cands/' + c.id);
   A.candPass(c.id);
+  await T.as('mgr', '/e/cands/' + c.id);
   A.candToAi(c.id, ['go','sql']);
   A.planOk(c.id);
+  await T.as('hr', '/e/cands/' + c.id);
   A.inviteSend(c.id, c.pending.draft, c.pending.dl);
-  await T.go('/s/iv');
+  await T.as('seeker', '/s/iv');
   await T.click('开始面试', T.q('.main'));
   assert(T.has('谁能看到') && !T.btn('开始面试', T.q('.main')), '正式面试要求先确认可见范围');
   T.q('.main .chk input').click();

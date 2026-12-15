@@ -56,5 +56,5 @@ for (const [label, selector] of [['职位','.jg-shell'], ['投递','.ad-desk'], 
   }
 }
 await T.as('hr', '/e/home');
-check(T.q('.ent .rail') && !T.q('.seeker-nav'), '企业端沿用原侧栏');
+check(!T.q('.ent .rail') && T.q('.ent .seeker-nav'), '两端共用顶部导航');
 return {ok:true, steps};

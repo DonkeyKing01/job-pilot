@@ -1,0 +1,97 @@
+// node tools/test.mjs --script=tools/flows/recruit-work.js
+const steps=[], session=()=>JP.WorkLog.current(), last=()=>session()?.turns.at(-1);
+const check=(ok,label)=>{if(!ok||T.err())throw Error(label+' '+(T.err()||location.hash));steps.push(label);};
+const wait=async test=>{
+  const deadline=Date.now()+15000;
+  while(!test()){
+    if(T.err()||Date.now()>=deadline)throw Error(T.err()||'执行超时 '+document.body.innerText.slice(-230));
+    await T.sleep(80);
+  }
+  await T.sleep(140);
+};
+const click=async selector=>{
+  const target=T.q(selector);
+  if(!target)throw Error('找不到 '+selector+' '+T.err());
+  target.click();await T.sleep(240);
+};
+const send=async text=>{
+  await T.type('.wb-composer textarea',text);
+  await click('.wb-send');
+  await wait(()=>last()&&!last().busy);
+};
+JP.setView('agent');
+await T.go('/e/home?view=agent&role=hr');
+await wait(()=>T.q('.ent .wm-board')&&JP.me.id==='hr'&&!JP.route.q.role);
+check(Object.values(JP.ROLES).filter(r=>r.side==='e').length===2,'两种招聘身份');
+check(T.qa('.wm-stage:disabled').length===10&&T.qa('.wb-ask').length===4&&T.has('简历初筛'),'HR 招聘起点');
+await T.shot('hr');
+await T.click('简历初筛',T.q('.wb-suggestions'));
+await wait(()=>T.q('.wm-stage.doing'));
+check(T.qa('.wm-stage').length===10&&T.q('.wm-stage:disabled'),'执行时保留未运行节点');
+await wait(()=>!last().busy);
+check(last().status==='completed'&&T.q('.wb-recruit-list .wb-line'),'生成候选人列表');
+const first=session().id, cid=last().refs[0].id;
+await T.shot('result');
+await click('.wm-stage[data-stage=e_screen]');
+check(T.has('从这里继续')&&T.q('.wb-panel [data-item=cand]'),'查看流程节点和资料');
+await T.click('从这里继续');
+await send('第一位有哪些材料还需要核实');
+check(last().parent&&last().ctx?.candId===cid,'沿用上一步的候选人');
+await click('.wb-recruit-list .wb-line');
+check(JP.view==='classic'&&JP.route.path==='/e/cands/'+cid,'结果直达候选人');
+await T.click('通过初筛');
+check(JP.L.cand(cid).stage==='mgr','初筛交给用人负责人');
+await click('.seeker-mode');
+check(session()?.id===first,'切回工作台保留会话');
+check(T.has('重新查询'),'过期的查询结果标明状态已更新');
+await T.click('执行详情',T.qa('.wb-result-actions').at(-1));
+check(T.has('有更新'),'已变更的候选人状态有标记');
+await T.click('招聘资料',T.q('.wb-sidebar'));
+for(const k of ['job','cand','talent','plan','report']){
+  await click('.wb-kinds [data-kind='+k+']');
+  await click('.wb-library .wb-line');
+  check(T.q('.wb-panel .wb-detail')&&T.has('引用到对话')&&!/undefined|NaN|\[object/.test(T.q('.wb-panel').textContent),k+' 资料');
+  await click('.wb-panel [aria-label=返回]');
+}
+await T.click('工作台设置');
+await T.click('成员与权限');
+check(T.has('用人负责人')&&!T.has('学校邮箱'),'招聘权限');
+await T.click('返回工作台');
+await click('.hn-who');
+await T.click('陈屹');
+await wait(()=>JP.me.id==='mgr');
+check(!session()&&JP.WorkLog.list().length===0&&T.has('复核面试报告'),'新身份使用独立的会话');
+await T.shot('mgr');
+await T.click('复核候选人',T.q('.wb-suggestions'));
+await wait(()=>last()&&!last().busy);
+check(last().refs.some(r=>r.id===cid),'业务复筛收到 HR 刚通过的候选人');
+await T.shot('review');
+await T.click('新对话');
+await T.click('招聘资料',T.q('.wb-sidebar'));
+await click('.wb-kinds [data-kind=plan]');
+await click('.wb-library .wb-line');
+await T.click('引用到对话');
+check(T.q('.wb-mention'),'引用招聘资料');
+await send('看看面试方案');
+check(last().status==='completed'&&last().selected.kind==='plan','按所选对象检查面试方案');
+const c=JP.S.ent.cands.find(x=>x.stage==='ai'&&x.sub==='plan'), n=c.iv.plan.qs.length;
+JP.setView('classic','/e/iv/plan/'+c.id);
+await wait(()=>T.q('.asst textarea'));
+await T.type('.asst textarea','加一道方案设计的题');
+await click('.asst .send');
+await click('.asst .page-continue');
+check(last()?.busy&&T.q('.wm-board'),'处理期间切换到工作台');
+await wait(()=>!last().busy);
+check(c.iv.plan.qs.length===n+1&&last().stepLogs.some(r=>r.k==='e_plan'),'页面助手修改方案并更新工作台');
+await T.shot('bridge');
+await click('.seeker-mode');
+check(JP.route.path==='/e/iv/plan/'+c.id&&c.iv.plan.qs.length===n+1,'返回方案保留修改且只执行一次');
+JP.setView('agent');
+await T.as('hr','/e/home');
+check(session()?.id===first,'HR 会话独立保留');
+await T.as('seeker','/s/home');
+check(!session()&&T.qa('.wm-stage:disabled').length===12&&T.has('全部成果'),'个人端会话与流程隔离');
+await T.go('/e/home?view=classic&role=mgr');
+await wait(()=>JP.me.id==='mgr'&&T.q('.ent .hero')&&!JP.route.q.role);
+check(T.has('用人负责人')&&!T.q('.rail'),'直接进入用人负责人传统首页');
+return {ok:true,steps};

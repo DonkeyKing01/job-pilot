@@ -73,7 +73,7 @@
       </div>
       <${Action} icon="magnifying-glass" label="历史对话" active=${mode==='history'}
         on=${()=>change(!collapsed && mode==='history'?'recent':'history')} />
-      <${Action} icon="folders" label="全部成果" on=${()=>onLibrary()} />
+      <${Action} icon="folders" label=${JP.me.side==='e'?'招聘资料':'全部成果'} on=${()=>onLibrary()} />
       ${!collapsed && searching && html`<div class="wbs-search">
         <input type="search" aria-label="搜索对话" placeholder="搜索标题或内容" value=${term} ref=${search}
           onInput=${e=>filter(e.target.value)} onKeyDown=${e=>{if(e.key==='Escape'&&!e.isComposing){e.preventDefault();e.stopPropagation();change('recent');}}} />
@@ -89,7 +89,7 @@
       <div class="wbs-foot">
         <${Action} icon="tray" label="归档对话" active=${archived} on=${()=>change(!collapsed && archived?'recent':'archive')} />
         <${Action} icon="gear-six" label="工作台设置" on=${()=>onSettings()} />
-        <${Action} icon="user" label="个人资料" on=${()=>onProfile()} />
+        <${Action} icon="user" label=${JP.me.side==='e'?'企业设置':'个人资料'} on=${()=>onProfile()} />
       </div>
     </aside>`;
   };

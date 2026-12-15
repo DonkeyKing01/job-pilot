@@ -38,7 +38,7 @@ out.misc.treqs = S.ent.treqs.map(q => { const t = L.talent(q.tid); return q.id +
 out.misc.pool = S.ent.pool.map(q => { const t = L.talent(q.tid); return q.tid + ' ' + t.name + ' ' + t.grad + ' ' + t.dir + ' ' + q.tags.join('/') + ' ' + q.note; });
 out.misc.tinv = S.ent.tinv.map(q => q.tid);
 out.misc.emsgs = S.ent.msgs.map(m => m.at.slice(5) + ' ' + m.from + ' ' + m.t);
-out.misc.eTodos = ['hr', 'mgr', 'itv'].map(r => r + ': ' + L.eTodos(r).map(t => t.t + (t.sub ? '（' + t.sub + '）' : '')).join('；'));
+out.misc.eTodos = ['hr', 'mgr'].map(r => r + ': ' + L.eTodos(r).map(t => t.t + (t.sub ? '（' + t.sub + '）' : '')).join('；'));
 out.misc.funnel = ['j1', 'j3'].map(j => j + ': ' + L.funnel(j).map(r => r.t + ' ' + r.n + '/' + r.now + '/' + r.pass + ' ' + r.days.toFixed(1) + '天').join('，'));
 out.misc.tail = Object.keys(JP.COS).filter(k => k[0] === 't').map(k => JP.COS[k].name + ':' + JP.COS[k].ind).join(' ');
 out.misc.c17 = (() => { const c = S.ent.cands.find(x => x.out && !x.out.notice.sent); return c ? { name: c.name, reason: c.out.reason, draft: c.out.notice.draft, note: c.iv.report.note, fb: JP.A.fbOf(c), acts: c.acts.map(a => a.at.slice(5) + ' ' + L.who(a.by) + ' ' + a.t) } : null; })();

@@ -430,7 +430,7 @@
     return html`<${Page} narrow=${true}>
       <${PageHead} crumb=${[['面试', '/s/iv'], [co]]} title=${co + '的 AI 面试'} sub=${job.short || job.title}><${Stamp} out=${true} /><//>
       <div class="card pad"><${JP.UI.Kv} rows=${[['题量', inv.n + ' 道题，每道可能追问一到两次'], ['时长', '约 ' + (inv.min || 30) + ' 分钟，开始后请一次做完'], ['截止', JP.fmt.mdw(inv.dl) + ' ' + JP.fmt.hm(inv.dl)], ['题目', '由' + co + '的面试官确认，围绕你投递时的简历']]} />
-        <hr class="hr" /><${Note} c="coral" title="谁能看到"><p>这是正式面试。你的作答记录和整理出的报告，对${co}这个职位的招聘团队可见：HR、用人经理、被安排的面试官。报告只整理你的回答，是否通过由面试官和用人经理决定。</p><p class="mt8">你之前的模拟面试记录对方看不到。</p><//>
+        <hr class="hr" /><${Note} c="coral" title="谁能看到"><p>这是正式面试。你的作答记录和整理出的报告，仅供${co}这个职位的 HR 和用人负责人查看。报告由 AI 根据回答整理，用人负责人复核后决定是否通过。</p><p class="mt8">你之前的模拟面试记录对方看不到。</p><//>
         <p class="mt16"><${Chk} on=${ok} set=${setOk}>我知道这场面试的作答记录对${co}可见<//></p>
         <div class="row mt16"><${Btn} k="p" ic="play" dis=${!ok && !live} on=${() => { const id = live ? live.id : IV.start(appId, { formal: true }); JP.go('/s/iv/mock/' + id); }}>${live ? '接着答' : '开始面试'}<//><${Btn} on=${() => JP.RUN.mockStart(appId)}>模拟练习<//><span class="sp"></span><${Lnk} go=${'/s/apps/' + appId + '/prep'}>面试准备<//></div></div>
     <//>`;

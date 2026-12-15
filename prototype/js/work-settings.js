@@ -3,7 +3,7 @@
   'use strict';
   const JP = window.JP, {html, useState, useRef, useLayoutEffect, UI} = JP;
   const {Ic, Sw} = UI;
-  const sections = [
+  const personalSections = [
     ['常规', 'gear-six'], ['数据源', 'link'], ['执行与授权', 'lock-key'], ['快捷键', null]
   ];
   const sources = [
@@ -29,6 +29,8 @@
 
   UI.WorkSettings = function WorkSettings({prefs = {}, onChange, go, onClose}) {
     const [tab, select] = useState(0), back = useRef(null);
+    const employer=JP.me.side==='e';
+    const sections=employer?[personalSections[0],['招聘资料','folders'],['成员与权限','lock-key'],personalSections[3]]:personalSections;
     const {conns, auto} = JP.S, enterSend = prefs.enterSend !== false;
     const keys = [
       ['新对话', ['Ctrl', 'Shift', 'O']], ['展开或折叠侧边栏', ['Ctrl', 'B']],
@@ -75,13 +77,22 @@
             <${Row} title="默认展开画布" detail="打开工作台时显示任务的执行流程。">
               <${Sw} label="默认展开画布" on=${prefs.showMap!==false} set=${v=>onChange({showMap:v})} />
             <//>`}
-          ${tab===1 && sources.map(([k,ic,detail])=>{
+          ${employer&&tab===1&&html`
+            <${Row} title="职位与候选人" detail="读取招聘团队维护的职位要求、投递简历和候选人授权的材料。"/>
+            <${Row} title="面试方案与报告" detail="用人负责人确认面试题、复核报告并决定是否进入下一轮。"/>
+            <${Row} title="人才库" detail="按求职者的公开范围展示资料。完整材料需经本人同意后查看。"/>`}
+          ${employer&&tab===2&&html`
+            ${JP.hiringMembers().map(r=>html`<${Row} title=${r.name+' · '+r.role+(r.id===JP.me.id?'（我）':'')} detail=${r.scope}/>`)}
+            <${Row} title="AI 助手" detail="可整理招聘资料、核对依据、起草内容。发布职位、录用决定和对外发送均由对应负责人确认。"/>
+            <${Row} title="对话记录" detail="成员分别保存自己的工作台对话，职位、候选人进度和面试记录由团队共享。"/>
+            <button type="button" class="lnk mt16" onClick=${()=>go('/e/set')}>企业设置</button>`}
+          ${!employer&&tab===1 && sources.map(([k,ic,detail])=>{
             const c=conns[k];
             return html`<${Row} key=${k} ic=${ic} title=${html`${c.name}<small>${c.on?'已连接 · '+c.acc:'未连接'}</small>`} detail=${detail}>
               <${Sw} label=${c.name} on=${c.on} set=${v=>JP.set(s=>{s.conns[k].on=v;})} />
             <//>`;
           })}
-          ${tab===2 && html`
+          ${!employer&&tab===2 && html`
             <div class="wset-subhead">
               <h3>自动处理</h3>
               <button type="button" onClick=${()=>JP.set(s=>{s.auto.paused=!s.auto.paused;})}>

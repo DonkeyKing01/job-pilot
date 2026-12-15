@@ -53,7 +53,7 @@
     let latest=null, selected=null;
     for(const t of turns){
       t.stepLogs.forEach((n,i)=>{
-        const id=JP.Work.locate(t,n,i);
+        const id=JP.me.side==='e'?n.k:JP.Work.locate(t,n,i);
         if(!id)return;
         const hit={n,t,i:i+1,id};
         seen.set(id,hit);
@@ -66,14 +66,14 @@
     }
     const focused=current?.busy?latest:(selected||latest);
     const busy=current?.busy && latest?.n.active;
-    return html`<div class=${cls('wm-journey',!current&&'wm-wait',current&&'wm-live')} aria-label="求职全流程">
+    return html`<div class=${cls('wm-journey',!current&&'wm-wait',current&&'wm-live')} aria-label=${JP.me.side==='e'?'招聘全流程':'求职全流程'}>
       <div class="wm-plane">
         <svg viewBox=${'0 0 '+map.width+' '+map.height} preserveAspectRatio="none" aria-hidden="true">
           ${map.wires.map(w=>html`<path d=${w.d} class=${cls(currentKeys.has(w.from)&&currentKeys.has(w.to)&&'wm-linked',busy&&w.to===latest?.id&&currentKeys.has(w.from)&&'wm-working')} />`)}
         </svg>
         ${map.nodes.map(n=>{
           const here=n.id===focused?.id, hit=here?focused:seen.get(n.id), inRound=currentKeys.has(n.id);
-          const sub=hit?(inRound?hit.n.title:'第 '+(turns.indexOf(hit.t)+1)+' 轮'):n.text;
+          const sub=hit?(inRound?(JP.me.side==='e'&&hit.n.brief||hit.n.title):'第 '+(turns.indexOf(hit.t)+1)+' 轮'):n.text;
           return html`<button type="button" key=${n.id} data-stage=${n.id} disabled=${!hit} aria-current=${here?'step':undefined}
             class=${cls('wm-stage',!current&&'wm-node',hit&&'seen',inRound&&'in-round',here&&'here',here&&busy&&'doing',!n.parents.length&&'wm-input',!n.hasNext&&'wm-end')}
             title=${hit?n.title+' · '+(hit.n.title||'')+' · '+hit.n.text:n.text+' · '+n.title}
@@ -93,8 +93,8 @@
       ${items.map((n,i)=>html`<button type="button" data-step=${n.k} title=${n.text}
         class=${cls('wm-node',n.k==='request'&&'wm-input',n.k==='result'&&'wm-result',n.active&&'wm-running',n.waiting&&'wm-pending',chosen===t.id+'-'+i&&'wm-selected')}
         onClick=${()=>pick(t,i)}>
-        <${Ic} n=${n.active?'circle-notch':n.waiting?'hourglass':JP.Work.stepInfo(n.k)[1]} c=${n.active?'m spin':'m'}/>
-        <span class="wm-name"><b>${n.title||JP.Work.stepInfo(n.k)[0]}</b><small>${n.brief||n.text}</small></span>
+        <${Ic} n=${n.active?'circle-notch':n.waiting?'hourglass':JP.stepInfo(n.k)[1]} c=${n.active?'m spin':'m'}/>
+        <span class="wm-name"><b>${n.title||JP.stepInfo(n.k)[0]}</b><small>${n.brief||n.text}</small></span>
       </button>`)}
     </div>`;
   };
@@ -166,7 +166,7 @@
             ${raw.wires.map(w=>html`<path d=${w.d} class=${cls(w.on&&'wm-working',w.branch&&'wm-branch')} />`)}
           </svg>
           ${raw.nodes.map(n=>{
-            const meta=JP.Work.stepInfo(n.k),title=n.title||meta[0],t=n.turn;
+            const meta=JP.stepInfo(n.k),title=n.title||meta[0],t=n.turn;
             const result=n.k==='result',start=n.k==='request';
             return html`<button key=${n.id} disabled=${!t} type="button" title=${t?n.text:n.text+' · '+n.title} aria-label=${title} data-step=${n.k}
               class=${cls('wm-node',(start||!t&&!n.parents.length)&&'wm-input',(result||!t&&!n.hasNext)&&'wm-result',t&&n.active&&'wm-running',n.waiting&&'wm-pending',n.failed&&'wm-error',n.stopped&&'wm-paused',chosen===n.id&&'wm-selected')}

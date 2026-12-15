@@ -353,32 +353,48 @@
   A.voice = (appId, text) => act(1, s => { const a = L.app(appId); a.ws.voice = { at: JP.stamp(), t: text }; if (a.co === 'cm') (s.ent.voice = s.ent.voice || []).unshift({ t: text, at: JP.stamp(), job: a.jobId }); });
 
   /* ── 企业端：职位 ───────────────────────────────────── */
+  /* 工作台与传统视图共用的写入校验。历史按钮重新打开时也要核对当前身份和步骤。 */
+  const hiring = (role, minutes, fn) => {
+    if (JP.me.side !== 'e' || (role && JP.me.id !== role)) return;
+    act(minutes, fn);
+  };
   const jhist = (j, t) => { j.hist.push({ at: JP.stamp(), by: JP.me.id, t }); };
-  A.jobNew = () => { const id = JP.uid('j'); act(1, s => { s.ent.jobs.push({ id, co: 'cm', title: '', short: '', type: '校招', cat: 'be', dir: '后端开发', city: '上海', area: '浦东 · 张江', pay: '', min: 0, max: 0, hc: 1, st: 'draft', site: 'in', srcName: '企业发布', wk: '双休', dl: JP.iso(new Date(JP.now().getTime() + 30 * 86400000)), posted: '', ver: 0, team: '', owner: 'hr', mgr: 'mgr',
+  A.jobNew = () => { if (JP.me.id !== 'hr') return; const id = JP.uid('j'); act(1, s => { s.ent.jobs.push({ id, co: 'cm', title: '', short: '', type: '校招', cat: 'be', dir: '后端开发', city: '上海', area: '浦东 · 张江', pay: '', min: 0, max: 0, hc: 1, st: 'draft', site: 'in', srcName: '企业发布', wk: '双休', dl: JP.iso(new Date(JP.now().getTime() + 30 * 86400000)), posted: '', ver: 0, team: '', owner: 'hr', mgr: 'mgr',
     cond: { grad: '2027 届', deg: '本科及以上', start: '', days: '', len: '' }, hard: { grad: 2027, deg: '本科', start: '', city: '上海' }, tasks: [], duties: [], reqs: [], plus: [], jd: null, okHr: false, okMgr: false, hist: [{ at: JP.stamp(), by: JP.me.id, t: JP.me.name + '新建职位' }] }); }); return id; };
-  A.jobSet = (id, fn) => act(0, () => { const j = L.job(id); fn(j); if (j.st === 'draft') j.short = j.title; j.duties = j.tasks; });
+  A.jobSet = (id, fn) => hiring(null, 0, () => {
+    const j = L.job(id);
+    if (j?.st !== 'draft') return;
+    const editingTasks = JP.me.id === 'mgr';
+    const fields = editingTasks ? ['tasks'] : ['title', 'type', 'hc', 'pay', 'area', 'team', 'cond'];
+    const draft = { ...j, cond: { ...j.cond }, tasks: j.tasks.slice() };
+    fn(draft);
+    for (const key of fields) j[key] = draft[key];
+    j.short = j.title;
+    j.duties = j.tasks;
+    if (editingTasks) { j.okMgr = false; j.jd = null; }
+  });
   const TASK_KEYS = [[/接口|开发|服务/, 'go'], [/查询|对账|数据库|表/, 'sql'], [/测试|压测/, 'test'], [/性能|稳定|限流|降级/, 'perf'], [/幂等|分布式|一致/, 'dist'], [/值班|工单|线上|监控|告警|排查/, 'obs'], [/方案|设计/, 'design'], [/团队|口径|需求|沟通|协作|一起/, 'collab'], [/数据|报表|分析|看板/, 'data'], [/规则|模型/, 'py']];
   /* 助手按工作内容起草任职要求，每条写明是从哪条工作内容来的 */
-  A.jobDraftReqs = id => act(3, () => {
-    const j = L.job(id), had = {}; j.reqs.forEach(r => { had[r.key] = 1; });
+  A.jobDraftReqs = id => hiring('mgr', 3, () => {
+    const j = L.job(id), had = {}; if (j?.st !== 'draft') return; j.reqs.forEach(r => { had[r.key] = 1; });
     j.tasks.forEach((t, i) => TASK_KEYS.forEach(k => { if (!k[0].test(t) || had[k[1]]) return; had[k[1]] = 1; const tx = (JP.REQ_T[k[1]] || [''])[0]; if (!tx) return; j.reqs.push({ id: JP.uid('q'), key: k[1], text: tx, w: j.reqs.length < 2 ? 3 : 2, vf: k[1] === 'collab' || k[1] === 'obs' ? 'iv' : 'doc', ok: false, by: 'ai', from: '对应工作内容第 ' + (i + 1) + ' 条' }); }));
     j.okMgr = false; j.jd = null; jhist(j, '助手按工作内容起草了任职要求');
   });
-  A.reqOk = (jobId, rid, yes) => act(0, () => { const j = L.job(jobId), r = JP.by(j.reqs, rid); if (!r) return; if (yes) { r.ok = true; r.okBy = JP.me.id; } else j.reqs = j.reqs.filter(x => x.id !== rid); j.okMgr = false; });
-  A.reqSet = (jobId, rid, patch) => act(0, () => { const r = JP.by(L.job(jobId).reqs, rid); if (r) Object.assign(r, patch, patch.text ? { by: JP.me.id } : {}); });
-  A.reqAdd = (jobId, text, key) => act(0, () => { const j = L.job(jobId); j.reqs.push({ id: JP.uid('q'), key: key || A.guessTags(text)[0] || 'go', text, w: 2, vf: 'doc', ok: JP.me.id === 'mgr', by: JP.me.id, from: JP.me.name + '添加' }); j.okMgr = false; });
+  A.reqOk = (jobId, rid, yes) => hiring('mgr', 0, () => { const j = L.job(jobId), r = JP.by(j.reqs, rid); if (j.st !== 'draft' || !r) return; if (yes) { r.ok = true; r.okBy = JP.me.id; } else j.reqs = j.reqs.filter(x => x.id !== rid); j.okMgr = false; });
+  A.reqSet = (jobId, rid, patch) => hiring('mgr', 0, () => { const j = L.job(jobId), r = JP.by(j.reqs, rid); if (j.st !== 'draft' || !r) return; Object.assign(r, patch, patch.text ? { by: JP.me.id } : {}); j.okMgr = false; j.jd = null; });
+  A.reqAdd = (jobId, text, key) => hiring('mgr', 0, () => { const j = L.job(jobId); if (j?.st !== 'draft') return; j.reqs.push({ id: JP.uid('q'), key: key || A.guessTags(text)[0] || 'go', text, w: 2, vf: 'doc', ok: JP.me.id === 'mgr', by: JP.me.id, from: JP.me.name + '添加' }); j.okMgr = false; });
   A.jobJD = j => ({ title: j.title, meta: [j.type, j.area || j.city, j.pay, '招 ' + j.hc + ' 人'].filter(Boolean), duties: j.tasks, reqs: j.reqs.map(r => r.text), cond: [j.cond.grad, j.cond.deg, j.cond.days, j.cond.len, j.cond.start && (/到岗/.test(j.cond.start) ? j.cond.start : j.cond.start + '到岗')].filter(Boolean), plus: j.plus });
-  A.jobConfirm = id => act(2, () => { const j = L.job(id); j.reqs.forEach(r => { r.ok = true; }); j.okMgr = true; j.jd = { at: JP.stamp() }; jhist(j, JP.me.name + '确认了 ' + j.reqs.length + ' 条任职要求，助手生成 JD'); });
+  A.jobConfirm = id => hiring('mgr', 2, () => { const j = L.job(id); if (L.jobTurn(j)?.step !== 'confirm') return; j.okMgr = true; j.jd = { at: JP.stamp() }; jhist(j, JP.me.name + '确认了 ' + j.reqs.length + ' 条任职要求，助手生成 JD'); });
   /* 【交接：发布的职位 → 求职者端「职位」】 */
-  A.jobPublish = id => act(2, () => {
-    const j = L.job(id); j.st = 'open'; j.posted = JP.stamp().slice(0, 10); j.ver = (j.ver || 0) + 1; j.okHr = true; j.duties = j.tasks; j.short = j.short || j.title;
+  A.jobPublish = id => hiring('hr', 2, () => {
+    const j = L.job(id); if (L.jobTurn(j)?.step !== 'publish') return; j.st = 'open'; j.posted = JP.stamp().slice(0, 10); j.ver = (j.ver || 0) + 1; j.okHr = true; j.duties = j.tasks; j.short = j.short || j.title;
     j.hard = { grad: /2028/.test(j.cond.grad) ? 2028 : /2026/.test(j.cond.grad) ? 2026 : 2027, deg: /硕士/.test(j.cond.deg) ? '硕士' : '本科', start: j.cond.start, city: j.city };
     /* 校招职位按填的薪资算出年薪范围：「22k 至 28k · 15 薪」或「30 万至 38 万」 */
     const mk = /(\d+)\s*k\D+?(\d+)\s*k/i.exec(j.pay || ''), mn = /(\d+)\s*薪/.exec(j.pay || ''), mw = /(\d+)\s*万\D+?(\d+)\s*万/.exec(j.pay || '');
     if (j.type === '校招' && mw) { j.min = +mw[1]; j.max = +mw[2]; } else if (j.type === '校招' && mk) { const n = mn ? +mn[1] : 12; j.min = Math.round(+mk[1] * n / 10); j.max = Math.round(+mk[2] * n / 10); }
     jhist(j, JP.me.name + '发布职位');
   });
-  A.jobClose = id => act(1, () => { const j = L.job(id); j.st = 'closed'; jhist(j, JP.me.name + '关闭职位'); });
+  A.jobClose = id => hiring('hr', 1, () => { const j = L.job(id); j.st = 'closed'; jhist(j, JP.me.name + '关闭职位'); });
 
   /* ── 企业端：候选人流转 ─────────────────────────────── */
   /* 给候选人的三个可选时间：三天后起的两个工作日，第一天上午下午各一个，第二天上午一个 */
@@ -388,8 +404,8 @@
   const seeIdx = (a, stage) => Math.max(0, a.flow.indexOf(JP.STG[stage].see));
   /* 企业第一次打开小刘的材料时，记到他的查看记录里 */
   A.candSeen = id => { const c = L.cand(id), who = JP.me; if (!c || !c.me || (c.seenBy || {})[who.id]) return; act(0, s => { c.seenBy = c.seenBy || {}; c.seenBy[who.id] = JP.stamp(); s.vis.log.unshift({ at: JP.stamp(), co: CO, what: L.roleName(who) + '查看了你的投递材料' }); const a = meApp(c); if (a && a.at === 0) { a.at = 1; a.st = 'wait'; a.since = JP.stamp().slice(0, 10); tl(a, '企业已查看你的简历', 'sync'); } }); };
-  A.candNote = (id, t) => act(0, () => { const c = L.cand(id); c.notes.push({ by: JP.me.id, at: JP.stamp(), t }); });
-  A.candPass = id => act(2, () => { const c = L.cand(id); if (c.stage !== 'screen') return; c.stage = 'mgr'; c.sub = ''; c.hist.push({ s: 'mgr', at: JP.stamp(), by: JP.me.id }); chist(c, '通过简历初筛，转给用人经理'); const a = meApp(c); if (a && a.at < 1) { a.at = 1; a.st = 'wait'; tl(a, '进入简历筛选', 'sync'); } });
+  A.candNote = (id, t) => hiring(null, 0, () => { const c = L.cand(id); c.notes.push({ by: JP.me.id, at: JP.stamp(), t }); });
+  A.candPass = id => hiring('hr', 2, () => { const c = L.cand(id); if (c.stage !== 'screen') return; c.stage = 'mgr'; c.sub = ''; c.hist.push({ s: 'mgr', at: JP.stamp(), by: JP.me.id }); chist(c, '通过简历初筛，进入业务复筛'); const a = meApp(c); if (a && a.at < 1) { a.at = 1; a.st = 'wait'; tl(a, '进入简历筛选', 'sync'); } });
   /* 起草淘汰通知。小刘的会带上按面试记录整理的反馈。 */
   /* 随通知一起发给候选人的反馈，按刚结束的那一轮整理：AI 面试看面试官复核后的分数，二面和 HR 面看面试评价里的打分。4 分以上算讲得清楚。 */
   const stageOf = c => (c.stage === 'out' ? c.out.stage : (c.pending && c.pending.from) || { r2: 'ai', hr: 'r2', offer: 'hr' }[c.stage] || c.stage);
@@ -407,47 +423,50 @@
   /* 淘汰通知的草稿：没进面试的用「投递结果」那份模板，面试之后的用「面试结果」那份 */
   const early = st => st === 'screen' || st === 'mgr';
   const outDraft = (c, from) => { const j = L.job(c.jobId), t = S().ent.tmpl; return fill(early(from) ? t.outScreen || t.out : t.out, { name: c.name, job: j.short || j.title, round: JP.STG[from].see }); };
-  A.candOut = (id, reason) => act(2, () => {
-    const c = L.cand(id), from = c.stage; if (!JP.STG_ORDER.includes(from)) return;
+  A.candOut = (id, reason) => hiring(null, 2, () => {
+    const c = L.cand(id), from = c.stage; if (!early(from) || JP.STG_WHO[from] !== JP.me.id) return;
     c.out = { stage: from, at: JP.stamp(), by: JP.me.id, reason, notice: { draft: outDraft(c, from), sent: '' } };
     c.stage = 'out'; c.sub = ''; c.pending = null; chist(c, '淘汰：' + reason);
   });
-  A.candBack = id => act(1, () => { const c = L.cand(id); if (c.stage !== 'out' || (c.out.notice && c.out.notice.sent)) return; c.stage = c.out.stage; c.sub = early(c.stage) ? '' : 'decide'; delete c.out; chist(c, '撤销淘汰'); });
-  /* 用人经理选要核实的任职要求，助手从题库起草面试方案 */
+  A.candBack = id => hiring(null, 1, () => { const c = L.cand(id); if (c.stage !== 'out' || c.out.by !== JP.me.id || (c.out.notice && c.out.notice.sent)) return; c.stage = c.out.stage; c.sub = early(c.stage) ? '' : 'decide'; delete c.out; chist(c, '撤销淘汰'); });
+  /* 用人负责人选要核实的任职要求，助手从题库起草面试方案 */
   A.planDraft = (c, keys, bankItems) => {
     const bank = bankItems || S().ent.bank.items, claims = L.candClaims(c);
     /* 只对还没有材料证明的那句话点名提问 */
     return keys.map(k => { const src = (bank[k] && bank[k][0]) || (JP.QB[k] || JP.QB.go)[0], cl = claims.find(x => x.ev !== 'ok' && (x.tags || []).some(t => L.keysOf(k).includes(t)));
       return { id: JP.uid('pq'), key: k, cid: (cl && cl.b && cl.b.cid) || '', q: (cl ? '简历上写了「' + cl.text.replace(/。$/, '') + '」。' : '') + src.q, f: (src.f || []).slice(0, 2), from: bank[k] && bank[k][0] ? '题库' : '助手起草' }; });
   };
-  A.candToAi = (id, keys) => act(2, () => { const c = L.cand(id); if (c.stage !== 'mgr') return; c.stage = 'ai'; c.sub = 'plan'; c.hist.push({ s: 'ai', at: JP.stamp(), by: JP.me.id }); c.iv = { keys, plan: { qs: A.planDraft(c, keys), ok: false, at: JP.stamp() }, invite: null, done: null, report: null }; chist(c, '安排 AI 面试，重点核实：' + keys.map(k => JP.SK[k]).join('、')); });
-  A.planSet = (id, fn) => act(0, () => { const c = L.cand(id); if (!c.iv.plan) c.iv.plan = { qs: A.planDraft(c, c.iv.keys), ok: false, at: JP.stamp() }; fn(c.iv.plan); });
-  A.planOk = id => act(2, () => { const c = L.cand(id), j = L.job(c.jobId); if (!c.iv.plan) c.iv.plan = { qs: A.planDraft(c, c.iv.keys), ok: false }; c.iv.plan.ok = true; c.iv.plan.by = JP.me.id; c.iv.plan.at = JP.stamp(); c.sub = 'invite';
+  A.candToAi = (id, keys) => hiring('mgr', 2, () => { const c = L.cand(id); if (c.stage !== 'mgr' || !keys?.length) return; c.stage = 'ai'; c.sub = 'plan'; c.hist.push({ s: 'ai', at: JP.stamp(), by: JP.me.id }); c.iv = { keys, plan: { qs: A.planDraft(c, keys), ok: false, at: JP.stamp() }, invite: null, done: null, report: null }; chist(c, '安排 AI 面试，重点核实：' + keys.map(k => JP.SK[k]).join('、')); });
+  A.planSet = (id, fn) => hiring('mgr', 0, () => { const c = L.cand(id); if (c?.stage !== 'ai' || c.sub !== 'plan' || c.iv.plan?.ok) return; if (!c.iv.plan) c.iv.plan = { qs: A.planDraft(c, c.iv.keys), ok: false, at: JP.stamp() }; fn(c.iv.plan); });
+  A.planOk = id => hiring('mgr', 2, () => { const c = L.cand(id), j = L.job(c.jobId); if (c.stage !== 'ai' || c.sub !== 'plan' || c.iv.plan?.ok || c.iv.plan?.qs?.length === 0) return; if (!c.iv.plan) c.iv.plan = { qs: A.planDraft(c, c.iv.keys), ok: false }; c.iv.plan.ok = true; c.iv.plan.by = JP.me.id; c.iv.plan.at = JP.stamp(); c.sub = 'invite';
     c.pending = { kind: 'invite', dl: JP.iso(new Date(JP.now().getFullYear(), JP.now().getMonth(), JP.now().getDate() + 3, 23, 59)), draft: '' }; c.pending.draft = fill(S().ent.tmpl.invite, { name: c.name, job: j.short || j.title, min: Math.max(10, c.iv.plan.qs.length * 7), dl: JP.fmt.mdw(c.pending.dl) + ' ' + JP.fmt.hm(c.pending.dl) });
     chist(c, '确认面试方案，共 ' + c.iv.plan.qs.length + ' 道题'); });
   /* 【交接：面试邀请 → 求职者端待办、消息、日程】 */
-  A.inviteSend = (id, text, dl) => act(2, () => {
-    const c = L.cand(id); c.iv.invite = { at: JP.stamp(), dl, text, by: JP.me.id }; c.sub = 'invited'; c.pending = null; chist(c, '发出 AI 面试邀请');
+  A.inviteSend = (id, text, dl) => hiring('hr', 2, () => {
+    const c = L.cand(id); if (c?.stage !== 'ai' || c.sub !== 'invite' || !c.iv.plan?.ok) return; c.iv.invite = { at: JP.stamp(), dl, text, by: JP.me.id }; c.sub = 'invited'; c.pending = null; chist(c, '发出 AI 面试邀请');
     const a = meApp(c);
     if (a) { a.at = seeIdx(a, 'ai'); a.st = 'go'; a.note = ''; a.invite = { kind: 'ai', round: 'AI 面试', at: JP.stamp(), dl, text, st: 'open', n: c.iv.plan.qs.length, min: Math.max(10, c.iv.plan.qs.length * 7) }; tl(a, '收到 AI 面试邀请，' + JP.fmt.md(dl) + '前完成', 'sync'); msg({ from: CO, kind: 'iv', t: 'AI 面试邀请', body: text, appId: a.id }); }
     else later(5, 'aiDone', { cid: c.id });
   });
-  A.reportReview = (id, scores, note) => act(2, () => { const c = L.cand(id), r = c.iv.report; r.items.forEach(it => { it.score = scores[it.key] || it.ai; }); r.note = note || ''; r.reviewed = { by: JP.me.id, at: JP.stamp() }; c.sub = 'decide'; chist(c, '复核了 AI 面试报告'); });
+  A.reportReview = (id, scores, note) => hiring('mgr', 2, () => { const c = L.cand(id), r = c?.iv?.report; if (c?.stage !== 'ai' || c.sub !== 'report' || !r || r.reviewed) return; r.items.forEach(it => { it.score = scores[it.key] || it.ai; }); r.note = note || ''; r.reviewed = { by: JP.me.id, at: JP.stamp() }; c.sub = 'decide'; chist(c, '复核了 AI 面试报告'); });
   const NEXT = { ai: 'r2', r2: 'hr', hr: 'offer' };
-  const NEXT_T = { r2: '二面，由组里的工程师和你聊 45 分钟左右', hr: 'HR 面，聊一聊意向和入职安排，约 30 分钟' };
-  A.decide = (id, pass, note) => act(2, () => {
+  const NEXT_T = { r2: '二面，由用人负责人主持，约 45 分钟', hr: 'HR 面，聊一聊意向和入职安排，约 30 分钟' };
+  A.decide = (id, pass, note) => hiring('mgr', 2, () => {
     const c = L.cand(id), from = c.stage, j = L.job(c.jobId);
+    if (!NEXT[from] || c.sub !== 'decide') return;
     (c.decisions = c.decisions || []).push({ stage: from, by: JP.me.id, at: JP.stamp(), pass, note: note || '' });
     if (!pass) { c.out = { stage: from, at: JP.stamp(), by: JP.me.id, reason: note || JP.STG[from].t + '后综合评估未通过', notice: { draft: outDraft(c, from), sent: '' } }; c.stage = 'out'; c.sub = ''; c.pending = null; chist(c, JP.STG[from].t + '后决定：不进入下一轮'); return; }
     const to = NEXT[from]; c.stage = to; c.hist.push({ s: to, at: JP.stamp(), by: JP.me.id }); chist(c, JP.STG[from].t + '后决定：进入' + JP.STG[to].t);
     if (to === 'offer') { c.sub = 'draft'; c.pending = null; const ks = (j.pay.match(/\d+(?=k)/g) || []).map(Number); c.offer = { st: 'draft', month: ks.length ? Math.round(JP.sum(ks) / ks.length) + 'k' : '24k', n: /15/.test(j.pay) ? 15 : 14, sign: '', fund: '12%', reply: JP.iso(new Date(JP.now().getTime() + 7 * 86400000)).slice(0, 10) + 'T18:00' }; return; }
     c.sub = 'notify';
-    const iv = { by: to === 'hr' ? 'hr' : 'itv', where: '线上', at: '' }; if (to === 'hr') c.hrIv = iv; else c.r2 = iv;
+    const iv = { by: JP.STG[to].who, where: '线上', at: '' }; if (to === 'hr') c.hrIv = iv; else c.r2 = iv;
     c.pending = { kind: 'pass', from, round: JP.STG[from].see, next: JP.STG[to].t, slots: slots3(), draft: fill(S().ent.tmpl.pass, { name: c.name, job: j.short || j.title, round: JP.STG[from].see, next: NEXT_T[to] }) };
   });
   /* 【交接：结果通知和反馈 → 求职者端投递进度、消息、复盘】 */
-  A.noticeSend = (id, text, slots) => act(2, s => {
-    const c = L.cand(id), a = meApp(c), fb = fbOf(c);
+  A.noticeSend = (id, text, slots) => hiring('hr', 2, s => {
+    const c = L.cand(id);
+    if (c?.stage === 'out' ? !c.out.notice || c.out.notice.sent : c?.sub !== 'notify' || !slots?.length) return;
+    const a = meApp(c), fb = fbOf(c);
     if (c.stage === 'out') {
       const st = c.out.stage, see = JP.STG[st].see;
       c.out.notice.sent = JP.stamp(); c.out.notice.text = text; chist(c, '发出结果通知');
@@ -461,14 +480,14 @@
       if (fb.any) (a.ws.feedback = a.ws.feedback || []).push({ id: JP.uid('fb'), round: p.round, at: JP.stamp(), pass: true, good: fb.good, more: fb.more, need: fb.need, next: p.next + '：请在给出的时间里选一个。', read: false }); }
     else later(4, 'slot', { cid: c.id });
   });
-  A.evalSubmit = (id, o) => act(2, () => {
-    const c = L.cand(id), iv = c.stage === 'hr' ? c.hrIv : c.r2; if (!iv) return;
+  A.evalSubmit = (id, o) => hiring(null, 2, () => {
+    const c = L.cand(id), iv = c.stage === 'hr' ? c.hrIv : c.r2; if (!iv || iv.by !== JP.me.id || iv.eval || !iv.at || !['', 'eval'].includes(c.sub) || !['hr', 'r2'].includes(c.stage)) return;
     iv.eval = { scores: o.scores, note: o.note, pass: o.pass, at: JP.stamp(), by: JP.me.id }; iv.done = true; c.sub = 'decide'; chist(c, '提交了' + JP.STG[c.stage].t + '评价：' + (o.pass ? '建议通过' : '建议不通过'));
     const a = meApp(c); if (a && a.ev) { a.ev.done = true; a.st = 'wait'; a.since = JP.stamp().slice(0, 10); }
   });
   /* 【交接：Offer → 求职者端投递进度和 Offer 对比】 */
-  A.offerSend = (id, o) => act(2, () => {
-    const c = L.cand(id), j = L.job(c.jobId); Object.assign(c.offer, o, { st: 'sent', at: JP.stamp() }); c.sub = 'sent'; chist(c, '发出 Offer');
+  A.offerSend = (id, o) => hiring('hr', 2, () => {
+    const c = L.cand(id), j = L.job(c.jobId); if (c.stage !== 'offer' || c.sub !== 'draft') return; Object.assign(c.offer, o, { st: 'sent', at: JP.stamp() }); c.sub = 'sent'; chist(c, '发出 Offer');
     const a = meApp(c); if (!a) return;
     const m = parseFloat(o.month) || 0;
     a.at = a.flow.length - 1; a.st = 'offer'; a.note = JP.fmt.md(o.reply) + '前答复'; delete a.invite; delete a.ev; a.dl = { at: o.reply, t: 'Offer 答复截止' };
@@ -478,32 +497,32 @@
 
   /* ── 企业端：人才库、复盘、题库、设置 ─────────────────────── */
   /* 【交接：查看申请 → 求职者端待办】 */
-  A.tReq = (tid, jobId, why) => act(1, s => {
+  A.tReq = (tid, jobId, why) => hiring('hr', 1, s => {
     const id = JP.uid('tq'), j = L.job(jobId); s.ent.treqs.unshift({ id, tid, jobId, why, at: JP.stamp(), st: 'wait', days: 7 });
     if (tid === 'me') { s.vis.reqs.unshift({ id: JP.uid('vr'), co: CO, who: L.roleName(JP.me), job: j.short || j.title, exp: '', days: 7, why, at: JP.stamp(), st: 'open', tq: id }); msg({ from: CO, kind: 'acc', t: '申请查看你的项目材料', body: why, go: '/s/resume?tab=open' }); }
     else later(6, 'treq', { id });
   });
   /* 【交接：投递邀请 → 求职者端待办和消息】 */
-  A.tInvite = (tid, jobId) => act(1, s => {
+  A.tInvite = (tid, jobId) => hiring('hr', 1, s => {
     const id = JP.uid('ti'), j = L.job(jobId); s.ent.tinv.unshift({ id, tid, jobId, at: JP.stamp(), st: 'sent' });
     if (tid === 'me') { s.vis.invites.unshift({ id: JP.uid('vi'), co: CO, job: j.short || j.title, jobId, at: JP.stamp(), st: 'open', ti: id }); msg({ from: CO, kind: 'iv', t: '邀请你投递「' + (j.short || j.title) + '」', body: '我们看到了你公开的简历，觉得和这个职位比较合适，欢迎投递。', go: '/s/jobs/' + jobId }); }
   });
-  A.tSave = (tid, on) => act(0, s => { s.ent.pool = on ? s.ent.pool.filter(p => p.tid !== tid).concat({ tid, at: JP.stamp(), tags: [], note: '' }) : s.ent.pool.filter(p => p.tid !== tid); });
-  A.tTag = (tid, tags, note) => act(0, s => { const p = s.ent.pool.find(x => x.tid === tid); if (p) { p.tags = tags; if (note !== undefined) p.note = note; } });
-  A.tSeen = () => act(0, s => { s.ent.treqs.forEach(q => { if (q.st === 'ok') q.seen = true; }); });
-  A.reviewFix = (fid, yes) => act(2, s => {
+  A.tSave = (tid, on) => hiring(null, 0, s => { s.ent.pool = on ? s.ent.pool.filter(p => p.tid !== tid).concat({ tid, at: JP.stamp(), tags: [], note: '' }) : s.ent.pool.filter(p => p.tid !== tid); });
+  A.tTag = (tid, tags, note) => hiring(null, 0, s => { const p = s.ent.pool.find(x => x.tid === tid); if (p) { p.tags = tags; if (note !== undefined) p.note = note; } });
+  A.tSeen = () => hiring('hr', 0, s => { s.ent.treqs.forEach(q => { if (q.st === 'ok') q.seen = true; }); });
+  A.reviewFix = (fid, yes) => hiring('mgr', 2, s => {
     const e = s.ent, f = JP.by(e.review.finds, fid); if (!f || f.st !== 'open') return; f.st = yes ? 'ok' : 'no'; f.by = JP.me.id; f.at = JP.stamp();
     if (!yes) return;
     if (f.add) { e.bank.items[f.add.key] = (e.bank.items[f.add.key] || []).concat(f.add.qs.map(q => ({ id: JP.uid('q'), q, f: [], by: 'ai', at: JP.stamp().slice(0, 10), isNew: true }))); e.bank.ver++; e.bank.at = JP.stamp(); }
     if (f.swap) { const arr = e.bank.items[f.swap.key] || (e.bank.items[f.swap.key] = []); arr.unshift({ id: JP.uid('q'), q: f.swap.q, f: [], by: 'ai', at: JP.stamp().slice(0, 10), isNew: true }); e.bank.ver++; e.bank.at = JP.stamp(); }
     if (f.sla) e.sla.evalRemind = true;
   });
-  A.bankAdd = (key, q) => act(0, s => { const e = s.ent.bank; (e.items[key] = e.items[key] || []).push({ id: JP.uid('q'), q, f: [], by: JP.me.id, at: JP.stamp().slice(0, 10) }); e.ver++; e.at = JP.stamp(); });
-  A.bankSet = (key, id, patch) => act(0, s => { const q = JP.by(s.ent.bank.items[key], id); if (q) Object.assign(q, patch); });
-  A.bankDel = (key, id) => act(0, s => { const e = s.ent.bank; e.items[key] = e.items[key].filter(q => q.id !== id); e.ver++; e.at = JP.stamp(); });
-  A.entSet = fn => act(0, s => fn(s.ent));
+  A.bankAdd = (key, q) => hiring(null, 0, s => { const e = s.ent.bank; (e.items[key] = e.items[key] || []).push({ id: JP.uid('q'), q, f: [], by: JP.me.id, at: JP.stamp().slice(0, 10) }); e.ver++; e.at = JP.stamp(); });
+  A.bankSet = (key, id, patch) => hiring(null, 0, s => { const q = JP.by(s.ent.bank.items[key], id); if (q) Object.assign(q, patch); });
+  A.bankDel = (key, id) => hiring(null, 0, s => { const e = s.ent.bank; e.items[key] = e.items[key].filter(q => q.id !== id); e.ver++; e.at = JP.stamp(); });
+  A.entSet = fn => hiring(null, 0, s => fn(s.ent));
   /* 提醒同事处理：对方的首页待办和这位候选人的页面上都会标出来 */
-  A.remind = id => act(0, () => { const c = L.cand(id), t = L.candTurn(c); c.remind = { by: JP.me.id, to: t.who, at: JP.stamp(), t: t.t }; chist(c, '提醒' + L.who(t.who) + '处理'); });
+  A.remind = id => hiring(null, 0, () => { const c = L.cand(id), t = L.candTurn(c); if (t.who === JP.me.id || JP.ROLES[t.who]?.side !== 'e') return; c.remind = { by: JP.me.id, to: t.who, at: JP.stamp(), t: t.t }; chist(c, '提醒' + L.who(t.who) + '处理'); });
 
   /* ── 后台事件：到点自动发生的事（邮箱识别到新邮件、对方回复等） ───────────── */
   const QUEUE = {

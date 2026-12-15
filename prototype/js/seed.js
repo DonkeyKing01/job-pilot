@@ -453,7 +453,7 @@
       const picked = (noteAt, ivAt, round) => { const when = new Date(Math.min(noteAt.getTime() + (1 + r() * 5) * HOUR, NOW0.getTime() - 25 * 60000)); feed.push({ at: JP.iso(when), from: c.name, t: JP.sp('选了' + round + '时间：' + JP.fmt.mdw(ivAt) + ' ' + JP.fmt.hm(ivAt)), cand: c.id }); };
       c.at = iso('apply'); c.hist = [{ s: 'screen', at: c.at, by: 'sys' }];
       feed.push({ at: c.at, from: c.name, t: '投递了「' + name + '」', cand: c.id });
-      if (has('toMgr')) { c.hist.push({ s: 'mgr', at: iso('toMgr'), by: 'hr' }); act(tm.toMgr, 'hr', '通过简历初筛，转给用人经理'); }
+      if (has('toMgr')) { c.hist.push({ s: 'mgr', at: iso('toMgr'), by: 'hr' }); act(tm.toMgr, 'hr', '通过简历初筛，进入业务复筛'); }
       if (has('toAi')) {
         const gaps = rows.filter(x => x.st !== 'ok').map(x => x.req.key), rest = job.reqs.map(q => q.key).filter(k => !gaps.includes(k) && k !== 'go');
         const keys = gaps.concat(rest).slice(0, Math.min(4, Math.max(2, gaps.length)));
@@ -462,7 +462,7 @@
         c.iv = { keys, plan: { qs: A.planDraft(c, keys, bankItems), ok: false, at: iso('toAi') }, invite: null, done: null, report: null };
         c.sub = 'plan';
       }
-      if (has('planOk')) { Object.assign(c.iv.plan, { ok: true, by: 'itv', at: iso('planOk') }); act(tm.planOk, 'itv', '确认面试方案，共 ' + c.iv.plan.qs.length + ' 道题'); c.sub = 'invite'; }
+      if (has('planOk')) { Object.assign(c.iv.plan, { ok: true, by: 'mgr', at: iso('planOk') }); act(tm.planOk, 'mgr', '确认面试方案，共 ' + c.iv.plan.qs.length + ' 道题'); c.sub = 'invite'; }
       if (has('invite')) {
         const dl = JP.iso(dayAt(tm.invite, 3, 23, 59));
         c.iv.invite = { at: iso('invite'), dl, by: 'hr', text: A.fill(tmpl.invite, { name: c.name, job: name, min: Math.max(10, c.iv.plan.qs.length * 7), dl: JP.fmt.mdw(dl) + ' ' + JP.fmt.hm(dl) }) };
@@ -482,19 +482,19 @@
         const rep = c.iv.report;
         rep.items.forEach(it => { it.score = Math.max(1, it.ai - (r() < 0.25 ? 1 : 0)); });
         const gd = rep.items.filter(it => it.score >= 4).map(it => JP.SK[it.key]), wk = rep.items.filter(it => it.score < 4).map(it => JP.SK[it.key]);
-        rep.reviewed = { by: 'itv', at: iso('review') };
+        rep.reviewed = { by: 'mgr', at: iso('review') };
         rep.note = JP.sp((gd.length ? joinT(gd) + '讲得清楚。' : '') + (wk.length ? joinT(wk) + '还不够具体，' + (o.from === 'ai' ? '追问之后也没有讲出本人做了什么。' : '下一轮建议再问。') : ''));
-        act(tm.review, 'itv', '复核了 AI 面试报告'); c.sub = 'decide';
+        act(tm.review, 'mgr', '复核了 AI 面试报告'); c.sub = 'decide';
       }
-      if (has('toR2')) { c.hist.push({ s: 'r2', at: iso('toR2'), by: 'mgr' }); decide('ai', tm.toR2, true); act(tm.toR2, 'mgr', 'AI 面试后决定：进入二面'); c.r2 = { by: 'itv', where: '线上', at: '' }; c.sub = 'notify'; }
+      if (has('toR2')) { c.hist.push({ s: 'r2', at: iso('toR2'), by: 'mgr' }); decide('ai', tm.toR2, true); act(tm.toR2, 'mgr', 'AI 面试后决定：进入二面'); c.r2 = { by: 'mgr', where: '线上', at: '' }; c.sub = 'notify'; }
       if (has('r2Note')) { act(tm.r2Note, 'hr', '发出 AI 面试通过通知，给了 3 个可选时间'); c.sub = 'slot'; }
       if (has('r2Note') && (has('r2') || o.r2At)) { c.r2.at = has('r2') ? iso('r2') : o.r2At; picked(tm.r2Note, c.r2.at, '二面'); c.sub = has('r2') ? 'eval' : ''; }
       if (has('r2Eval')) {
         /* 二面主要看写代码、分布式和方案设计；没通过的那位低分落在方案设计上，和评价、淘汰原因是同一件事 */
         const fail = o.from === 'r2', pick3 = ['go', 'dist', 'design'].filter(k => job.reqs.some(q => q.key === k)), ks = pick3.length === 3 ? pick3 : job.reqs.slice(0, 3).map(q => q.key), sc = {};
         ks.forEach((k, i) => { sc[k] = fail ? [4, 3, 2][i] : 4 + (r() < 0.4 ? 1 : 0); });
-        c.r2.eval = { scores: sc, note: fail ? '方案设计题只讲了最后的做法，问到为什么不用另一种时答不上来。代码基础不错。' : JP.pick(r, R2_NOTES), pass: !fail, at: iso('r2Eval'), by: 'itv' };
-        c.r2.done = true; act(tm.r2Eval, 'itv', '提交了二面评价：' + (fail ? '建议不通过' : '建议通过')); c.sub = 'decide';
+        c.r2.eval = { scores: sc, note: fail ? '方案设计题只讲了最后的做法，问到为什么不用另一种时答不上来。代码基础不错。' : JP.pick(r, R2_NOTES), pass: !fail, at: iso('r2Eval'), by: 'mgr' };
+        c.r2.done = true; act(tm.r2Eval, 'mgr', '提交了二面评价：' + (fail ? '建议不通过' : '建议通过')); c.sub = 'decide';
       }
       if (has('toHr')) { c.hist.push({ s: 'hr', at: iso('toHr'), by: 'mgr' }); decide('r2', tm.toHr, true); act(tm.toHr, 'mgr', '二面后决定：进入 HR 面'); c.hrIv = { by: 'hr', where: '线上', at: '' }; c.sub = 'notify'; }
       if (has('hrNote')) { act(tm.hrNote, 'hr', '发出二面通过通知，给了 3 个可选时间'); c.sub = 'slot'; }
@@ -524,7 +524,7 @@
       cands.push(c);
       return c;
     };
-    /* 「支付核心后端（校招）」11 月 18 日发布：初筛 3 人、用人经理筛选 2 人、AI 面试 3 人、二面 2 人、HR 面 1 人、Offer 1 人、已淘汰 6 人 */
+    /* 「支付核心后端（校招）」11 月 18 日发布：初筛 3 人、业务复筛 2 人、AI 面试 3 人、二面 2 人、HR 面 1 人、Offer 1 人、已淘汰 6 人 */
     add(j1, 2, { last: 'apply', at: D(-1, '20:14') }); add(j1, 1, { last: 'apply', at: D(-1, '23:02') }); add(j1, 0, { last: 'apply', at: D(0, '11:26') });
     add(j1, 2, { last: 'toMgr', at: D(0, '10:25') }); add(j1, 1, { last: 'toMgr', at: D(-1, '15:40') });
     add(j1, 2, { last: 'toAi', at: D(0, '14:35') }); add(j1, 1, { last: 'invite', at: D(-1, '11:20') }); add(j1, 2, { last: 'aiDone', at: D(0, '19:26') });
@@ -546,7 +546,7 @@
 
     s.ent = {
       co: 'cm', jobs: [j1, j2, j3], cands,
-      members: [{ id: 'hr', name: '周岚', role: 'HR', scope: '全部职位', dept: '人力资源部' }, { id: 'mgr', name: '陈屹', role: '用人经理', scope: '支付核心组、风控组的职位', dept: '支付核心组' }, { id: 'itv', name: '宋砚', role: '面试官', scope: '被安排的面试', dept: '支付核心组' }, { id: 'm4', name: '许蔚', role: 'HR', scope: '实习职位', dept: '人力资源部' }, { id: 'm5', name: '罗骁', role: '面试官', scope: '被安排的面试', dept: '风控组' }],
+      members: JP.hiringMembers(),
       bank: { ver: 4, at: '2026-11-17T10:30', items: bankItems },
       sla: { evalRemind: false, hours: 24 },
       tmpl,
@@ -554,7 +554,7 @@
       review: {
         job: '后端开发实习生（2026 暑期）', closed: '2026-06-12', hc: 4,
         funnel: [['投递', 212], ['通过简历初筛', 64], ['完成 AI 面试', 41], ['进入二面', 17], ['发出 Offer', 6], ['入职', 4]],
-        time: [['简历初筛', 1.8], ['用人经理筛选', 2.4], ['AI 面试', 3.9], ['二面', 5.2], ['发出结果', 4.6]],
+        time: [['简历初筛', 1.8], ['业务复筛', 2.4], ['AI 面试', 3.9], ['二面', 5.2], ['发出结果', 4.6]],
         finds: [
           { id: 'fd1', t: '「沟通协作」这条要求没有对应的面试题', d: '进入二面的 17 人里，15 人这一项直到发 Offer 都没有面试记录，只能凭印象判断。', fix: '给题库加 2 道沟通协作的题，并在面试方案里默认带上', add: { key: 'collab', qs: ['讲一次你和同学或同事意见不一致的经历：分歧是什么，最后怎么定的？', '讲一次你需要别人配合才能完成的事：你是怎么推进的？'] }, st: 'open' },
           { id: 'fd2', t: '结果通知发得晚', d: '面试结束到发出结果平均 4.6 天，其中 3.1 天是在等面试评价。有 11 位候选人在等待期间接了别家的 Offer。', fix: '面试结束 24 小时内没有填评价，自动提醒面试官', sla: true, st: 'open' },

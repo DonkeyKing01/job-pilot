@@ -1,7 +1,6 @@
-/* JobPilot • 个人端视觉样式。由构建脚本在 app.css 后加载。
-   所有规则限定在求职者页面，企业端和打印沿用各自的样式。 */
+/* 两端共用的界面基础样式。 */
 @media screen {
-  body:has(#app > .shell:not(.ent)) {
+  body:has(#app > .shell) {
     --bg:#EFF4EC; --card:#FFFFFF; --panel:#F3F7F2;
     --ink:#192E26; --ink-2:#41584E; --ink-3:#53685F;
     --hair:#C7D4CA; --line:#DFE8DF;
@@ -15,6 +14,8 @@
     --pop:none; --pop-s:none;
     --jp-lift:2px 2px 0 var(--ink);
     color:var(--ink); background-color:var(--bg);
+
+    & .shell.ent {--bg:inherit;--panel:inherit;--hair:inherit;--line:inherit;--bw:inherit;--pop:inherit;--r:inherit;--r-s:inherit}
 
     /* 透明边框保留原占位，用内收的轮廓绘制细线。 */
     & :where(.card,.banner,.tabs:not(.line),.btn,.ibtn.bd,.logo-sq,.pipe,.lane,

@@ -47,9 +47,9 @@ await T.go('/s/iv/formal/a9'); await shot('19_formal_none');
 const cid = L.candOfApp('a9').id;
 await T.as('hr', '/e/cands/' + cid); await shot('20_hr_cand_me');
 T.q('.cbul .ev.ok').click(); await T.sleep(300); await shot('21_hr_cand_src'); JP.closeAll();
-await T.click('通过，转给用人经理');
+await T.click('通过初筛');
 await T.as('mgr', '/e/cands/' + cid); await T.click('安排AI面试'); await shot('22_mgr_ai_modal'); await T.click('安排', T.q('.modal')); await T.sleep(300);
-await T.as('itv', '/e/iv/plan/' + cid); await shot('23_itv_plan'); await T.click('确认方案'); await T.sleep(300);
+await T.as('mgr', '/e/iv/plan/' + cid); await shot('23_mgr_plan'); await T.click('确认方案'); await T.sleep(300);
 await T.as('hr', '/e/cands/' + cid); await T.click('发面试邀请'); await shot('24_hr_invite_modal'); await T.click('确认发送', T.q('.modal')); await T.sleep(300);
 await T.as('seeker', '/s/home'); await shot('25_seeker_home_invite');
 await T.go('/s/iv/formal/a9'); await shot('26_formal_gate');
@@ -57,13 +57,13 @@ T.q('.chk input').click(); await T.sleep(100); await T.click('开始面试'); aw
 const fid = location.hash.split('/').pop(); await shot('27_formal_q1');
 g = 0; while (!JP.IV.mock(fid).done && g++ < 20) { const m = JP.IV.mock(fid); await T.type('.iv-f textarea', JP.IV.prepared(m)); T.q('.iv-f .send').click(); await T.sleep(1000); }
 await T.sleep(500); await shot('28_formal_done');
-await T.as('itv', '/e/iv/report/' + cid); await shot('29_itv_report'); await T.click('复核完成');
+await T.as('mgr', '/e/iv/report/' + cid); await shot('29_mgr_report'); await T.click('复核完成');
 await T.as('mgr', '/e/cands/' + cid); await shot('30_mgr_decide'); await T.click('进入二面'); await shot('31_mgr_decide_modal'); await T.click('确认', T.q('.modal')); await T.sleep(300);
 await T.as('hr', '/e/cands/' + cid); await T.click('发通知并给出可选时间'); await shot('32_hr_notice_modal'); await T.click('确认发送', T.q('.modal')); await T.sleep(300);
 await T.as('seeker', '/s/apps/a9/review'); await shot('33_seeker_feedback');
 await T.go('/s/apps/a9/prep'); await shot('34_seeker_slots');
 await T.as('hr', '/e/home'); await shot('35_hr_home');
-await T.as('itv', '/e/home'); await shot('36_itv_home');
+await T.as('mgr', '/e/home'); await shot('36_mgr_home');
 await T.go('/e/iv?tab=bank'); await shot('37_bank');
 await T.as('hr', '/e/talent'); await T.click('查看', T.qa('article.card')[0]); await shot('38_talent_drawer'); JP.closeAll();
 await T.go('/e/jobs/j1'); await shot('39_e_job');

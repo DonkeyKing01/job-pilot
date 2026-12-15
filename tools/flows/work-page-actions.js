@@ -4,7 +4,7 @@ const steps=[],ok=(x,m)=>{if(!x||T.err())throw Error(m+' '+(T.err()||''));steps.
 try{
   const test=JSON.parse(JSON.stringify(JP.S));test.v=12;test.ent.company={roleTrial:{}};test.exps[0].name='迁移后仍保留';
   localStorage.setItem('jobpilot.state',JSON.stringify(test));JP.boot();
-  ok(JP.S.exps[0].name==='迁移后仍保留'&&JP.S.v===9&&!JP.S.ent.company&&Object.keys(JP.ROLES).length===4,'兼容短期预览存档，保持求职者资料');
+  ok(JP.S.exps[0].name==='迁移后仍保留'&&JP.S.v===9&&!JP.S.ent.company&&Object.keys(JP.ROLES).length===3,'兼容短期预览存档，保持求职者资料');
   JP.setView('classic');await T.as('seeker','/s/apps/a9/resume');await T.sleep(220);
   await T.click('查看画布',T.q('.asst'));await T.sleep(310);
   const log=JP.WorkLog;

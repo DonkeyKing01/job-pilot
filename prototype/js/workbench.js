@@ -1,10 +1,11 @@
-/* 求职者工作台。对话是操作入口，执行画布定位历史步骤，成果面板直接编辑业务对象。 */
+/* 共用工作台。对话是操作入口，执行画布定位历史步骤，成果面板直接编辑业务对象。 */
 (function () {
   'use strict';
   const JP=window.JP,{html,cls,useState,useEffect,useRef,useLayoutEffect,UI,L,A}=JP;
   const {Ic,Btn,TopBar}=UI;
   const clock=ms=>typeof ms==='number'?new Date(ms).toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'}):(ms||'').slice(11,16);
   // 推荐任务从当前资料中取对象，标题用于定位，整句请求送进同一执行入口。
+  const library=()=>JP.me.side==='e'?JP.RecruitLibrary:JP.Work;
   const taskGroups=()=>{
     const {apps,profile,inbox,vis}=JP.S;
     const batch=inbox.find(b=>b.st==='new'), next=JP.nextInterview();
@@ -38,7 +39,7 @@
     ];
   };
   const Starters=({send,edit})=>{
-    const [group,switchGroup]=useState(0),groups=taskGroups();
+    const [group,switchGroup]=useState(0),groups=JP.me.side==='e'?JP.RecruitTasks.groups():taskGroups();
     return html`<div class="wb-hints">
       <div class="wb-groups" role="group" aria-label="任务分类">
         ${groups.map(([name],i)=>html`<button type="button" aria-pressed=${i===group} onClick=${()=>switchGroup(i)}>${name}</button>`)}
@@ -55,21 +56,21 @@
     </div>`;
   };
   function Item({data,select,readOnly}) {
-    const o=JP.Work.describe(data);
+    const o=library().describe(data);
     if(!o) return html`<div class="wb-line wb-missing">${data.title||'原记录'} · 已移除</div>`;
     return html`<button type="button" class="wb-line" data-item=${o.kind} onClick=${()=>select({kind:o.kind,id:o.id})}>
       <i><${Ic} n=${o.ic} c="m" /></i><span class="grow"><b>${o.title}</b><small>${o.detail}</small></span>
       ${data.sig!=null&&o.sig!==data.sig&&html`<span class="wb-update">有更新</span>`}
-      <${Ic} n=${readOnly?'caret-right':'pencil-simple'} c="s" />
+      <${Ic} n=${readOnly||JP.me.side==='e'?'caret-right':'pencil-simple'} c="s" />
     </button>`;
   }
   function Library({category,select,ask}){
-    const W=JP.Work,[kind,setKind]=useState(category||'exp'),[term,filter]=useState('');
+    const W=library(),[kind,setKind]=useState(category||'exp'),[term,filter]=useState('');
     const list=W.list(kind).map(x=>W.describe({kind,id:x.id})).filter(r=>r&&(!term||[r.title,r.detail].join(' ').toLowerCase().includes(term.trim().toLowerCase())));
     const create={goal:'新建目标',exp:'新建经历',app:'添加记录',resume:'新建版本'}[kind];
     return html`<div class="wb-library">
       <div class="wb-kinds">${W.sections.map(([k,t])=>html`<button type="button" class=${cls(kind===k&&'on')} data-kind=${k} onClick=${()=>{setKind(k);filter('');}}>${t}</button>`)}</div>
-      <div class="row wb-library-tools"><input class="inp grow" type="search" aria-label="搜索成果" placeholder="搜索名称或内容" value=${term} onInput=${e=>filter(e.target.value)} />
+      <div class="row wb-library-tools"><input class="inp grow" type="search" aria-label=${JP.me.side==='e'?'搜索招聘资料':'搜索成果'} placeholder="搜索名称或内容" value=${term} onInput=${e=>filter(e.target.value)} />
         ${create&&html`<${Btn} s="s" k="p" ic="plus" on=${()=>select({kind,id:''})}>${create}<//>`}
       </div>
       <p class="sm mut">与传统视图同步 · ${list.length} 条记录</p>
@@ -104,7 +105,7 @@
   }
   function Extra({data,select,open}) {
     const [txt,change]=useState(()=>L.app(data.id)?.ws?.intro||'');
-    const o=JP.Work.describe(data);
+    const o=library().describe(data);
     if(!o)return html`<p>原记录已移除</p>`;
     if(data.kind==='batch'){
       const b=JP.by(JP.S.inbox,data.id);
@@ -122,6 +123,7 @@
     return html`<div class="col"><h3>${o.title}</h3><p>${o.detail}</p><${Btn} k="p" on=${()=>open(o.url)}>${JP.IV.mock(data.id)?.done?'查看报告':'继续面试'}<//></div>`;
   }
   const Composer=({box,send,busy,stop,source,clear,upload,home,enterSend,session,origin})=>{
+    const employer=JP.me.side==='e';
     const [text,setText]=useState(()=>JP.PageChat.draft(session,origin)),[conns,show]=useState(false);
     const write=v=>{JP.PageChat.write(session,origin,v);setText(v);};
     const run=()=>{if(!busy&&text.trim()){send(text);write('');show(false);}};
@@ -133,10 +135,11 @@
     };
     return html`<div class="wb-composer">
       ${source&&html`<button class="wb-mention" onClick=${clear}><${Ic} n="git-branch" c="s" />${source.title}<${Ic} n="x" c="s" /></button>`}
-      <textarea rows=${home?2:1} ref=${box} aria-label="主输入框" value=${text} placeholder=${source?'接着这个步骤继续提问':home?'描述你的求职目标，或上传一份材料':'继续输入任务或补充条件'} onInput=${e=>write(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(enterSend||e.ctrlKey||e.metaKey)){e.preventDefault();run();}}}></textarea>
+      <textarea rows=${home?2:1} ref=${box} aria-label="主输入框" value=${text} placeholder=${source?'接着这个步骤继续提问':home?(employer?'描述招聘任务，或引用职位和候选人资料':'描述你的求职目标，或上传一份材料'):'继续输入任务或补充条件'} onInput=${e=>write(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(enterSend||e.ctrlKey||e.metaKey)){e.preventDefault();run();}}}></textarea>
       <footer>
+        ${employer?html`<button type="button" onClick=${upload}><${Ic} n="folders" c="m" />引用招聘资料</button>`:html`
         <button type="button" disabled=${busy} onClick=${upload}><${Ic} n="paperclip" c="m" />上传材料</button><i></i>
-        <button type="button" onClick=${()=>show(!conns)}><${Ic} n="link" c="m" />数据源<${Ic} n="caret-down" c="s" /></button>
+        <button type="button" onClick=${()=>show(!conns)}><${Ic} n="link" c="m" />数据源<${Ic} n="caret-down" c="s" /></button>`}
         <span class="sp"></span>
         ${busy?html`<button class="wb-stop" onClick=${stop}><${Ic} n="pause" c="s" />停止执行</button>`:html`<button class="wb-send" title=${enterSend?'Enter 发送':'Ctrl + Enter 发送'} type="button" aria-label="发送" disabled=${!text.trim()} onClick=${run}><${Ic} n="arrow-up" c="m" /></button>`}
       </footer>
@@ -145,8 +148,8 @@
     </div>${home&&html`<${Starters} send=${send} edit=${edit} />`}`;
   };
   JP.UI.Workbench=({planAgent,ActionCard,ctx,path,q})=>{
-    const store=JP.WorkLog;
-    const prefKey='jobpilot.workbench.prefs.seeker';
+    const store=JP.WorkLog, side=JP.me.side, employer=side==='e', W=library();
+    const prefKey='jobpilot.workbench.prefs.'+JP.me.id;
     const [settings,showSettings]=useState(false);
     const [prefs,setPrefs]=useState(()=>{
       let local;
@@ -169,9 +172,10 @@
     const open=p=>panels([p]);
     const add=p=>panels(prev=>prev.concat(p));
     const back=()=>panels(prev=>prev.slice(0,-1));
-    const lib=(category='exp')=>open({view:'library',category,title:'全部成果'});
-    const select=(r,tid)=>add({view:'edit',r,tid,title:JP.Work.sections.find(x=>x[0]===r.kind)?.[1]||'成果详情'});
+    const lib=(category=employer?'job':'exp')=>open({view:'library',category,title:employer?'招聘资料':'全部成果'});
+    const select=(r,tid)=>add({view:'edit',r,tid,title:W.sections.find(x=>x[0]===r.kind)?.[1]||'成果详情'});
     const route=p=>{
+      if(employer)return go(p);
       const [, ,area,part,id]=p.split('?')[0].split('/');
       if(area==='resume'&&part==='import')return select({kind:'batch',id});
       if(area==='resume'&&part==='exp')return select({kind:'exp',id});
@@ -239,7 +243,7 @@
     };
     const panelTurn=pane?.tid&&turns.find(t=>t.id===pane.tid);
     const editor=pane?.view==='edit'?pane.r:null;
-    const live = editor&&JP.Work.describe(editor);
+    const live = editor&&W.describe(editor);
     const selected=t=>r=>select(r,t.id);
     const accepted=(t,o)=>{store.link(t.id,{kind:'goal',id:o.id});};
     const saved=r=>{
@@ -251,7 +255,7 @@
       if(pane.view==='library')return html`<${Library} category=${pane.category} select=${r=>select(r)} ask=${send} />`;
       if(pane.view==='node'&&panelTurn)return html`<${Detail} t=${panelTurn} i=${pane.index} select=${selected(panelTurn)} focus=${jump} follow=${follow} editForm=${()=>select(panelTurn.form,panelTurn.id)} lib=${lib} go=${route} />`;
       if(!editor)return null;
-      const Editor=editor.kind==='goal'?UI.WorkGoal:['intro','mock','task','batch'].includes(editor.kind)?Extra:UI.WorkEditor;
+      const Editor=employer?UI.RecruitRecord:editor.kind==='goal'?UI.WorkGoal:['intro','mock','task','batch'].includes(editor.kind)?Extra:UI.WorkEditor;
       return html`<${Editor} key=${editor.kind+editor.id} refData=${editor} data=${editor} onSelect=${saved} onOpen=${go} onClose=${back}
         onSave=${g=>{if(panelTurn)accepted(panelTurn,g);}} open=${go} select=${r=>select(r)}/>
         ${live&&html`<div class="wb-editor-footer"><button class="lnk" onClick=${()=>go(live.url)}>在传统视图打开</button>
@@ -273,6 +277,8 @@
           ${(t.pageResult.acts?.length||t.pageResult.card||t.pageResult.picked)?pageMsg(t.pageResult,true):null}
           ${(t.notes||[]).map(o=>pageMsg(o,false))}
         </div>`}
+        ${employer&&html`<${UI.RecruitResult} turn=${t} go=${go}
+          refresh=${t===turns.at(-1)&&!busy?()=>send(t.prompt,'refresh',t.selected,t.id):null} />`}
         ${t.widget==='goal'?html`<${UI.GoalResult} turn=${t} onSave=${o=>accepted(t,o)} onSelect=${selected(t)}
           onPrepare=${id=>send('准备投递 · '+JP.Work.describe({kind:'job',id}).title,'createResume',{kind:'job',id},t.id)} />`:
           !hasNewResume&&t.widget&&html`<${ActionCard} turn=${t} onAsk=${(msg,hint)=>send(msg,hint,null,t.id)}
@@ -280,9 +286,9 @@
             onPulse=${()=>refresh(x=>x+1)} />`}
         ${t.widget!=='goal'&&html`<div class="wb-result-actions">
           ${t.form&&html`<${Btn} k="p" s="s" on=${()=>select(t.form,t.id)}>编辑草稿<//>`}
-          ${t.url&&html`<${Btn} k="p" s="s" on=${()=>go(t.url)}>${'查看'+t.title}<//>`}
+          ${t.url&&(!employer||!t.items?.some(item=>item.url===t.url))&&html`<${Btn} k="p" s="s" on=${()=>go(t.url)}>${'查看'+t.title}<//>`}
           ${t.status==='failed'||t.status==='stopped'?html`<${Btn} s="s" on=${()=>send(t.prompt,t.hint,t.selected,t.parent)}>重新执行<//>`:null}
-          ${r&&html`<${Btn} s="s" on=${()=>select(r,t.id)}>${({exp:'编辑经历',resume:'查看简历',app:'查看投递',intro:'编辑自我介绍',batch:'编辑分组',profile:'编辑意向',task:'查看任务',mock:'查看练习'})[r.kind]||'查看详情'}<//>`}
+          ${r&&!employer&&html`<${Btn} s="s" on=${()=>select(r,t.id)}>${({exp:'编辑经历',resume:'查看简历',app:'查看投递',intro:'编辑自我介绍',batch:'编辑分组',profile:'编辑意向',task:'查看任务',mock:'查看练习'})[r.kind]||'查看详情'}<//>`}
           ${t.category&&html`<${Btn} s="s" on=${()=>lib(t.category)}>查看全部<//>`}
           <button class="lnk sm" onClick=${()=>inspect(t,t.stepLogs.length+1)}>执行详情</button>
         </div>`}`;
@@ -301,12 +307,12 @@
       if(!prompt)return;
       return html`<button type="button" class="wb-next-task" onClick=${()=>send(prompt,null,null,t.id,t.widget==='resume'?i+1:undefined)}><${Ic} n="git-branch" c="s"/>${prompt}<${Ic} n="arrow-right" c="s"/></button>`;
     };
-    const composer=html`<${Composer} key=${s?.id||origin?.key||'new'} session=${s} origin=${origin} box=${box} send=${send} busy=${busy} enterSend=${prefs.enterSend} stop=${()=>store.stop(s.id)} source=${source} clear=${()=>refer(null)} upload=${upload} home=${!s} />`;
+    const composer=html`<${Composer} key=${s?.id||origin?.key||'new'} session=${s} origin=${origin} box=${box} send=${send} busy=${busy} enterSend=${prefs.enterSend} stop=${()=>store.stop(s.id)} source=${source} clear=${()=>refer(null)} upload=${employer?()=>lib():upload} home=${!s} />`;
     return html`<div class="wf-shell wb">
-      <${TopBar} side="s" cur="" onBrand=${()=>choose(null)} onSwitch=${()=>go(live?.url||origin?.url||location.hash.slice(1)||'/s/home')} onMsg=${()=>go('/s/msg')} onSet=${()=>go('/s/set')} />
+      <${TopBar} side=${side} cur="" onBrand=${()=>choose(null)} onSwitch=${()=>go(live?.url||origin?.url||location.hash.slice(1)||'/'+side+'/home')} onMsg=${()=>go('/'+side+'/msg')} onSet=${()=>go('/'+side+'/set')} />
       <div class=${cls('wb-workspace',prefs.collapsed&&'wb-slim')}>
       <${UI.WorkSidebar} current=${s} collapsed=${prefs.collapsed} onToggle=${toggle} choose=${choose}
-        onLibrary=${()=>lib()} onSettings=${()=>showSettings(true)} onProfile=${()=>go('/s/resume?tab=me')} />
+        onLibrary=${()=>lib()} onSettings=${()=>showSettings(true)} onProfile=${()=>go(employer?'/e/set':'/s/resume?tab=me')} />
       <div class="wf-canvas wb-layout">
         <${UI.WorkMap} key=${s?.id||'new'} turns=${turns} current=${current} showMap=${prefs.showMap} onFocus=${t=>jump(t.id)} onPick=${inspect} chosen=${pane?.view==='node'?pane.tid+'-'+pane.index:''} panel=${pane} />
         <div class="wf-body">
@@ -317,7 +323,7 @@
               </button>`}
             </header>
             ${!s ? html`<div class="wb-home"><div class="wb-welcome">
-              <h1 class="dsp">你想先做什么？</h1>
+              <h1 class="dsp">${employer?'想先处理哪件招聘任务？':'你想先做什么？'}</h1>
               ${composer}
             </div></div>`:html`<div class="wf-chat-zone wb-dialog">
               <div class="wf-stream" ref=${stream}><div class="wf-stream-in">
