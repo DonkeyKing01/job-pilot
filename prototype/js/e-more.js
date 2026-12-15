@@ -69,7 +69,7 @@
           <aside><div class="card pad"><h3 class="b" style="font-size:15px">投递来源</h3><div class="mt8"><${Bars} rows=${Object.keys(srcs).map(k => [k, srcs[k], srcs[k] + ' 人'])} max=${cnt.all} cl="m" /></div></div>
             <div class="card pad"><h3 class="b" style="font-size:15px">候选人的面试体验反馈</h3>${voice.length ? voice.slice(0, 4).map(v => html`<p class="quote mt8">${v.t}<small>${JP.fmt.ago(v.at)} · 匿名</small></p>`) : html`<p class="sm mut mt8">这一轮还没有收到反馈。候选人在复盘时可以匿名填写。</p>`}</div></aside></div>` : null}
       ${tab === 'review' ? html`<div class="banner plain mt16"><${Ic} n="info" /><span><b>${rv.job}</b>　${JP.fmt.md(rv.closed)}结束，计划招 ${rv.hc} 人，入职 ${rv.funnel[5][1]} 人。${openF ? '助手指出了 ' + rv.finds.length + ' 个问题，还有 ' + openF + ' 条建议等用人经理确认。' : '建议都处理完了。'}</span></div>
-        <div class="cols mt16"><div><${Hd} t="助手指出的问题" sub="采纳后会直接改题库或设置，下一轮招聘用新的" />
+        <div class="cols mt16"><div><div class="row mt12"><${Btn} on=${() => JP.go('/e/process/j1')}>整理招聘 SOP<//><${Btn} on=${() => JP.go('/e/knowledge')}>打开 SOP 知识库<//></div><${Hd} t="助手指出的问题" sub="采纳后会直接改题库或设置，下一轮招聘用新的" />
             ${rv.finds.map((x, i) => html`<div class="card pad"><div class="row top"><span class="num">${i + 1}</span><div class="grow"><b style="font-size:15.5px">${x.t}</b><p class="ink2 mt4">${x.d}</p><${Note} title="建议"><p>${x.fix}</p>${x.add ? x.add.qs.map(t => html`<p class="mt4">「${t}」</p>`) : null}${x.swap ? html`<p class="mt4">「${x.swap.q}」</p>` : null}<//>
               <div class="row mt12">${x.st === 'open' ? (me('mgr') ? html`<${Btn} k="p" on=${() => { A.reviewFix(x.id, true); JP.toast(x.sla ? '已打开评价提醒' : '题库已更新到第 ' + JP.S.ent.bank.ver + ' 版'); }}>采纳并更新<//><${Btn} on=${() => A.reviewFix(x.id, false)}>不采纳<//>` : html`<${Tag} c="lemon">等陈屹确认<//>`) : html`<${Tag} c=${x.st === 'ok' ? 'mint' : 'plain'} ic=${x.st === 'ok' ? 'check' : ''}>${x.st === 'ok' ? '已采纳' : '没有采纳'}<//><span class="sm mut">${L.who(x.by)} · ${JP.fmt.ago(x.at)}</span>${x.st === 'ok' && !x.sla ? html`<${Lnk} go="/e/iv?tab=bank">看题库<//>` : x.st === 'ok' ? html`<${Lnk} go="/e/set">看设置<//>` : null}`}</div></div></div></div>`)}</div>
           <aside><div class="card pad"><h3 class="b" style="font-size:15px">各环节人数</h3><div class="mt8"><${Bars} rows=${rv.funnel.map(x => [x[0], x[1], x[1] + ' 人'])} max=${rv.funnel[0][1]} /></div></div>
@@ -90,15 +90,15 @@
   const CAN = [['新建职位、填招聘条件、发布', 1, 0, 0], ['写工作内容、确认任职要求', 0, 1, 0], ['简历初筛', 1, 0, 0], ['用人经理筛选、安排 AI 面试', 0, 1, 0], ['确认面试方案、复核面试报告', 0, 0, 1], ['填面试评价', 1, 0, 1], ['每一轮通过或淘汰的决定', 0, 1, 0], ['发通知、发 Offer', 1, 0, 0], ['看候选人附上的材料', 1, 1, 1]];
   const TM = [['invite', 'AI 面试邀请'], ['pass', '通过通知'], ['outScreen', '结果通知（未进入面试）'], ['out', '结果通知（面试后未通过）']];
   const ESet = () => { const s = JP.S.ent;
-    return html`<${Page}><${PageHead} title="设置" sub="澄明支付" />
+    return html`<${Page}><${PageHead} title="设置" sub="澄明支付"><${Btn} on=${() => JP.go('/e/team')}>成员与协作权限<//><//>
       <div class="card pad"><h3 class="b" style="font-size:15px">成员</h3><table class="tbl mt8"><thead><tr><th>姓名</th><th>角色</th><th>部门</th><th>负责范围</th></tr></thead><tbody>${s.members.map(m => html`<tr><td><div class="row"><${Ava} ch=${m.name[0]} s="s" c="c4" /><b>${m.name}</b>${JP.me.id === m.id ? html`<${Tag} c="plain">你<//>` : null}</div></td><td>${m.role}</td><td>${m.dept}</td><td class="ink2">${m.scope}</td></tr>`)}</tbody></table></div>
       <div class="card pad"><h3 class="b" style="font-size:15px">每个角色能做什么</h3><table class="tbl mt8"><thead><tr><th>操作</th><th>HR</th><th>用人经理</th><th>面试官</th></tr></thead><tbody>${CAN.map(r => html`<tr><td>${r[0]}</td>${[1, 2, 3].map(i => html`<td>${r[i] ? html`<${Ic} n="check" c="m" />` : ''}</td>`)}</tr>`)}</tbody></table><p class="sm mut mt8">助手可以起草任职要求、面试题、通知，整理面试回答；通过、淘汰和打分都由人来定。</p></div>
-      <div class="card pad"><h3 class="b" style="font-size:15px">招聘流程</h3><div class="row wrap mt12">${JP.STG_ORDER.map((k, i) => html`${i ? html`<${Ic} n="arrow-right" c="s" />` : null}<span class="tag lg">${JP.STG[k].t}<span class="mut" style="font-weight:400">${L.who(JP.STG[k].who)}</span></span>`)}</div>
+      <div class="card pad"><div class="row"><h3 class="b grow" style="font-size:15px">招聘流程</h3><${Btn} s="s" on=${() => JP.go('/e/workflow/j1')}>配置岗位流程<//></div><div class="row wrap mt12">${JP.STG_ORDER.map((k, i) => html`${i ? html`<${Ic} n="arrow-right" c="s" />` : null}<span class="tag lg">${JP.STG[k].t}<span class="mut" style="font-weight:400">${L.who(JP.STG[k].who)}</span></span>`)}</div>
         <div class="todo-li mt12"><div class="grow"><p class="b">面试评价提醒</p><small>面试结束 ${s.sla.hours} 小时内没有填评价，自动提醒面试官</small></div><${Sw} on=${s.sla.evalRemind} set=${v => A.entSet(e => { e.sla.evalRemind = v; })} label="面试评价提醒" /></div></div>
       <div class="card pad"><h3 class="b" style="font-size:15px">通知模板</h3><p class="sm mut mt4">助手起草通知时用这里的写法。大括号里的内容会自动换成候选人和职位的信息。</p>${TM.map(t => html`<div class="mt12"><${Field} label=${t[1]}><${Area} v=${s.tmpl[t[0]]} set=${v => A.entSet(e => { e.tmpl[t[0]] = v; })} rows="5" /><//></div>`)}</div><//>`; };
 
   JP.page('e/talent', Talent, { ctx: () => ({ key: 'talent', label: '', sug: ['今天有哪些要处理'] }) });
   JP.page('e/data', Data, { ctx: (p, q) => ({ key: 'data', jobId: q.job || 'j1', label: '', sug: ['这个职位卡在哪个环节', '今天有哪些要处理'] }) });
-  JP.page('e/msg', EMsgs, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理'] }) });
-  JP.page('e/set', ESet, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理'] }) });
+  JP.page('e/msg', props => html`<${JP.RoleMessages} ...${props} />`, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理'] }) });
+  JP.page('e/set', props => html`<${JP.RoleSettings} ...${props} />`, { ctx: () => ({ key: 'home', label: '', sug: ['今天有哪些要处理'] }) });
 })();

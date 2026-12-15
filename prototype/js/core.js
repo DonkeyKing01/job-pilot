@@ -60,7 +60,8 @@
   JP.ROLES = {
     seeker: { id: 'seeker', name: '刘一航', short: '小刘', role: '求职者', side: 's', ch: '刘' },
     hr: { id: 'hr', name: '周岚', short: '周岚', role: 'HR', side: 'e', ch: '周' },
-    mgr: { id: 'mgr', name: '陈屹', short: '陈屹', role: '用人经理', side: 'e', ch: '陈' },
+    mgr: { id: 'mgr', name: '陈屹', short: '陈屹', role: '用人负责人', side: 'e', ch: '陈' },
+    admin: { id: 'admin', name: '许知远', short: '许知远', role: '管理者', side: 'e', ch: '许' },
     itv: { id: 'itv', name: '宋砚', short: '宋砚', role: '面试官', side: 'e', ch: '宋' }
   };
   let me = 'seeker';

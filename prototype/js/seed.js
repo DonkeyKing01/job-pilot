@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const JP = window.JP;
-  JP.SEED_V = 9;
+  JP.SEED_V = 12;
   const D = (off, hm) => JP.iso(new Date(2026, 11, 2 + off, +hm.slice(0, 2), +hm.slice(3)));
   JP.D0 = D;
   const NOW0 = new Date(2026, 11, 2, 21, 40);
@@ -573,6 +573,8 @@
     const myC = [];
     s.exps.forEach(e => e.claims.forEach(c => { if (c.ok) myC.push({ id: c.id, text: c.text, ev: c.ev, tags: c.tags, exp: e.id, expName: e.name }); }));
     s.apps.forEach(a => { const job = a.jobId === 'j1' ? j1 : JP.JOBMAP[a.jobId]; a.ws.sig = L.sigOf(job, myC); a.ws.matchAt = a.tl[0].at; });
+    s.ent.company = JP.companyInitial();
+    s.ent.company.roleTrial = JP.RoleSeed();
     return s;
   };
 
