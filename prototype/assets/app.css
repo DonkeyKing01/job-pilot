@@ -1140,3 +1140,6 @@ button.jg-edge:hover{background:#fff5bd}
 .jg-reason details{padding:7px 0}
 .jg-reason summary{cursor:pointer}
 .jg-first .jg-compose textarea{min-height:70px}
+.ad-finished-resume{background:white;padding:26px;margin-top:16px;border:1px solid var(--hair);border-radius:8px}
+.ad-finished-resume h2{font-size:24px}.ad-finished-resume section{margin-top:20px}
+.ad-finished-resume li{margin:9px 0;line-height:1.8}.ad-materials{padding:12px;background:var(--panel);margin-top:12px}
