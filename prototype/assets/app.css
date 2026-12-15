@@ -1098,3 +1098,5 @@ ol.plain.dec{list-style:decimal}
 .cf-dr-body .g3{grid-template-columns:minmax(0,1fr)}
 .cf-dr-body .jf-edge{width:20px}
 .cf-dr-body .jf-edge small{display:none}
+
+.devact .srcl{font-size:11.5px;margin-left:4px;white-space:nowrap}

@@ -443,6 +443,8 @@
       mk('项目', cap(1).key, '把「' + cap(1).name + '」的产出整理成可引用的材料', '证据条数 +1', '画像新增一条证据'),
       mk('面试', first.k, '用一次正式 AI 面试检验「' + first.t + '」', '企业评价达到能独立做', '企业 AI 面试评级 >= 能独立做')
     ];
+    /* 动作 id 固定成 dev1..dev6：发展规划把它们存进 s.tasks，首页/复盘/助手共用同一份任务 */
+    actions.forEach((a, i) => { a.id = 'dev' + (i + 1); });
     const phases = [
       { id: 'p1', span: '第 1 至 4 周', t: '先补最短的一块', goal: '「' + first.t + '」从 L' + M.mine[first.k] + ' 到 L' + Math.min(4, M.mine[first.k] + 1), acts: [actions[0], actions[1]] },
       { id: 'p2', span: '第 5 至 8 周', t: '把第二块讲清楚', goal: '「' + second.t + '」能在追问下讲清', acts: [actions[2], actions[3]] },
