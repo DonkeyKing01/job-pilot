@@ -216,3 +216,12 @@
     .wb .wb-writing::after {display:none}
   }
 }
+
+@media screen {
+  .shell:not(.ent) .page-continue {display:inline-flex;align-items:center;gap:6px;border-radius:9px;min-height:32px;padding:5px 10px;background:var(--mint-2);color:var(--mint-ink);font-size:13px;font-weight:500;white-space:nowrap}
+  .shell:not(.ent) .page-continue:hover {background:#cfead9}
+  .wb .wb-chat-head .page-continue {max-width:40%}
+  .wb .wb-chat-head .page-continue span {overflow:hidden;text-overflow:ellipsis}
+  .wb .wb-page-out .msg.ai {margin:8px 0 0;max-width:none;background:transparent;border:0;padding:0}
+  .wb .wb-page-out .msg-card {max-width:600px}
+}

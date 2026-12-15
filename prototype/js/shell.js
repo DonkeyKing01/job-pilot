@@ -44,6 +44,7 @@
     };
     const changeMode = () => {
       if (classic) {
+        if (JP.PageChat.visible) return JP.PageChat.open(JP.PageChat.visible);
         if (localDesk()) {
           JP.U.resumeDesk = location.hash.slice(1);
           JP.setView('agent', '/s/home');

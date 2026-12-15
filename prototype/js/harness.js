@@ -687,6 +687,8 @@
     return null;
   };
 
+  JP.seekerPlan = planAgent;
+
   /* ── 9. 主工作台 Shell ──────────────────────────────────────────────── */
   const S_KEY = () => 'jobpilot.wf.v6.' + JP.me.id;
   const loadSess = () => { try { const o = JSON.parse(sessionStorage.getItem(S_KEY()) || 'null'); if (o && Array.isArray(o.list)) return o; } catch (e) {} return { list: [], activeId: null }; };

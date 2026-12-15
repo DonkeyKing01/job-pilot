@@ -137,8 +137,8 @@
       return { text: '「' + JP.cut(hit.c.text, 26) + '」这句，仓库的 ' + f.name + ' 尚未导入。要将这份材料关联到该描述吗？', acts: [{ t: '关联材料', run: 'repoEvidence', arg: { claim: hit.c.id, file: f.id }, pri: true, once: true }, { t: '取消', run: 'noop', once: true }] };
     } }; } });
   JP.RUN.addEvidence = id => JP.UI.addEvidence(id);
-  JP.RUN.repoEvidence = (arg, ctx) => { A.evidenceFromRepo(arg.claim, arg.file); const x = L.claim(arg.claim), key = JP.me.id + '|' + ctx.key;
-    if (x?.c.src?.f !== arg.file) return JP.aiSay(key, { text: '未匹配到这条描述，请核对材料或选择其他文件。' });
-    JP.aiSay(key, { text: '已关联材料。' + (x.c.fix ? x.c.fix.why + '要按材料改吗？' : ''), acts: x.c.fix ? [{ t: '采纳修改', run: 'claimFix', arg: { id: arg.claim, yes: true }, pri: true, once: true }, { t: '保持原样', run: 'claimFix', arg: { id: arg.claim, yes: false }, once: true }] : null }); };
+  JP.RUN.repoEvidence = (arg, ctx) => { A.evidenceFromRepo(arg.claim, arg.file); const x = L.claim(arg.claim), say = ctx.say || (o=>JP.aiSay(JP.me.id+'|'+ctx.key,o));
+    if (x?.c.src?.f !== arg.file) return say({ text: '未匹配到这条描述，请核对材料或选择其他文件。' });
+    say({ text: '已关联材料。' + (x.c.fix ? x.c.fix.why + '要按材料改吗？' : ''), acts: x.c.fix ? [{ t: '采纳修改', run: 'claimFix', arg: { id: arg.claim, yes: true }, pri: true, once: true }, { t: '保持原样', run: 'claimFix', arg: { id: arg.claim, yes: false }, once: true }] : null }); };
   JP.RUN.claimFix = arg => { A.claimFix(arg.id, arg.yes); JP.toast(arg.yes ? '已按材料修改，用到这句的简历会一起更新' : '保持原样'); };
 })();

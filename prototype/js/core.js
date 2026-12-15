@@ -21,9 +21,18 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 存不下就只留在内存里 */ } };
   /* 生成一份初始数据。seedAfter 里是要用到统计结果的那几处（收藏、今天新增的职位数等），等数据就位后再补上。 */
   const fresh = () => { S = JP.seed(); JP.rev++; if (JP.seedAfter) { JP.seedAfter(S); JP.rev++; } };
+  // 短期预览版多存了招聘侧字段，保留已编辑的求职者记录。
+  const loadRecord = raw => {
+    const data = JSON.parse(raw);
+    if (JP.SEED_V === 9 && data?.v === 12 && data.ent?.company?.roleTrial) {
+      data.v = JP.SEED_V;
+      delete data.ent.company;
+    }
+    return data;
+  };
   JP.boot = () => {
     let o = null;
-    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+    try { o = loadRecord(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     if (o && o.v === JP.SEED_V) S = o; else fresh();
   };
   /* 所有改动都走这里：JP.set(s => { 按 id 找到对象再改 })。rev 每次加一，读数据的缓存靠它失效。 */
@@ -32,7 +41,7 @@
   JP.reset = () => { fresh(); JP.U = freshU(); save(); emit(); };
   window.addEventListener('storage', e => {
     if (e.key !== KEY || !e.newValue) return;
-    try { const o = JSON.parse(e.newValue); if (o && o.v === JP.SEED_V) { S = o; JP.rev++; emit(); } } catch (err) { /* 忽略 */ }
+    try { const o = loadRecord(e.newValue); if (o && o.v === JP.SEED_V) { S = o; JP.rev++; emit(); } } catch (err) { /* 忽略 */ }
   });
 
   /* 临时界面状态：浮层、提示、助手栏开合 */

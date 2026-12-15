@@ -9,7 +9,8 @@
   /* {id, side, when(ctx), m: 正则, run(ctx, text) → {steps, done() → {text, card, acts}}} */
   JP.skill = o => skills.push(o);
   const tkey = ctx => JP.me.id + '|' + ctx.key;
-  const thread = ctx => JP.S.threads[tkey(ctx)] || [];
+  const thread = ctx => JP.me.side==='s'
+    ? JP.PageChat.messages(JP.PageChat.find(ctx),ctx) : JP.S.threads[tkey(ctx)] || [];
   JP.thread = thread;
   const find = (ctx, text) => skills.filter(k => k.side === JP.me.side && (!k.when || k.when(ctx))).sort((a, b) => (b.when ? 1 : 0) - (a.when ? 1 : 0)).find(k => k.m.test(text));
   JP.findSkill = find;
@@ -19,6 +20,7 @@
   let timer = 0;
   JP.ask = (ctx, text) => {
     if (JP.view === 'agent' && !JP.route.path.startsWith('/s/apps') && JP.harnessAsk) { JP.harnessAsk(text, ctx); return; }
+    if (JP.me.side==='s') return JP.PageChat.ask(ctx,text);
     if (JP.U.busy) return;
     const key = tkey(ctx), mid = JP.uid('ms'), k = find(ctx, text);
     let r;
@@ -46,10 +48,15 @@
 
   const Msg = ({ m, ctx, tk }) => {
     if (m.who === 'me') return html`<div class="msg me">${m.text}</div>`;
-    const click = a => { if (a.once) JP.set(s => { const x = JP.by(s.threads[tk], m.id); if (x) { x.acts = null; x.picked = a.t; } }); if (a.go) JP.go(a.go); else if (JP.RUN[a.run]) JP.RUN[a.run](a.arg, ctx, m); };
+    const click = a => {
+      if (m.turn) {
+        const data=m.turn.id===m.id?m.turn.pageResult:m.turn.notes.find(x=>x.id===m.id);
+        return JP.PageChat.act(m.session,m.turn,data,a);
+      }
+      if (a.once) JP.set(s => { const x = JP.by(s.threads[tk], m.id); if (x) { x.acts = null; x.picked = a.t; } }); if (a.go) JP.go(a.go); else if (JP.RUN[a.run]) JP.RUN[a.run](a.arg, ctx, m); };
     return html`<div class="msg ai">
       ${m.steps && m.steps.length ? html`<ul class="steps">${m.steps.map((s, i) => (m.busy && i > m.n ? null : html`<li class=${!m.busy || i < m.n ? 'done' : ''}><${Ic} n=${!m.busy || i < m.n ? 'check' : 'circle-notch'} c=${m.busy && i >= m.n ? 'spin' : ''} /><span>${s}</span></li>`))}</ul>` : null}
-      ${m.busy && !(m.steps && m.steps.length) ? html`<span class="typing"><i></i><i></i><i></i></span>` : null}
+      ${m.busy && !m.text && !(m.steps && m.steps.length) ? html`<span class="typing"><i></i><i></i><i></i></span>` : null}
       ${m.text ? html`<div class="txt">${m.text}</div>` : null}
       ${m.card ? html`<div class="msg-card">${m.card.title && html`<h5>${m.card.title}</h5>`}<ul>${m.card.items.map((it, i) => html`<li><i>${it.k || i + 1}</i><span>${it.t}</span></li>`)}</ul></div>` : null}
       ${m.acts && m.acts.length ? html`<div class="acts">${m.acts.map(a => html`<${Btn} s="s" k=${a.pri ? 'p' : ''} on=${() => click(a)}>${a.t}<//>`)}</div>` : null}
@@ -57,16 +64,40 @@
     </div>`;
   };
 
+  JP.UI.PageMessage=Msg;
   const Asst = ({ ctx, onHide, children }) => {
-    const tk = tkey(ctx), th = thread(ctx), [t, setT] = useState(''), body = useRef(), box = useRef();
-    const last = th[th.length - 1], sig = th.length + ':' + (last ? (last.n || 0) + (last.busy ? 'b' : '') + (last.acts ? 'a' : '') : '');
-    useEffect(() => { const el = body.current; if (el) el.scrollTop = el.scrollHeight; }, [sig, tk]);
+    const seeker=JP.me.side==='s', bridge=JP.PageChat;
+    const [,refresh]=useState(0);
+    const session=seeker&&bridge.find(ctx),busy=seeker?!!session?.turns.at(-1)?.busy:!!JP.U.busy;
+    JP.useLayoutEffect(()=>{
+      if(!seeker)return;
+      bridge.visible=ctx;
+      const sub=JP.WorkLog.sub(()=>refresh(v=>v+1));
+      return ()=>{sub();if(bridge.visible===ctx)bridge.visible=null;};
+    },[seeker,ctx]);
+    const clear=()=>{
+      if(seeker&&session){JP.WorkLog.archive(session.id);JP.toast('对话已归档');}
+      else JP.set(s => { s.threads[tkey(ctx)] = []; });
+    };
+    const tk = tkey(ctx), th = seeker?bridge.messages(session,ctx):thread(ctx), [t, setT] = useState(()=>seeker?bridge.draft(session,ctx):''), body = useRef(), box = useRef();
+    JP.useLayoutEffect(()=>{if(seeker)setT(bridge.draft(session,ctx));},[seeker,session?.id,tk]);
+    const last = th[th.length - 1], sig = th.length + ':' + (last?.text?.length||0) + ':' + (last ? (last.n || 0) + (last.busy ? 'b' : '') + (last.acts ? 'a' : '') : '');
+    JP.useLayoutEffect(()=>{
+      const el=body.current;
+      if(!el)return;
+      // 投递页下方还有完整简历，切回来时先对齐最后一条消息。
+      const end=session&&children&&el.querySelectorAll(':scope > .msg');
+      const tail=end?.[end.length-1];
+      if(tail)el.scrollTop+=tail.getBoundingClientRect().bottom-el.getBoundingClientRect().bottom+12;
+      else el.scrollTop=el.scrollHeight;
+    },[sig,tk,session?.id]);
     useEffect(() => { JP.focusAsk = () => box.current && box.current.focus(); return () => { JP.focusAsk = null; }; }, []);
-    const send = v => { const x = (v || t).trim(); if (!x || JP.U.busy) return; setT(''); JP.ask(ctx, x); };
+    const send = v => { const x = (v || t).trim(); if (!x || busy) return; setT(''); if(seeker)bridge.write(session,ctx,''); JP.ask(ctx, x); };
     const sug = sugOf(ctx), paused = JP.me.side === 's' && JP.S.auto.paused;
     return html`<section class="asst" aria-label="助手">
-      <header class="asst-h"><span class="bot-i"><${Ic} n="sparkle" c="m" /></span><div class="grow"><b>助手</b><small class=${cls('asst-st', JP.U.busy ? 'busy' : paused ? 'off' : '')}><i></i>${JP.U.busy ? '处理中' : paused ? '自动处理已暂停' : '在线'}</small></div>
-        ${th.length ? html`<button type="button" class="ibtn tip tb" data-tip="清空对话" aria-label="清空对话" onClick=${() => JP.set(s => { s.threads[tk] = []; })}><${Ic} n="broom" c="m" /></button>` : null}
+      <header class="asst-h"><span class="bot-i"><${Ic} n="sparkle" c="m" /></span><div class="grow"><b>${seeker?'本页助手':'助手'}</b><small class=${cls('asst-st', busy ? 'busy' : paused ? 'off' : '')}><i></i>${busy ? '处理中' : paused ? '自动处理已暂停' : '在线'}</small></div>
+        ${seeker&&html`<button type="button" class="page-continue" onClick=${()=>bridge.open(ctx)}><${Ic} n="flow-arrow" c="s"/>${th.length?'查看画布':'去工作台'}</button>`}
+        ${th.length ? html`<button type="button" class="ibtn tip tb" disabled=${seeker&&busy} data-tip=${session?'归档对话':'清空对话'} aria-label=${session?'归档对话':'清空对话'} onClick=${clear}><${Ic} n=${session?'tray':'broom'} c="m" /></button>` : null}
         <button type="button" class="ibtn tip tb" data-tip="收起" aria-label="收起助手" onClick=${onHide}><${Ic} n="sidebar-simple" c="m" /></button></header>
       ${ctx.label ? html`<div class="asst-ctx"><${Ic} n="map-pin" c="s" />当前：<b>${ctx.label}</b></div>` : null}
       <div class="asst-b" ref=${body}>
@@ -74,9 +105,9 @@
         ${children}
       </div>
       <footer class="asst-f">
-        ${sug.length && !JP.U.busy ? html`<div class="sug">${sug.slice(0, 4).map(x => html`<button type="button" onClick=${() => send(x)}>${x}</button>`)}</div>` : null}
-        <div class="ask"><textarea ref=${box} rows="1" placeholder="给助手发消息" value=${t} onInput=${e => { setT(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); e.target.style.height = 'auto'; } }}></textarea>
-          <button type="button" class="send" aria-label="发送" disabled=${!t.trim() || !!JP.U.busy} onClick=${() => send()}><${Ic} n="arrow-up" c="m" /></button></div>
+        ${sug.length && !busy ? html`<div class="sug">${sug.slice(0, 4).map(x => html`<button type="button" onClick=${() => send(x)}>${x}</button>`)}</div>` : null}
+        <div class="ask"><textarea ref=${box} rows="1" placeholder="给助手发消息" value=${t} onInput=${e => { setT(e.target.value);if(seeker)bridge.write(session,ctx,e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); e.target.style.height = 'auto'; } }}></textarea>
+          ${seeker&&busy ? html`<button class="send" aria-label="停止执行" title="停止执行" onClick=${()=>JP.WorkLog.stop(session.id)}><${Ic} n="pause" c="m"/></button>` : html`<button type="button" class="send" aria-label="发送" disabled=${!t.trim() || !!busy} onClick=${() => send()}><${Ic} n="arrow-up" c="m" /></button>`}</div>
       </footer>
     </section>`;
   };

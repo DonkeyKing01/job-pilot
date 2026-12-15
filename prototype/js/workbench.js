@@ -121,8 +121,9 @@
     }
     return html`<div class="col"><h3>${o.title}</h3><p>${o.detail}</p><${Btn} k="p" on=${()=>open(o.url)}>${JP.IV.mock(data.id)?.done?'查看报告':'继续面试'}<//></div>`;
   }
-  const Composer=({box,send,busy,stop,source,clear,upload,home,enterSend})=>{
-    const [text,write]=useState(''),[conns,show]=useState(false);
+  const Composer=({box,send,busy,stop,source,clear,upload,home,enterSend,session,origin})=>{
+    const [text,setText]=useState(()=>JP.PageChat.draft(session,origin)),[conns,show]=useState(false);
+    const write=v=>{JP.PageChat.write(session,origin,v);setText(v);};
     const run=()=>{if(!busy&&text.trim()){send(text);write('');show(false);}};
     const tools=[['mail','邮箱'],['cal','日历'],['repo','代码仓库']];
     const edit=prompt=>{
@@ -162,6 +163,7 @@
     const stream=useRef(),box=useRef(),runRef=useRef(),panelBox=useRef();
     useLayoutEffect(()=>store.sub(()=>refresh(n=>n+1)),[]);
     const s=store.current(), turns=s?.turns||[],current=turns.find(t=>t.id===focusId)||turns.at(-1),busy=!!turns.at(-1)?.busy;
+    const origin=s?.origin||(!s&&JP.U.workPage);
     const pane=stack.at(-1);
     const go=url=>{delete JP.U.resumeDesk;JP.setView('classic',url);};
     const open=p=>panels([p]);
@@ -181,10 +183,12 @@
       }
       go(p);
     };
-    const choose=id=>{showSettings(false);panels([]);focus('');refer(null);store.choose(id);};
+    const choose=id=>{delete JP.U.workPage;delete JP.U.resumeDesk;showSettings(false);panels([]);focus('');refer(null);store.choose(id);};
     const send=(text,hint,record,previous,step)=>{
       if(busy)return;
-      const id=store.start({text,hint,selected:record||source?.record,parent:previous||source?.tid,parentStep:previous?step:source?.index,planAgent,page:ctx});
+      const pagePlan=origin&&!hint&&!record&&!source?()=>JP.PageChat.plan(origin,text):undefined;
+      const id=store.start({text,hint,origin:origin||undefined,pagePlan,selected:record||source?.record,parent:previous||source?.tid,parentStep:previous?step:source?.index,planAgent,page:origin||ctx});
+      if(id)JP.PageChat.write(s,origin,'');
       focus(id);panels([]);refer(null);
     };
     runRef.current=send;
@@ -262,7 +266,13 @@
       const r=t.refs?.[0];
       const resume=t.refs?.find(r=>r.kind==='resume');
       const hasNewResume=t.widget==='resume'&&resume&&L.app(t.params.appId)?.resume!==resume.id;
+      const pageMsg=(data,main)=>html`<${UI.PageMessage} key=${main?t.id:data.id}
+        m=${{...data,who:'ai',id:main?t.id:data.id,text:main?'':data.text,steps:[],turn:t,session:s}} ctx=${t.origin} />`;
       return html`<p class="wb-reply">${t.reply}</p>
+        ${t.pageResult&&html`<div class="wb-page-out">
+          ${(t.pageResult.acts?.length||t.pageResult.card||t.pageResult.picked)?pageMsg(t.pageResult,true):null}
+          ${(t.notes||[]).map(o=>pageMsg(o,false))}
+        </div>`}
         ${t.widget==='goal'?html`<${UI.GoalResult} turn=${t} onSave=${o=>accepted(t,o)} onSelect=${selected(t)}
           onPrepare=${id=>send('准备投递 · '+JP.Work.describe({kind:'job',id}).title,'createResume',{kind:'job',id},t.id)} />`:
           !hasNewResume&&t.widget&&html`<${ActionCard} turn=${t} onAsk=${(msg,hint)=>send(msg,hint,null,t.id)}
@@ -291,9 +301,9 @@
       if(!prompt)return;
       return html`<button type="button" class="wb-next-task" onClick=${()=>send(prompt,null,null,t.id,t.widget==='resume'?i+1:undefined)}><${Ic} n="git-branch" c="s"/>${prompt}<${Ic} n="arrow-right" c="s"/></button>`;
     };
-    const composer=html`<${Composer} key=${s?.id||'new'} box=${box} send=${send} busy=${busy} enterSend=${prefs.enterSend} stop=${()=>store.stop(s.id)} source=${source} clear=${()=>refer(null)} upload=${upload} home=${!s} />`;
+    const composer=html`<${Composer} key=${s?.id||origin?.key||'new'} session=${s} origin=${origin} box=${box} send=${send} busy=${busy} enterSend=${prefs.enterSend} stop=${()=>store.stop(s.id)} source=${source} clear=${()=>refer(null)} upload=${upload} home=${!s} />`;
     return html`<div class="wf-shell wb">
-      <${TopBar} side="s" cur="" onBrand=${()=>choose(null)} onSwitch=${()=>go(live?.url||location.hash.slice(1)||'/s/home')} onMsg=${()=>go('/s/msg')} onSet=${()=>go('/s/set')} />
+      <${TopBar} side="s" cur="" onBrand=${()=>choose(null)} onSwitch=${()=>go(live?.url||origin?.url||location.hash.slice(1)||'/s/home')} onMsg=${()=>go('/s/msg')} onSet=${()=>go('/s/set')} />
       <div class=${cls('wb-workspace',prefs.collapsed&&'wb-slim')}>
       <${UI.WorkSidebar} current=${s} collapsed=${prefs.collapsed} onToggle=${toggle} choose=${choose}
         onLibrary=${()=>lib()} onSettings=${()=>showSettings(true)} onProfile=${()=>go('/s/resume?tab=me')} />
@@ -302,6 +312,9 @@
         <div class="wf-body">
           <section class="wf-pane wf-main wb-chat" aria-label="AI 对话工作区">
             <header class="wb-chat-head"><${Ic} n="sparkle" c="m" /><b>${s?.title||'AI 工作台'}</b><span class="sp"></span>
+              ${origin?.url&&html`<button type="button" class="page-continue" title=${origin.label} onClick=${()=>go(origin.url)}>
+                <${Ic} n="arrow-left" c="s"/><span>${JP.PageChat.backLabel(origin.url)}</span>
+              </button>`}
             </header>
             ${!s ? html`<div class="wb-home"><div class="wb-welcome">
               <h1 class="dsp">你想先做什么？</h1>

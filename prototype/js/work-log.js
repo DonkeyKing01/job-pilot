@@ -82,10 +82,12 @@
     const t=s.turns.at(-1), shown=partials.get(t);
     end(s,t,'stopped',shown?shown+'…（已停止）':'已停止执行，完成的步骤已保留。');
   }
-  function start({text,hint,selected,parent,parentStep,planAgent,page,pagePlan}) {
+  function start({text,hint,selected,parent,parentStep,planAgent,page,pagePlan,origin,sessionId=current}) {
     text=text.trim();
-    if(!text || runs.has(current))return;
-    const s=sessions.get(current)||{id:JP.uid('cs'),title:JP.cut(text,20),turns:[],ctx:null};
+    if(!text || runs.has(sessionId))return;
+    const title=origin?.label?origin.label.split(' · ')[0]+' · '+text:text;
+    const s=sessions.get(sessionId)||{id:JP.uid('cs'),title:JP.cut(title,24),turns:[],ctx:null};
+    if(origin)s.origin=origin;
     if(s.archived)s.archived=false;
     const prior=parent && s.turns.find(t=>t.id===parent);
     const base=prior?prior.ctx:s.ctx;
@@ -93,6 +95,7 @@
     const context=selected?{selected,appId:selected.kind==='app'?selected.id:undefined}:upstream?{...base,selected:null,scope:upstream.refs||[]}:base;
     const t={id:JP.uid('t'),prompt:text,hint,at:Date.now(),busy:true,status:'running',stepLogs:[],parent:parent||null,
       parentStep,selected:selected && {kind:selected.kind,id:selected.id},inputRefs:JP.Work.note(selected?[selected]:upstream?.refs),refs:[]};
+    if(origin)t.origin=origin;
     s.turns.push(t);
     const run={tid:t.id,timer:null};
     runs.set(s.id,run);
@@ -127,6 +130,7 @@
       if (runs.get(s.id)!==run) return;
       if (JP.me.id!=='seeker') {stop(s.id);return;}
       try {
+        if(typeof plan==='function')plan=plan();
         plan ||= JP.Work.plan(text,hint,context,planAgent,page);
         const p=plan.steps[i];
         if(p){
@@ -160,6 +164,11 @@
     archive:id=>!runs.has(id)&&manage(id,{archived:true}),
     restore:id=>manage(id,{archived:false}),
     partial:t=>partials.get(t)||'',
+    importPage:(origin,turns)=>{
+      const s={id:JP.uid('cs'),title:JP.cut(origin.label||turns[0].prompt,24),turns,origin,ctx:turns.at(-1).ctx,historyKey:origin.key};
+      save(s);return s;
+    },
+    savePage:id=>{const s=sessions.get(id);if(s)save(s,false);},
     choose,start,stop,sub:f=>{watchers.add(f);return ()=>watchers.delete(f);},
     link:(tid,r)=>{
       const s=sessions.get(current),t=s?.turns.find(t=>t.id===tid);
