@@ -271,18 +271,18 @@
       </div>`;
   };
 
-  /* ── 发展规划：目标 → 差距 → 计划 → 进度（原「短板与提升计划」已并入） ── */
+  /* ── 发展规划：目标 → 能力评估 → 短板 → 行动计划 / 记录 ── */
   const Dev = () => {
     const s = JP.S, M = L.capModels(), plan = L.capDevPlan(), recs = L.capDirections();
     const p = L.capProfile(), sk = L.skills();
     const list = p.items.filter(o => o.need || o.ok || o.self);
     const worst = o => (o.turns.length ? o.turns.slice().sort((a, b) => (a.at < b.at ? 1 : -1))[0].g : '');
-    const gaps = list.filter(o => o.need >= 2 && (!o.ok || worst(o) === 'weak' || worst(o) === 'miss')).sort((a, b) => b.need - a.need).slice(0, 3);
+    const allGaps = list.filter(o => o.need >= 2 && (!o.ok || worst(o) === 'weak' || worst(o) === 'miss')).sort((a, b) => b.need - a.need || a.level - b.level);
     const tasks = s.tasks || [], dev = s.dev || null;
-    const [t, setT] = useState(''), [showDone, setShowDone] = useState(false), [showEval, setShowEval] = useState(false), [showRec, setShowRec] = useState(true);
+    const [t, setT] = useState(''), [showDone, setShowDone] = useState(false), [showAll, setShowAll] = useState(false), [showRec, setShowRec] = useState(false), [showHist, setShowHist] = useState(false);
     const taskOf = a => tasks.find(k => k.id === a.id);
     const ready = !!dev && dev.sig === plan.sig && plan.actions.every(a => taskOf(a));
-    const seen = a => { const t = taskOf(a); return !!(t && t.done); };
+    const seen = a => { const tsk = taskOf(a); return !!(tsk && tsk.done); };
     const oldMine = (dev && dev.snapshot && dev.snapshot.mine) || {};
     const rose = plan.gaps.filter(g => M.mine[g.k] > (oldMine[g.k] || 0));
     const reasons = [];
@@ -316,19 +316,32 @@
     const act = a => { if (a.kind === '项目') JP.go('/s/resume?tab=exp'); else if (a.kind === '面试') { if (activeApp) JP.RUN.mockStart(activeApp); } else JP.go('/s/jobs/' + plan.jobId); };
     const actT = a => a.kind === '项目' ? '去补材料' : a.kind === '面试' ? '练一次' : '看 JD';
     const job = plan.job, co = L.co(job.co);
+    const rows = showAll ? list : allGaps;
+    const cnt = { ok: list.filter(o => o.ok).length, self: list.filter(o => !o.ok && o.self).length, none: list.filter(o => !o.ok && !o.self).length };
+    const otherUI = html`<div class="plan-other">
+        <div class="row"><b class="sm">其他任务</b><span class="sm mut">来自复盘或自己加的，${openOthers.length} 件没做</span><span class="sp"></span></div>
+        ${openOthers.length ? openOthers.map(k => html`<div class="todo-li"><${Chk} on=${false} set=${() => { A.taskDone(k.id, true); JP.toast('做完了一件'); }} /><div class="grow"><p>${k.t}</p><small>${k.why}</small><small>${'来自' + (/^\d/.test(fromT(k)) ? ' ' : '') + fromT(k)}${k.due ? ' · ' + JP.fmt.day(k.due) + '前' : ''}</small>
+          <p class="row g6 mt8">${k.kind === 'evidence' && k.claim && L.claim(k.claim) ? html`<${Btn} s="xs" k="p" on=${() => UI.addEvidence(k.claim)}>去补材料<//>` : k.kind === 'practice' ? html`<${Btn} s="xs" on=${() => JP.RUN.mockStart(mockApp())}>练一次<//>` : null}<${Lnk} on=${() => A.taskDel(k.id)}>不做了<//></p></div></div>`) : html`<p class="sm mut mt8">没有其他任务。</p>`}
+        <div class="row mt12"><${Input} v=${t} set=${setT} s=${true} ph="自己加一件" onEnter=${v => { if (v.trim()) { A.taskAdd({ t: v.trim(), why: '', kind: 'self' }); setT(''); } }} /><${Btn} s="s" dis=${!t.trim()} on=${() => { A.taskAdd({ t: t.trim(), why: '', kind: 'self' }); setT(''); }}>添加<//></div>
+        ${doneOthers.length ? html`<p class="mt12"><${Lnk} on=${() => setShowDone(!showDone)}>${showDone ? '收起' : '做完的 ' + doneOthers.length + ' 件'}<//></p>${showDone ? doneOthers.map(k => html`<div class="todo-li done"><${Chk} on=${true} set=${() => A.taskDone(k.id, false)} /><div class="grow"><p>${k.t}</p></div></div>`) : null}` : null}
+      </div>`;
     return html`
       <div class="card pad mt16">
         <div class="row top"><div class="grow"><h3 class="b" style="font-size:15.5px">目标岗位</h3>
           <p class="mt4"><b>${co.name} · ${job.short || job.title}</b>${job.city ? html`<span class="sm mut">　${job.city}</span>` : null}</p></div>
           <${Btn} s="xs" ic="buildings" on=${() => JP.modal(CapTargetModal)}>换一个<//></div>
+        <div class="row wrap g6 capauth" style="margin-top:12px;padding-top:12px">
+          <span class="sm mut">推荐方向</span>
+          ${recs.map(r => html`<span class=${cls('tag', r.want ? 'lemon' : 'plain')}>${r.t} ${Math.round(r.match * 100)}%</span>`)}
+          <span class="sp"></span><${Lnk} on=${() => setShowRec(!showRec)}>${showRec ? '收起' : '展开看看'}<//>
+        </div>
         <div class="row wrap g6 mt12">${ready ? html`<${Tag} c="mint">计划已按当前情况生成<//>` : dev ? html`<${Tag} c="lemon">有变化，待确认<//>` : html`<${Tag} c="plain">还没生成<//>`}
           ${dev ? html`<span class="sm mut">上次生成 ${JP.fmt.ago(dev.at)}</span>` : null}</div>
         ${dev && !ready ? html`<div class="note mt12"><b>建议更新计划</b><p class="sm ink2 mt4">${reasons.length ? reasons.join('；') : '目标或能力有变化'}。</p>
           <p class="mt8"><${Btn} s="s" on=${confirm}>确认更新<//></p></div>` : null}
       </div>
 
-      <${Hd} t="岗位推荐" sub="按你的能力、意向和薪资期望排"><${Lnk} on=${() => setShowRec(!showRec)}>${showRec ? '收起' : '展开'}<//></${Hd}>
-      ${showRec ? html`<div class="g3">${recs.map(r => html`<div class=${cls('card pad', dev && dev.snapshot && plan.jobId === r.jobId && 'model')}>
+      ${showRec ? html`<div class="g3 mt12">${recs.map(r => html`<div class=${cls('card pad', dev && dev.snapshot && plan.jobId === r.jobId && 'model')}>
         <div class="row"><b style="font-size:15.5px">${r.t}</b>${r.want ? html`<${Tag} c="lemon">与意向一致<//>` : null}<span class="sp"></span><b class="dsp" style="font-size:24px">${Math.round(r.match * 100)}%</b></div>
         <p class="sm mut mt4">${r.n} 个在招校招 JD · 平均 ${r.pay} 万${r.payOk ? '，达到期望' : '，低于期望 ' + (s.profile.want.pay || 0) + ' 万'}</p>
         <div class="row mt8"><span class="sm">主要差距</span>${r.gap ? html`<${Tag} c="coral">${r.gap.t} L${r.gap.mine} / 要求 L${r.gap.need}<//>` : html`<${Tag} c="mint">没有明显差距<//>`}</div>
@@ -336,39 +349,49 @@
         <div class="row mt12"><${Btn} s="s" on=${() => pick(r)}>设为目标<//><${Btn} s="s" on=${() => JP.go('/s/jobs/' + r.jobId)}>看 JD<//></div>
       </div>`)}</div>` : null}
 
-      <div class="cols mt24"><div>
-        ${gaps.length ? html`<${Hd} t="现在的短板" sub=${'意向职位要求得多，材料或面试表现还不够的'} />${gaps.map(o => { const c = L.myClaims().find(x => x.tags.includes(o.key) && x.ev === 'self'); return html`<div class="card pad"><div class="row"><b style="font-size:16px">${JP.SK[o.key]}</b><${Ev} s=${L.skillState(o)} />${worst(o) ? html`<${Tag} c=${JP.GRADE[worst(o)].c}>面试：${JP.GRADE[worst(o)].t}<//>` : null}</div><p class="ink2 mt8">${gapText(o, sk.total)}</p>
-          <div class="row mt12">${c ? html`<${Btn} s="s" on=${() => UI.addEvidence(c.id)}>给现有的经历补材料<//>` : null}<${Btn} s="s" on=${() => JP.RUN.mockStart(mockApp())}>练一次<//>${s.tasks.some(k => k.key === o.key && !k.done) ? html`<${Tag} c="plain">已在计划里<//>` : html`<${Btn} s="s" on=${() => { A.taskAdd({ t: '把「' + JP.SK[o.key] + '」练到能讲清一件具体的事', why: gapText(o, sk.total), kind: 'practice', key: o.key }); JP.toast('已加入提升计划'); }}>加入计划<//>`}</div></div>`; })}` : null}
-        <${Hd} t="能力评估" sub=${'对照 ' + sk.total + ' 个意向职位的任职要求'}><${Lnk} on=${() => setShowEval(!showEval)}>${showEval ? '收起' : '展开完整表'}<//></${Hd}>
-        ${showEval ? html`<div class="card tblw"><table class="tbl"><thead><tr><th>能力</th><th>项目经历里的材料</th><th>面试评价</th><th>意向职位里要求它的</th></tr></thead><tbody>${list.map(o => html`<tr><td class="b">${JP.SK[o.key]}</td>
-          <td><${Ev} s=${L.skillState(o)} t=${o.ok ? o.ok + ' 条有材料证明' : o.self ? o.self + ' 条仅本人描述' : '暂无相关经历'} />${o.ok && o.self ? html`<small>另有 ${o.self} 条仅本人描述</small>` : null}</td>
-          <td>${o.turns.length ? html`<span class="beads">${o.turns.slice().sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-6).map(x => html`<i class="tip" data-tip=${JP.fmt.md(x.at) + ' ' + JP.GRADE[x.g].t} style=${'background:var(--' + (x.g === 'good' ? 'mint' : x.g === 'weak' ? 'lemon' : 'coral') + ')'}></i>`)}</span><small>最近：${JP.GRADE[worst(o)].t}</small>` : html`<span class="mut sm">没练过</span>`}</td>
-          <td>${o.need ? html`<div class="row"><div class="track" style="flex:1;height:10px;border-radius:5px;background:var(--panel);overflow:hidden"><div style=${'height:100%;border-radius:5px;background:var(--ink);width:' + Math.round(o.need / sk.total * 100) + '%'}></div></div><span class="mono sm">${o.need} / ${sk.total}</span></div>` : html`<span class="mut sm">没有职位要求</span>`}</td></tr>`)}</tbody></table></div>` : null}
-      </div><aside>
-        <${Hd} t="其他提升任务" sub=${openOthers.length + ' 件没做完'} />
-        <div class="card pad-s">${openOthers.length ? openOthers.map(k => html`<div class="todo-li"><${Chk} on=${false} set=${() => { A.taskDone(k.id, true); JP.toast('做完了一件'); }} /><div class="grow"><p>${k.t}</p><small>${k.why}</small><small>${'来自' + (/^\d/.test(fromT(k)) ? ' ' : '') + fromT(k)}${k.due ? ' · ' + JP.fmt.day(k.due) + '前' : ''}</small>
-          <p class="row g6 mt8">${k.kind === 'evidence' && k.claim && L.claim(k.claim) ? html`<${Btn} s="xs" k="p" on=${() => UI.addEvidence(k.claim)}>去补材料<//>` : k.kind === 'practice' ? html`<${Btn} s="xs" on=${() => JP.RUN.mockStart(mockApp())}>练一次<//>` : null}<${Lnk} on=${() => A.taskDel(k.id)}>不做了<//></p></div></div>`) : html`<p class="sm mut">没有其他任务。</p>`}
-          <div class="row mt12"><${Input} v=${t} set=${setT} s=${true} ph="自己加一件" onEnter=${v => { if (v.trim()) { A.taskAdd({ t: v.trim(), why: '', kind: 'self' }); setT(''); } }} /><${Btn} s="s" dis=${!t.trim()} on=${() => { A.taskAdd({ t: t.trim(), why: '', kind: 'self' }); setT(''); }}>添加<//></div>
-          ${doneOthers.length ? html`<p class="mt12"><${Lnk} on=${() => setShowDone(!showDone)}>${showDone ? '收起' : '做完的 ' + doneOthers.length + ' 件'}<//></p>${showDone ? doneOthers.map(k => html`<div class="todo-li done"><${Chk} on=${true} set=${() => A.taskDone(k.id, false)} /><div class="grow"><p>${k.t}</p></div></div>`) : null}` : null}</div>
-      </aside></div>
+      <${Hd} t="能力评估" sub=${'对照 ' + sk.total + ' 个意向职位的任职要求'} />
+      <div class="card tblw">
+        <div class="row wrap" style="padding:12px 18px">
+          <span class="sm mut">${list.length} 项能力：有材料 ${cnt.ok} · 仅自述 ${cnt.self} · 还没有材料 ${cnt.none}</span>
+          <span class="sp"></span>
+          <div class="row g6"><button type="button" class=${cls('fchip', !showAll && 'on')} onClick=${() => setShowAll(false)}>只看缺口 ${allGaps.length}</button>
+            <button type="button" class=${cls('fchip', showAll && 'on')} onClick=${() => setShowAll(true)}>全部 ${list.length}</button></div>
+        </div>
+        <table class="tbl"><thead><tr><th>能力</th><th>项目材料</th><th>面试评价</th><th>意向职位里要求它的</th><th>结论</th></tr></thead>
+          <tbody>${rows.length ? rows.map(o => { const isG = allGaps.indexOf(o) >= 0; return html`<tr>
+            <td class="b nw">${JP.SK[o.key]}</td>
+            <td><${Ev} s=${L.skillState(o)} t=${o.ok ? o.ok + ' 条有材料证明' : o.self ? o.self + ' 条仅本人描述' : '暂无相关经历'} />${o.ok && o.self ? html`<small>另有 ${o.self} 条仅本人描述</small>` : null}</td>
+            <td>${o.turns.length ? html`<span class="beads">${o.turns.slice().sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-6).map(x => html`<i class="tip" data-tip=${JP.fmt.md(x.at) + ' ' + JP.GRADE[x.g].t} style=${'background:var(--' + (x.g === 'good' ? 'mint' : x.g === 'weak' ? 'lemon' : 'coral') + ')'}></i>`)}</span><small>最近：${JP.GRADE[worst(o)].t}</small>` : html`<span class="mut sm">没练过</span>`}</td>
+            <td>${o.need ? html`<div class="row"><div class="track" style="flex:1;height:10px;border-radius:5px;background:var(--panel);overflow:hidden"><div style=${'height:100%;border-radius:5px;background:var(--ink);width:' + Math.round(o.need / sk.total * 100) + '%'}></div></div><span class="mono sm">${o.need} / ${sk.total}</span></div>` : html`<span class="mut sm">没有职位要求</span>`}</td>
+            <td>${!o.need ? html`<${Tag} c="plain">未要求<//>` : isG ? html`<${Tag} c="coral">缺口<//>` : html`<${Tag} c="mint">达标<//>`}</td></tr>`; })
+            : html`<tr><td colspan="5"><span class="sm mut">没有缺口，当前要求都达标了。</span></td></tr>`}</tbody></table>
+      </div>
 
-      ${dev ? html`<${Hd} t="阶段计划" sub=${ready ? '按目标岗位的缺口排的优先级' : '确认更新后按新情况重排'} />
-      <div class="card tblw"><table class="tbl"><thead><tr><th>阶段</th><th>目标</th><th>关键动作</th><th>验证方式</th></tr></thead>
-        <tbody>${plan.phases.map((ph, i) => html`<tr>
-          <td class="b nw">${ph.span}<small>${ph.t}</small></td>
-          <td class="sm">${ph.goal}</td>
-          <td>${ph.acts.map(a => { const tt = taskOf(a), stale = !tt || tt.t !== a.t, dd = seen(a);
-            return html`<div class="devact"><${Chk} on=${dd} dis=${stale} set=${() => toggle(a)} /><span class=${cls('grow', dd && 'done')}><b class="sm">${a.kind}</b> ${a.t} <button type="button" class="srcl" onClick=${() => act(a)}>${actT(a)}</button></span></div>`; })}</td>
-          <td class="sm mut">${ph.acts.map(a => html`<span class="devverify">${a.verify}</span>`)}</td></tr>`)}</tbody></table></div>
+      <${Hd} t="短板" sub=${allGaps.length ? allGaps.length + ' 项没达到目标要求' + (allGaps.length > 3 ? '，这里是前 3 项' : '') : '对照目标岗位没有明显短板'} />
+      <div class="card">
+        ${allGaps.length ? allGaps.slice(0, 3).map(o => { const c = L.myClaims().find(x => x.tags.includes(o.key) && x.ev === 'self'); return html`<div class="gap-li">
+          <div class="row wrap g6"><b>${JP.SK[o.key]}</b><${Ev} s=${L.skillState(o)} />${worst(o) ? html`<${Tag} c=${JP.GRADE[worst(o)].c}>面试：${JP.GRADE[worst(o)].t}<//>` : null}<span class="sm mut">L${o.level} · ${o.need} 个意向职位要求</span><span class="sp"></span>
+            ${c ? html`<${Btn} s="xs" k="p" on=${() => UI.addEvidence(c.id)}>补材料<//>` : null}<${Btn} s="xs" on=${() => JP.RUN.mockStart(mockApp())}>练一次<//>${s.tasks.some(k => k.key === o.key && !k.done) ? html`<${Tag} c="plain">已在计划里<//>` : html`<${Btn} s="xs" on=${() => { A.taskAdd({ t: '把「' + JP.SK[o.key] + '」练到能讲清一件具体的事', why: gapText(o, sk.total), kind: 'practice', key: o.key }); JP.toast('已加入提升计划'); }}>加入计划<//>`}</div>
+          <p class="sm ink2 mt4">${gapText(o, sk.total)}</p>
+        </div>`; }) : html`<div class="gap-li"><span class="sm mut">这一轮不需要补短板，可以去做面试准备或看新职位。</span></div>`}
+        ${allGaps.length > 3 ? html`<p class="sm mut" style="padding:8px 18px 12px">还有 ${allGaps.length - 3} 项，见上面评估表的「只看缺口」。</p>` : null}
+      </div>
 
-      <div class="card pad mt16"><div class="row"><h3 class="b" style="font-size:15.5px">进度</h3><span class="sp"></span><b class="mono">${nDone} / ${total}</b></div>
-        <div class="pbar mt12"><i style=${'width:' + Math.round(nDone / total * 100) + '%'}></i></div>
-        <div class="cols even mt16"><div><b class="sm">任务完成</b><p class="sm mut mt4">${nDone} 项打完勾，${total - nDone} 项还没开始。</p></div>
-          <div><b class="sm">能力提升</b><p class="sm mut mt4">${rose.length ? rose.map(g => '「' + g.t + '」L' + (oldMine[g.k] || 0) + ' → L' + M.mine[g.k]).join('；') : '计划开始后还没有等级变化。'}</p></div></div>
-        <p class="sm mut mt8">打勾只代表做完，能力有没有提升看画像等级和成长曲线。任务会同时出现在首页和复盘里。</p></div>`
-        : html`<${Hd} t="阶段计划" /><div class="card pad"><div class="row"><span class="sm mut grow">按目标岗位的能力缺口排优先级，一次生成三阶段计划。</span><${Btn} k="p" ic="sparkle" on=${confirm}>生成发展规划<//></div></div>`}
+      <${Hd} t="行动计划" sub=${dev ? (ready ? '按目标岗位的缺口排的优先级' : '确认更新后按新情况重排') : ''} />
+      <div class="card pad">
+        ${dev ? html`<div class="row"><b class="sm">已完成 ${nDone} / ${total}</b><span class="sp"></span><span class="sm mut">打勾只代表做完，能力变化看画像和成长趋势</span></div>
+        <div class="pbar mt8"><i style=${'width:' + Math.round(nDone / total * 100) + '%'}></i></div>
+        <div class="plan-phases mt16">${plan.phases.map(ph => html`<div class="plan-phase">
+          <div class="row top"><span class="plan-span">${ph.span}</span><div class="grow"><b class="sm">${ph.t}</b><span class="sm mut"> · ${ph.goal}</span></div></div>
+          ${ph.acts.map(a => { const tsk = taskOf(a), stale = !tsk || tsk.t !== a.t, dd = seen(a);
+            return html`<div class="devact"><${Chk} on=${dd} dis=${stale} set=${() => toggle(a)} /><span class=${cls('grow', dd && 'done')}><b class="sm">${a.kind}</b> ${a.t} <button type="button" class="srcl" onClick=${() => act(a)}>${actT(a)}</button><small class="mut"> · ${a.verify}</small></span></div>`; })}
+        </div>`)}</div>` : html`<div class="row"><span class="sm mut grow">按目标岗位的能力缺口排优先级，一次生成三阶段计划。</span><${Btn} k="p" ic="sparkle" on=${confirm}>生成发展规划<//></div>`}
+        ${otherUI}
+      </div>
 
-      <${Hd} t="成长记录" /><div class="card pad-s">${hist.length ? html`<ul class="tl">${hist.slice(0, 8).map(x => html`<li class="d"><time>${JP.fmt.md(x.at)}</time>${x.go ? html`<a class="srcl" onClick=${() => JP.go(x.go)}>${x.t}</a>` : x.t}</li>`)}</ul>` : html`<p class="sm mut">还没有记录。</p>`}</div>`;
+      <${Hd} t="成长记录" sub=${mocks.length + ' 次模拟面试 · ' + tasks.filter(k => k.done).length + ' 件做完'}>
+        <${Lnk} on=${() => setShowHist(!showHist)}>${showHist ? '收起' : '展开'}<//></${Hd}>
+      ${showHist ? html`<div class="card pad-s">${hist.length ? html`<ul class="tl">${hist.slice(0, 8).map(x => html`<li class="d"><time>${JP.fmt.md(x.at)}</time>${x.go ? html`<a class="srcl" onClick=${() => JP.go(x.go)}>${x.t}</a>` : x.t}</li>`)}</ul>` : html`<p class="sm mut">还没有记录。</p>`}</div>` : null}`;
   };
 
   /* ── 消息 ───────────────────────────────────────────── */
