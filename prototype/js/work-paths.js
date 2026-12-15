@@ -15,16 +15,17 @@
     ['面试','模拟面试','microphone',5,2,[9]],
     ['面试','练习报告','file-text',6,2,[10]]
   ];
+  const keys=['exp','profile','ability','goal','filter','match','resume','submit','record','prep','mock','report'];
   const width=148, stride=width+34;
   const nodes=entries.map(([text,title,icon,col,row,parents=[]],index)=>({
-    id:'idle-'+index,k:'idle',title,text,icon,x:col*stride,y:row*49,w:width,parents,index
+    id:keys[index],k:'idle',title,text,icon,x:col*stride,y:row*49,w:width,parents,index
   }));
   const wires=[];
   for(const node of nodes){
     for(const i of node.parents){
       const p=nodes[i],x=p.x+width,y=p.y+31,tx=node.x,ty=node.y+31,h=(tx-x)*.53;
       p.hasNext=true;
-      wires.push({d:`M${x} ${y} C ${x+h} ${y} ${tx-h} ${ty} ${tx} ${ty}`});
+      wires.push({from:p.id,to:node.id,d:`M${x} ${y} C ${x+h} ${y} ${tx-h} ${ty} ${tx} ${ty}`});
     }
   }
   window.JP.idleMap={nodes,wires,width:Math.max(...nodes.map(n=>n.x+n.w)),height:160};

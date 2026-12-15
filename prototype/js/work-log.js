@@ -14,8 +14,8 @@
     try {if (id) sessionStorage.setItem(activeKey,id);else sessionStorage.removeItem(activeKey);} catch {}
     emit();
   };
-  const save = s=>{
-    s.updated=Date.now();
+  const save = (s, touch=true)=>{
+    if(touch)s.updated=Date.now();
     sessions.set(s.id,s);
     try {localStorage.setItem(prefix+s.id,JSON.stringify(s));} catch {notify();}
     emit();
@@ -38,7 +38,7 @@
       if(k?.startsWith(prefix))read(localStorage.getItem(k),true);
     }
     current=sessionStorage.getItem(activeKey);
-    if(!sessions.has(current))current=null;
+    if(!sessions.has(current) || sessions.get(current).archived)current=null;
     // 旧工作台保存过的对话也可以回看。
     const old=JSON.parse(sessionStorage.getItem('jobpilot.wf.v6.seeker')||'null');
     if (old?.list) for(const s of old.list) {
@@ -50,6 +50,7 @@
     const id=e.key.slice(prefix.length);
     if(runs.has(id))return;
     if (e.newValue) read(e.newValue); else sessions.delete(id);
+    if (id===current && (!sessions.has(id)||sessions.get(id).archived)) { choose(null); return; }
     emit();
   });
   window.addEventListener('jobpilot:goals',emit);
@@ -74,6 +75,7 @@
     text=text.trim();
     if(!text || runs.has(current))return;
     const s=sessions.get(current)||{id:JP.uid('cs'),title:JP.cut(text,20),turns:[],ctx:null};
+    if(s.archived)s.archived=false;
     const prior=parent && s.turns.find(t=>t.id===parent);
     const base=prior?prior.ctx:s.ctx;
     const upstream=prior && parentStep>0 && prior.stepLogs[parentStep-1];
@@ -112,9 +114,22 @@
     run.timer=setTimeout(advance,140);
     return t.id;
   }
+  // 管理操作沿用原会话 ID 和消息时间，避免置顶、改名打乱最近对话排序。
+  const manage=(id,patch)=>{
+    const s=sessions.get(id);
+    if(!s)return false;
+    Object.assign(s,patch);
+    if(patch.archived && id===current)choose(null);
+    save(s,false);
+    return true;
+  };
   window.addEventListener('pagehide',()=>[...runs.keys()].forEach(stop));
   JP.WorkLog={
     list:()=>[...sessions.values()].sort((a,b)=>(b.updated||0)-(a.updated||0)), current:()=>sessions.get(current),
+    rename:(id,text)=>{const title=String(text||'').trim();return !!title && manage(id,{title});},
+    pin:(id,value=true)=>manage(id,{pinned:!!value}),
+    archive:id=>!runs.has(id)&&manage(id,{archived:true}),
+    restore:id=>manage(id,{archived:false}),
     choose,start,stop,sub:f=>{watchers.add(f);return ()=>watchers.delete(f);},
     link:(tid,r)=>{
       const s=sessions.get(current),t=s?.turns.find(t=>t.id===tid);

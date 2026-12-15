@@ -47,11 +47,64 @@
   }
   const Tool = ({icon, label, on, disabled, lit, children})=>html`<button class=${cls('wm-tool',lit&&'on')} aria-label=${label} title=${label} type="button" disabled=${disabled} onClick=${on}>${icon && html`<${Ic} n=${icon} c="s" />`}${children}</button>`;
   /* icons: minus plus caret-down caret-right arrow-left arrow-right flow-arrow presentation-chart hand */
-  JP.UI.WorkMap = ({turns, current, onFocus, onPick, chosen, onLibrary, compact}) => {
-    const [closed,hide] = useState(false), [all,overview]=useState(false), [zoom,scale]=useState(1);
+  // 主流程始终可见。只标出截至当前轮实际读写过的环节，点击后定位对应的执行记录。
+  const Journey=({turns,current,chosen,pick})=>{
+    const map=JP.idleMap, seen=new Map(), currentKeys=new Set();
+    let latest=null, selected=null;
+    for(const t of turns){
+      t.stepLogs.forEach((n,i)=>{
+        const id=JP.Work.locate(t,n,i);
+        if(!id)return;
+        const hit={n,t,i:i+1,id};
+        seen.set(id,hit);
+        if(t===current){
+          latest=hit;currentKeys.add(id);
+          if(chosen===t.id+'-'+(i+1))selected=hit;
+        }
+      });
+      if(t===current)break;
+    }
+    const focused=current?.busy?latest:(selected||latest);
+    const busy=current?.busy;
+    return html`<div class=${cls('wm-journey',!current&&'wm-wait',current&&'wm-live')} aria-label="求职全流程">
+      <div class="wm-plane">
+        <svg viewBox=${'0 0 '+map.width+' '+map.height} preserveAspectRatio="none" aria-hidden="true">
+          ${map.wires.map(w=>html`<path d=${w.d} class=${cls(currentKeys.has(w.from)&&currentKeys.has(w.to)&&'wm-linked',busy&&w.to===latest?.id&&currentKeys.has(w.from)&&'wm-working')} />`)}
+        </svg>
+        ${map.nodes.map(n=>{
+          const here=n.id===focused?.id, hit=here?focused:seen.get(n.id), inRound=currentKeys.has(n.id);
+          const sub=hit?(inRound?hit.n.title:'第 '+(turns.indexOf(hit.t)+1)+' 轮'):n.text;
+          return html`<button type="button" key=${n.id} data-stage=${n.id} disabled=${!hit} aria-current=${here?'step':undefined}
+            class=${cls('wm-stage',!current&&'wm-node',hit&&'seen',inRound&&'in-round',here&&'here',here&&busy&&'doing',!n.parents.length&&'wm-input',!n.hasNext&&'wm-end')}
+            title=${hit?n.title+' · '+(hit.n.title||'')+' · '+hit.n.text:n.text+' · '+n.title}
+            style=${{left:(n.x*100/map.width)+'%',top:((n.y+31)*100/map.height)+'%',width:(n.w*100/map.width)+'%'}}
+            onClick=${()=>hit&&pick(hit.t,hit.i)}>
+            <span class="wm-symbol"><${Ic} n=${here&&busy?'circle-notch':n.icon} c=${here&&busy?'m spin':'m'}/></span>
+            <span class="wm-name"><b>${n.title}</b><small>${sub===n.title?n.text:sub}</small></span>
+          </button>`;
+        })}
+      </div>
+    </div>`;
+  };
+  const Trace=({current:t,index,pick,chosen})=>{
+    const items=[{k:'request',title:'第 '+(index+1)+' 轮',text:t.prompt},...t.stepLogs];
+    if(!t.busy)items.push({k:'result',title:t.title||'执行结果',text:t.reply,brief:t.brief,waiting:t.waiting});
+    return html`<div class="wm-strip" aria-label="本轮执行记录">
+      ${items.map((n,i)=>html`<button type="button" data-step=${n.k} title=${n.text}
+        class=${cls('wm-node',n.k==='request'&&'wm-input',n.k==='result'&&'wm-result',n.active&&'wm-running',n.waiting&&'wm-pending',chosen===t.id+'-'+i&&'wm-selected')}
+        onClick=${()=>pick(t,i)}>
+        <${Ic} n=${n.active?'circle-notch':n.waiting?'hourglass':JP.Work.stepInfo(n.k)[1]} c=${n.active?'m spin':'m'}/>
+        <span class="wm-name"><b>${n.title||JP.Work.stepInfo(n.k)[0]}</b><small>${n.brief||n.text}</small></span>
+      </button>`)}
+    </div>`;
+  };
+  JP.UI.WorkMap = ({turns, current, onFocus, onPick, chosen, panel, showMap=true}) => {
+    const [closed,hide] = useState(!showMap), [all,overview]=useState(false), [zoom,scale]=useState(1);
     const [pan,offset]=useState({x:0,y:0}), [size,measure]=useState({w:1100,h:200});
     const box=useRef(), drag=useRef();
-    const raw = current?graph(turns,current,all):JP.idleMap, index=turns.indexOf(current);
+    const raw = current && all ? graph(turns,current,true):JP.idleMap, index=turns.indexOf(current);
+    const pick=(t,i)=>{overview(false);onPick(t,i);};
+    useLayoutEffect(()=>{hide(!showMap);},[showMap]);
     const chooseRound = e=>JP.menuList(e,turns.map((t,i)=>({
       t:'第 '+(i+1)+' 轮',sub:JP.cut(t.prompt,28),on:t.id===current.id,do:()=>onFocus(t)
     })));
@@ -64,9 +117,10 @@
       const ro=new ResizeObserver(()=>measure({w:el.clientWidth,h:el.clientHeight}));
       ro.observe(el);
       return ()=>ro.disconnect();
-    },[closed]);
-    useLayoutEffect(()=>{reset();},[current?.id,all,closed,compact]);
-    useLayoutEffect(()=>{if(current?.busy){overview(false);hide(false);}},[current?.id]);
+    },[closed,all]);
+    useLayoutEffect(()=>{reset();},[current?.id,all,closed]);
+    useLayoutEffect(()=>{if(panel)overview(false);},[panel]);
+    useLayoutEffect(()=>{if(current?.busy){overview(false);if(showMap)hide(false);}},[current?.id]);
     useLayoutEffect(()=>{
       if(!all)return;
       const escape=e=>{if(e.key==='Escape') overview(false);};
@@ -81,7 +135,7 @@
       if (raw.height*z>size.h || e.shiftKey) offset(pos(pan.x-(e.shiftKey?e.deltaY:e.deltaX),pan.y-(e.shiftKey?0:e.deltaY)));
     };
     const top = all&&raw.height*z>size.h?14:(size.h-raw.height*z)/2;
-    return html`<section class=${cls('wf-board wm-board',closed&&'wm-closed',all&&'wm-overview')} aria-label="执行画布">
+    return html`<section class=${cls('wf-board wm-board',current&&'wm-has-task',closed&&'wm-closed',all&&'wm-overview')} aria-label="执行画布">
       <header class="wm-head">
         <span class="wm-title"><${Ic} n="flow-arrow" c="m" />执行画布</span>
         ${current&&turns.length>1&&html`<div class="wm-round">
@@ -94,15 +148,16 @@
         ${current && html`<span class=${cls('wm-status',current.busy&&'running')}>${current.busy?'执行中':current.status==='stopped'?'已停止':current.status==='failed'?'执行中断':current.stepLogs.length+' 个步骤'}</span>`}
         <span class="sp"></span>
         ${!closed&&current&&html`<div class="wm-tools">
-          <${Tool} icon="minus" label="缩小画布" on=${()=>change(-.15)} disabled=${zoom<=.45} />
+          ${all&&html`<${Tool} icon="minus" label="缩小画布" on=${()=>change(-.15)} disabled=${zoom<=.45} />
           <${Tool} label="复位画布" on=${reset}>${Math.round(z*100)}%<//>
-          <${Tool} icon="plus" label="放大画布" on=${()=>change(.15)} disabled=${zoom>=2} />
+          <${Tool} icon="plus" label="放大画布" on=${()=>change(.15)} disabled=${zoom>=2} />`}
           <${Tool} icon="presentation-chart" label=${all?'返回对话':'查看全部轮次'} lit=${all} on=${()=>overview(!all)}>${all?'返回对话':'全览'}<//>
         </div>`}
-        <${Tool} icon="folders" label="全部成果" on=${()=>{overview(false);onLibrary();}}>全部成果<//>
         <${Tool} icon=${closed?'caret-down':'minus'} label=${closed?'展开画布':'收起画布'} on=${()=>{overview(false);hide(!closed);}}/>
       </header>
-      ${!closed&&html`<div class=${cls('wm-viewport',!current&&'wm-wait')} ref=${box} onWheel=${wheel}
+      ${!closed&&html`<${Journey} turns=${turns} current=${current} chosen=${chosen} pick=${pick} />`}
+      ${!closed&&current&&!all&&html`<${Trace} current=${current} index=${index} chosen=${chosen} pick=${pick} />`}
+      ${!closed&&current&&all&&html`<div class="wm-viewport" ref=${box} onWheel=${wheel}
         onPointerDown=${e=>{if (!current || e.target.closest('button') || e.button!==0) return; drag.current={x:e.clientX-pan.x,y:e.clientY-pan.y};box.current.setPointerCapture(e.pointerId);}}
         onPointerMove=${e=>{if(drag.current) offset(pos(e.clientX-drag.current.x,e.clientY-drag.current.y));}}
         onPointerUp=${()=>drag.current=null} onPointerCancel=${()=>drag.current=null}>

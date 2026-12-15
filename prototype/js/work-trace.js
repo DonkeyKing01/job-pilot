@@ -91,6 +91,33 @@
     request:['任务','chats-circle'],result:['查看结果','check-circle'],draft:['整理条件','pencil-simple'],intro:['生成自我介绍','file-text']
   };
   W.stepInfo = k => steps[k] || ['处理任务','sparkle'];
+  // 只定位实际执行的步骤。同一工具在筛选、岗位核对和能力分析中可能有不同用途。
+  W.locate = (t,n,i) => {
+    const title = n?.title || n?.name;
+    switch (n?.k) {
+      case 'assets': case 'exps': return 'exp';
+      case 'privacy': return 'profile';
+      case 'draft': return 'goal';
+      case 'filter': case 'soft': return 'filter';
+      case 'match':
+        if (title==='能力对标') return 'ability';
+        if (title==='能力匹配' || title==='整理推荐') return 'filter';
+        if (title==='读取职位' || title==='读取岗位要求') return 'match';
+        return ['filter','soft'].includes(t?.stepLogs?.[i-1]?.k) ? 'filter' : 'match';
+      case 'resume': return 'resume';
+      case 'lock': return 'submit';
+      case 'apply': case 'schedule': case 'offer': case 'mail': return 'record';
+      case 'intro': return 'prep';
+      case 'mock':
+        if (title==='面试记录' || title==='读取面试记录' || title==='练习报告') return 'report';
+        if (title==='创建练习' || title==='模拟面试' || t?.hint==='interviewStart') return 'mock';
+        return 'prep';
+      case 'report': return 'report';
+      case 'grow': return title==='我的复盘' ? 'record' : 'ability';
+      case 'trend': return 'ability';
+      default: return null;
+    }
+  };
   const source = (k,a) => {
     const s = JP.S, r = a && L.resume(a.resume);
     switch(k) {
@@ -115,6 +142,10 @@
   W.plan = (text,hint,ctx,legacy,page) => {
     const s = JP.S, G = JP.Goals, selected = ctx?.selected;
     const step = (k,fn,options={})=>({k,...options,run:fn});
+    const blocked=name=>({steps:[],finish:()=>({
+      title:'数据源已关闭',waiting:true,reply:name+'已关闭。请在输入框下方的「数据源」中开启后重新发送。'
+    })});
+    if(/仓库|github/i.test(text)&&!s.conns.repo.on)return blocked('代码仓库');
     const chosen = selected?.kind==='app' ? L.app(selected.id) : selected?.kind==='resume' ? L.app(L.resume(selected.id)?.appId) : null;
     const byName = s.apps.find(a=>text.includes(L.co(a.co).name));
     const app = byName || chosen || L.app(ctx?.appId);
@@ -240,13 +271,16 @@
     // 其余已实现的工具沿用两端共用的业务动作及确认卡片。
     const normal = hint==='resume_follow'?'resume':hint || (/自我介绍/.test(text)?'mock':/提升计划|成长|短板/.test(text)?'grow':'');
     const plan = legacy('s',text,normal,app?{...ctx,appId:app.id}:ctx,page);
+    // 按实际调用的数据源检查权限，覆盖快捷入口和上下文追问。
+    if(plan.source && !s.conns[plan.source].on)return blocked(plan.source==='cal'?'日历':'邮箱');
     const interview = plan.steps.some(x=>x.k==='mock') && !plan.steps.some(x=>x.k==='grow');
     const a = interview ? (byName || (/下一场/.test(text)?null:app) || JP.nextInterview()) : app;
     const triage = plan.steps.length===4 && plan.steps[3].k==='offer';
     if(triage && !hint && !/待办|今天.*处理|要我处理|有什么事|待处理|要做什么/.test(text)){
       return {steps:[],finish:()=>({title:'补充目标',reply:'你想处理哪项求职任务？可以说“筛选岗位”或“准备下一场面试”。',waiting:true})};
     }
-    const ops=plan.steps.map((p,i)=>step(p.k,()=>{
+    const planned=triage?plan.steps.filter(p=>p.k!=='schedule'||(s.conns.cal.on&&s.conns.mail.on)):plan.steps;
+    const ops=planned.map((p,i)=>step(p.k,()=>{
       let content=p.run ? p.run() : '';
       const linked=p.k==='privacy' && /公开|授权|查看申请/.test(text)?[]:
         p.k==='apply'&&plan.steps.some(q=>q.k==='offer')?source('offer'):source(p.k,triage?null:a);

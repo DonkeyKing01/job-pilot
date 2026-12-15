@@ -1,0 +1,48 @@
+/* 对话导航独立滚动，主区保持可用宽度。 */
+.wb-sidebar {
+  flex:0 0 214px; width:214px; min-width:0; height:100%;
+  display:flex; flex-direction:column; gap:3px; padding:14px 10px 12px;
+  box-sizing:border-box; border-right:1px solid var(--line); background:#fbfcfa;
+  color:var(--ink); font-size:14px; line-height:1.45;
+}
+.wb-sidebar.is-slim { flex-basis:52px; width:52px; padding-inline:6px }
+.wb-sidebar button {color:inherit;text-align:left;min-width:0}
+.wb-sidebar .wbs-top,.wb-sidebar .wbs-row,.wb-sidebar .wbs-action,.wb-sidebar .wbs-session,
+.wb-sidebar .wbs-more,.wb-sidebar .wbs-search,.wb-sidebar .wbs-search button,.wb-sidebar .wbs-running {
+  display:flex; align-items:center;
+}
+.wb-sidebar .wbs-top {gap:4px; margin-bottom:4px}
+.wb-sidebar .wbs-action {
+  min-height:38px; flex-shrink:0; gap:11px; padding:8px 10px; border-radius:9px;
+  font-weight:500; transition:background .14s;
+}
+.wb-sidebar .wbs-action .ic {width:18px;height:18px;color:var(--ink-2)}
+.wb-sidebar .wbs-new {flex:1; background:var(--jp-field,var(--panel));font-weight:650}
+.wb-sidebar .wbs-toggle {width:36px;justify-content:center; padding:0}
+.wb-sidebar .wbs-toggle span,.wb-sidebar.is-slim .wbs-action span {display:none}
+.wb-sidebar.is-slim .wbs-top {flex-direction:column-reverse}
+.wb-sidebar.is-slim .wbs-action {width:100%;justify-content:center;padding:6px}
+.wb-sidebar .wbs-scroll {flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+.wb-sidebar .wbs-group {padding:14px 0 0}
+.wb-sidebar .wbs-group h3 {margin:0 10px 6px;font-size:12px;color:var(--ink-3);font-weight:500}
+.wb-sidebar .wbs-group p {padding:6px 10px;color:var(--ink-3);font-size:13px}
+.wb-sidebar .wbs-row {border-radius:8px;margin-bottom:2px}
+.wb-sidebar .wbs-session {flex:1 1 0; padding:9px 0 9px 10px; font-size:13px;line-height:18px;gap:6px;border-radius:8px}
+.wb-sidebar .wbs-session span {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.wb-sidebar .wbs-more {flex:0 0 27px; min-height:28px; border-radius:6px; justify-content:center; margin-right:4px;color:var(--ink-3);opacity:0}
+.wb-sidebar .wbs-row:is(:hover,:focus-within,.is-on) .wbs-more {opacity:1}
+.wb-sidebar :is(.wbs-action,.wbs-row):hover {background:var(--jp-field,var(--panel))}
+.wb-sidebar .wbs-row.is-on,.wb-sidebar .wbs-action.is-on {background:var(--mint-2);color:var(--mint-ink);font-weight:600}
+.wb-sidebar .wbs-more:hover,.wb-sidebar .wbs-search button:hover {background:#17342610}
+.wb-sidebar .wbs-running {color:var(--mint-ink);flex:none}
+.wb-sidebar .wbs-foot {border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:2px}
+.wb-sidebar .wbs-search {margin-top:8px; border:1px solid var(--hair); background:var(--card); border-radius:9px; padding:0 4px 0 9px}
+.wb-sidebar .wbs-search:focus-within {border-color:var(--jp-ready)}
+.wb-sidebar .wbs-search input {min-width:0;flex:1;font:inherit;font-size:13px; padding:8px 0; border:0;background:transparent;color:var(--ink)}
+.wb-sidebar .wbs-search button {justify-content:center;width:26px;height:26px;border-radius:6px}
+@media (hover:none) { .wb-sidebar .wbs-more {opacity:1} }
+@media (max-height:535px) {
+  .wb-sidebar {padding-block:6px}
+  .wb-sidebar .wbs-action {min-height:31px;padding-block:4px}
+  .wb-sidebar .wbs-group {padding-top:5px}
+}

@@ -344,10 +344,12 @@
       };
     }
     if (kind === 'schedule') return {
+      source: 'cal',
       steps: [{ k: 'schedule', run: () => { const c = L.clashes(); return c.length ? '检测到两场面试仅隔 ' + c[0].gap + ' 分钟，已起草改期邮件' : '核对本周日历，无时间冲突'; } }],
       finish: () => { const c = L.clashes(); return { widget: 'calendar', drawerPath: '/s/iv', ctx: { widget: 'calendar' }, reply: c.length ? JP.fmt.day(c[0].a.at) + '的' + c[0].a.t + '与' + c[0].b.t + '仅隔 ' + c[0].gap + ' 分钟。改期邮件已起草好，请确认后发送。' : '未来 7 天日程顺畅，没有冲突。' }; }
     };
     if (kind === 'mail') return {
+      source: 'mail',
       steps: [{ k: 'apply', run: () => { const chk = s.apps.filter(a => a.st === 'check' && a.mail); return chk.length ? '识别到 ' + chk[0].mail.from + ' 发件域名与历史记录不一致' : '邮箱招聘通知均已核实'; } }],
       finish: () => { const chk = s.apps.filter(a => a.st === 'check' && a.mail); return { widget: 'mail', drawerPath: chk.length ? '/s/apps/' + chk[0].id : '/s/msg', ctx: { widget: 'mail' }, reply: chk.length ? '有 ' + chk.length + ' 封发件地址异常的通知，请核实邮件内容后选择处理方式。' : '所有异常通知邮件均已处理完毕。' }; }
     };
@@ -367,7 +369,7 @@
       const batch = kind === 'assets' && (batches.find(b => text.includes(b.name)) || (/分组|整理|上传|课程材料/.test(text) && batches[0]));
       return {
         steps: [
-          { k: 'assets', run: () => '找到 ' + batches.length + ' 批待整理材料与 ' + JP.sum(s.exps, e => e.repo?.more?.length || 0) + ' 份待导入的仓库文件' },
+          { k: 'assets', run: () => '找到 ' + batches.length + ' 批待整理材料与 ' + (s.conns.repo.on ? JP.sum(s.exps, e => e.repo?.more?.length || 0) : 0) + ' 份待导入的仓库文件' },
           { k: 'exps', run: () => '当前还有 ' + JP.sum(s.exps, e => e.claims.filter(c => !c.ok).length) + ' 条经历描述待确认' }
         ],
         finish: () => ({ widget: 'exp', params: { tab: 'todo' }, drawerPath: batch ? '/s/resume/import/' + batch.id : '/s/resume?tab=exp', ctx: { widget: 'exp' }, reply: batch ? '请在「' + batch.name + '」中编辑分组，确认后再收录为项目经历。' : '可以在下方核对经历描述和待整理的材料。' })
@@ -589,7 +591,7 @@
     if (w === 'exp') {
       const exp = s.exps.find(e => e.claims.some(c => !c.ok)), pend = exp ? exp.claims.filter(c => !c.ok) : [], sure = pend.filter(c => !c.guess), inbox = s.inbox.filter(b => b.st === 'new');
       const fixes = s.exps.flatMap(e => e.claims.filter(c => c.fix));
-      const repoMore = s.exps.flatMap(e => (e.repo?.more || []).map(f => ({ e, f })));
+      const repoMore = !s.conns.repo.on ? [] : s.exps.flatMap(e => (e.repo?.more || []).map(f => ({ e, f })));
       const wnt = s.profile.want, CITY = ['上海', '杭州', '苏州', '南京', '北京', '深圳'];
       return html`<div class="cf-card"><div class="cf-card-h"><div class="tabs hn-cv-tabs">
           <button type="button" class=${subTab === 'todo' ? 'on' : ''} onClick=${() => setSubTab('todo')}>经历与素材</button>

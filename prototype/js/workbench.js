@@ -72,18 +72,18 @@
     }
     return html`<div class="col"><h3>${o.title}</h3><p>${o.detail}</p><${Btn} k="p" on=${()=>open(o.url)}>${JP.IV.mock(data.id)?.done?'查看报告':'继续面试'}<//></div>`;
   }
-  const Composer=({box,send,busy,stop,source,clear,upload,home})=>{
+  const Composer=({box,send,busy,stop,source,clear,upload,home,enterSend})=>{
     const [text,write]=useState(''),[conns,show]=useState(false);
     const run=()=>{if(!busy&&text.trim()){send(text);write('');show(false);}};
     const tools=[['mail','邮箱'],['cal','日历'],['repo','代码仓库']];
     return html`<div class="wb-composer">
       ${source&&html`<button class="wb-mention" onClick=${clear}><${Ic} n="git-branch" c="s" />${source.title}<${Ic} n="x" c="s" /></button>`}
-      <textarea rows=${home?2:1} ref=${box} aria-label="主输入框" value=${text} placeholder=${source?'接着这个步骤继续提问':home?'描述你的求职目标，或上传一份材料':'继续输入任务或补充条件'} onInput=${e=>write(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run();}}}></textarea>
+      <textarea rows=${home?2:1} ref=${box} aria-label="主输入框" value=${text} placeholder=${source?'接着这个步骤继续提问':home?'描述你的求职目标，或上传一份材料':'继续输入任务或补充条件'} onInput=${e=>write(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(enterSend||e.ctrlKey||e.metaKey)){e.preventDefault();run();}}}></textarea>
       <footer>
         <button type="button" disabled=${busy} onClick=${upload}><${Ic} n="paperclip" c="m" />上传材料</button><i></i>
         <button type="button" onClick=${()=>show(!conns)}><${Ic} n="link" c="m" />数据源<${Ic} n="caret-down" c="s" /></button>
         <span class="sp"></span>
-        ${busy?html`<button class="wb-stop" onClick=${stop}><${Ic} n="pause" c="s" />停止执行</button>`:html`<button class="wb-send" type="button" aria-label="发送" disabled=${!text.trim()} onClick=${run}><${Ic} n="arrow-up" c="m" /></button>`}
+        ${busy?html`<button class="wb-stop" onClick=${stop}><${Ic} n="pause" c="s" />停止执行</button>`:html`<button class="wb-send" title=${enterSend?'Enter 发送':'Ctrl + Enter 发送'} type="button" aria-label="发送" disabled=${!text.trim()} onClick=${run}><${Ic} n="arrow-up" c="m" /></button>`}
       </footer>
       ${conns&&html`<div class="wb-conns" onKeyDown=${e=>{if(e.key==='Escape')show(false);}}><div class="row"><b class="grow">数据源</b><button aria-label="关闭数据源" onClick=${()=>show(false)}><${Ic} n="x" c="s" /></button></div>
       ${tools.map(([k,t])=>html`<div class="row"><span class="grow">${t}</span><${UI.Sw} label=${t} on=${JP.S.conns[k].on} set=${v=>JP.set(s=>{s.conns[k].on=v;})}/></div>`)}</div>`}
@@ -91,6 +91,19 @@
   };
   JP.UI.Workbench=({planAgent,ActionCard,ctx,path,q})=>{
     const store=JP.WorkLog;
+    const prefKey='jobpilot.workbench.prefs.seeker';
+    const [settings,showSettings]=useState(false);
+    const [prefs,setPrefs]=useState(()=>{
+      let local;
+      try{local=JSON.parse(localStorage.getItem(prefKey));}catch{}
+      return {enterSend:true,showMap:true,collapsed:innerWidth<1190,...local};
+    });
+    const changePrefs=delta=>setPrefs(prev=>{
+      const next={...prev,...delta};
+      try{localStorage.setItem(prefKey,JSON.stringify(next));}catch{}
+      return next;
+    });
+    const toggle=()=>changePrefs({collapsed:!prefs.collapsed});
     const [,refresh]=useState(0),[stack,panels]=useState([]),[focusId,focus]=useState(''),[source,refer]=useState(null);
     const stream=useRef(),box=useRef(),runRef=useRef(),panelBox=useRef();
     useLayoutEffect(()=>store.sub(()=>refresh(n=>n+1)),[]);
@@ -114,7 +127,7 @@
       }
       go(p);
     };
-    const choose=id=>{panels([]);focus('');refer(null);store.choose(id);};
+    const choose=id=>{showSettings(false);panels([]);focus('');refer(null);store.choose(id);};
     const send=(text,hint,record,previous)=>{
       if(busy)return;
       const id=store.start({text,hint,selected:record||source?.record,parent:previous||source?.tid,parentStep:previous?undefined:source?.index,planAgent,page:ctx});
@@ -127,9 +140,15 @@
       return ()=>{JP.focusAsk=null;JP.harnessAsk=null;};
     },[]);
     useEffect(()=>{
-      const esc=e=>{if(e.key==='Escape'&&!JP.U.modal&&!JP.U.drawer)panels([]);};
-      window.addEventListener('keydown',esc);return()=>window.removeEventListener('keydown',esc);
-    },[]);
+      const shortcuts=e=>{
+        if(settings||JP.U.modal||JP.U.drawer||JP.U.menu||e.defaultPrevented||e.isComposing)return;
+        if(e.key==='Escape'){panels([]);return;}
+        if(!(e.ctrlKey||e.metaKey)||e.altKey||e.repeat)return;
+        if(e.key.toLowerCase()==='b'&&!e.shiftKey){e.preventDefault();toggle();}
+        if(e.key.toLowerCase()==='o'&&e.shiftKey){e.preventDefault();choose(null);requestAnimationFrame(()=>box.current?.focus());}
+      };
+      window.addEventListener('keydown',shortcuts);return()=>window.removeEventListener('keydown',shortcuts);
+    },[settings,prefs.collapsed]);
     useEffect(()=>{
       if(path==='/s/resume'&&['me','want'].includes(q.tab))lib('profile');
       else if(path==='/s/resume'&&['ver','open'].includes(q.tab))lib('resume');
@@ -171,9 +190,6 @@
     };
     const content=()=>{
       if(!pane)return;
-      if(pane.view==='history') return html`<div class="wb-lines">${store.list().map(x=>html`<button class=${cls('wb-line',s?.id===x.id&&'on')} onClick=${()=>choose(x.id)}>
-        <i><${Ic} n="chats-circle" c="m" /></i><span class="grow"><b>${x.title}</b><small>${x.updated?new Date(x.updated).toLocaleDateString('zh-CN'):''} · ${x.turns.length} 轮对话</small></span><${Ic} n="caret-right" c="s" /></button>`)}
-        ${!store.list().length&&html`<p class="wb-empty">还没有历史对话</p>`}</div>`;
       if(pane.view==='library')return html`<${Library} category=${pane.category} select=${r=>select(r)} ask=${send} />`;
       if(pane.view==='node'&&panelTurn)return html`<${Detail} t=${panelTurn} i=${pane.index} select=${selected(panelTurn)} focus=${jump} follow=${follow} editForm=${()=>select(panelTurn.form,panelTurn.id)} lib=${lib} go=${route} />`;
       if(!editor)return null;
@@ -203,16 +219,17 @@
           <button class="lnk sm" onClick=${()=>inspect(t,t.stepLogs.length+1)}>执行详情</button>
         </div>`}`;
     };
-    const composer=html`<${Composer} key=${s?.id||'new'} box=${box} send=${send} busy=${busy} stop=${()=>store.stop(s.id)} source=${source} clear=${()=>refer(null)} upload=${upload} home=${!s} />`;
+    const composer=html`<${Composer} key=${s?.id||'new'} box=${box} send=${send} busy=${busy} enterSend=${prefs.enterSend} stop=${()=>store.stop(s.id)} source=${source} clear=${()=>refer(null)} upload=${upload} home=${!s} />`;
     return html`<div class="wf-shell wb">
       <${TopBar} side="s" cur="" onBrand=${()=>choose(null)} onSwitch=${()=>go(live?.url||location.hash.slice(1)||'/s/home')} onMsg=${()=>go('/s/msg')} onSet=${()=>go('/s/set')} />
+      <div class=${cls('wb-workspace',prefs.collapsed&&'wb-slim')}>
+      <${UI.WorkSidebar} current=${s} collapsed=${prefs.collapsed} onToggle=${toggle} choose=${choose}
+        onLibrary=${()=>lib()} onSettings=${()=>showSettings(true)} onProfile=${()=>go('/s/resume?tab=me')} />
       <div class="wf-canvas wb-layout">
-        <${UI.WorkMap} key=${s?.id||'new'} turns=${turns} current=${current} onFocus=${t=>jump(t.id)} onPick=${inspect} chosen=${pane?.view==='node'?pane.tid+'-'+pane.index:''} onLibrary=${()=>lib()} />
+        <${UI.WorkMap} key=${s?.id||'new'} turns=${turns} current=${current} showMap=${prefs.showMap} onFocus=${t=>jump(t.id)} onPick=${inspect} chosen=${pane?.view==='node'?pane.tid+'-'+pane.index:''} panel=${pane} />
         <div class="wf-body">
           <section class="wf-pane wf-main wb-chat" aria-label="AI 对话工作区">
             <header class="wb-chat-head"><${Ic} n="sparkle" c="m" /><b>${s?.title||'AI 工作台'}</b><span class="sp"></span>
-              ${s&&html`<button class="wm-tool" onClick=${()=>choose(null)}><${Ic} n="plus" c="s"/>新对话</button>`}
-              <button class="wm-tool" onClick=${()=>open({view:'history',title:'历史对话'})}><${Ic} n="clock-counter-clockwise" c="s"/>历史对话</button>
             </header>
             ${!s ? html`<div class="wb-home"><div class="wb-welcome">
               <h1 class="dsp">你想先做什么？</h1>
@@ -238,6 +255,8 @@
             <div class="wb-panel-body" ref=${panelBox}>${content()}</div>
           </aside>`}
         </div>
+      </div>
+      ${settings&&html`<${UI.WorkSettings} prefs=${prefs} onChange=${changePrefs} go=${go} onClose=${()=>showSettings(false)} />`}
       </div>
     </div>`;
   };

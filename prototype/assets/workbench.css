@@ -1,7 +1,14 @@
 /* 求职者 · 对话与执行画布 */
 @media screen {
   .wb {--wb-line:#cedbd0;--wb-deep:#285c47;--wb-softer:#f3f7f2}
-  .wb .wb-layout {position:relative}
+  .wb .wb-workspace{display:flex;position:relative;flex:1;min-height:0;min-width:0}
+  .wb .wb-workspace .wb-layout{position:relative;min-width:0;min-height:0;height:100%;margin-block:0!important;align-self:stretch;padding-inline:clamp(15px,1.6vw,28px)!important}
+  .wb .wb-workspace .wb-layout .wm-overview{inset-inline:clamp(15px,1.6vw,28px)}
+  .wb .wb-workspace .wb-chat{min-width:0}
+  .wb .wb-workspace .wb-panel.wide{max-width:60%}
+  .wb .wb-workspace .wb-hints{flex-wrap:wrap}
+  .wb .wb-workspace .wb-panel .wb-chat-head{padding-inline:14px}
+  .wb .wb-workspace .wb-panel .wb-chat-head>b{max-width:70%}
   .wb .wm-board {flex:none;display:flex;flex-direction:column;height:clamp(225px,30vh,340px);background:white}
   .wb .wm-board.wm-closed {height:46px}
   .wb .wm-board.wm-overview {position:absolute;z-index:7;inset:12px clamp(20px,3.6vw,66px) 20px;width:auto;height:auto}
@@ -43,14 +50,51 @@
   .wb .wm-running .wm-symbol {background:var(--lemon)}
   .wb .wm-error,.wb .wm-paused {background:var(--coral-2);border-color:#ba9285}
   .wb .wm-node:enabled:hover,.wb .wm-selected {box-shadow:0 0 0 2px var(--ink);border-color:var(--ink)}
-  .wb .wm-wait {cursor:default;background-color:#fcfdfb}
-  .wb .wm-wait .wm-node {height:62px;padding:9px 11px;gap:8px;opacity:1;color:#6e8175;background:#fcfdfb;box-shadow:none;cursor:default;border:1px dashed #afc1b4}
-  .wb .wm-wait .wm-name b {font-size:13px;font-weight:600}
-  .wb .wm-wait .wm-name small {font-size:11.5px}
-  .wb .wm-wait .wm-symbol {width:28px;height:28px;background:#edf2ed;color:#82958a}
-  .wb .wm-wait .wm-name small {color:#778b7f}
-  .wb .wm-wait .wm-world>svg path {stroke:#b3c3b7;stroke-width:1.5;stroke-dasharray:5 4}
-  .wb .wm-wait .wm-node:before,.wb .wm-wait .wm-node:after {border-color:#9fb4a6}
+  .wb .wm-board.wm-has-task:not(.wm-closed):not(.wm-overview){height:clamp(254px,32vh,328px)}
+  .wb .wm-journey{container-type:inline-size;flex:1;min-height:0;display:flex;align-items:center;padding:12px 2%;
+    background:radial-gradient(#d9e0d9 .85px,transparent 1px) 0 0/17px 17px,#fcfdfb}
+  .wb .wm-overview .wm-journey{flex:0 0 clamp(146px,19vh,210px);border-bottom:1px solid var(--line)}
+  .wb .wm-plane{position:relative;width:100%;height:100%;max-height:200px}
+  .wb .wm-plane>svg{position:absolute;width:100%;height:100%;inset:0;overflow:visible;pointer-events:none}
+  .wb .wm-plane path{fill:none;stroke:#b5c5b9;stroke-width:1.45;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+  .wb .wm-plane .wm-linked{stroke:#50a179;stroke-width:2;stroke-dasharray:none}
+  .wb .wm-plane .wm-working{stroke-dasharray:8 5;animation:wm-stream 1s linear infinite}
+  .wb .wm-plane .wm-stage{position:absolute;display:flex;align-items:center;transform:translateY(-50%);padding:0 clamp(6px,.78cqw,13px);
+    height:clamp(49px,6.4vh,65px);gap:clamp(4px,.56cqw,9px);border:1px dashed #b3c4b7;box-shadow:none;border-radius:12px;
+    background:#fcfdfb;color:#718177;text-align:left;opacity:1;cursor:default}
+  .wb .wm-stage:not(.wm-input)::before,.wb .wm-stage:not(.wm-end)::after{content:"";position:absolute;top:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:white;border:1px solid #9fb4a6}
+  .wb .wm-plane .wm-stage.wm-end::after,.wb .wm-strip .wm-node:last-child::after{display:none}
+  .wb .wm-stage::before{left:-5px}.wb .wm-stage::after{right:-5px}
+  .wb .wm-stage .wm-symbol{background:#edf2ed;color:#82958a;width:clamp(20px,2.05cqw,29px);height:clamp(20px,2.05cqw,29px);border-radius:8px}
+  .wb .wm-stage .wm-symbol svg{width:clamp(14px,1.34cqw,19px);height:auto}
+  .wb .wm-stage .wm-name b{font-size:clamp(11px,1.09cqw,14px);font-weight:600}
+  .wb .wm-stage .wm-name small{font-size:clamp(10px,.94cqw,12px);display:block;white-space:nowrap;color:inherit;margin-top:2px}
+  .wb .wm-plane .seen{background:#f1f7f2;border:1px solid #afd0bd;color:#477060;cursor:pointer}
+  .wb .wm-plane .in-round{background:#dcf3e5;border-color:#83b499;color:#204b37}
+  .wb .in-round .wm-symbol{background:white;color:#255c43}
+  .wb .wm-plane .here{background:var(--ink);border-color:var(--ink);color:white;box-shadow:0 2px 3px #18362716}
+  .wb .here .wm-symbol{background:var(--lemon);color:var(--ink)}
+  .wb .here .wm-name small{color:#d1e9da}
+  .wb .wm-plane .seen:hover{outline:2px solid #688d7a;outline-offset:2px}
+  .wb .wm-strip{display:flex;justify-content:safe center;align-items:center;gap:8px;flex:none;border-top:1px solid var(--line);padding:9px 16px;overflow-x:auto}
+  .wb .wm-strip .wm-node{position:relative;flex:1 1 176px;min-width:110px;max-width:220px;height:53px;gap:8px;
+    padding:6px 10px;box-shadow:none;background:transparent;border:1px solid transparent;border-radius:9px}
+  .wb .wm-strip .wm-node>svg{flex:none;color:#347455}
+  .wb .wm-strip .wm-node:before{display:none}
+  .wb .wm-strip .wm-node:not(:last-child):after{content:"";position:absolute;display:block;width:6px;height:6px;right:-8px;
+    top:calc(50% - 3px);border:1px solid #a4b9ab;border-width:1px 1px 0 0;transform:rotate(45deg);border-radius:0;background:transparent}
+  .wb .wm-strip .wm-name b{font-weight:600;font-size:13px}
+  .wb .wm-strip .wm-name small{font-size:11.5px;white-space:nowrap;display:block;margin-top:2px}
+  .wb .wm-strip .wm-result{background:#e2f5e9}.wb .wm-strip .wm-running,.wb .wm-strip .wm-pending{background:var(--lemon-2)}
+  .wb .wm-strip .wm-selected,.wb .wm-strip .wm-node:hover{background:#edf6ef;border-color:#8baf99;box-shadow:none}
+  .wb .wm-strip .wm-node.wm-input>svg{color:var(--ink)}
+  @media(max-height:800px){
+    .wb .wm-plane .wm-stage{height:45px}.wb .wm-journey{padding-block:9px}
+    .wb .wm-strip{padding-block:6px}.wb .wm-strip .wm-node{height:45px;padding-block:4px}
+    .wb .wm-board.wm-has-task:not(.wm-closed):not(.wm-overview){height:236px}
+  }
+  @container(max-width:1000px){.wb .wm-stage .wm-symbol{display:none}.wb .wm-stage .wm-name{text-align:center}}
+  @media(prefers-reduced-motion:reduce){.wb .wm-plane .wm-working{animation:none}}
   .wb .wb-chat-head {border-bottom:0;min-height:52px}
   .wb .wb-chat-head>b {max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wb .wb-home {flex:1;min-height:0;overflow:auto;display:flex;align-items:safe center;justify-content:center;padding:12px 26px 52px}

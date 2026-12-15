@@ -19,11 +19,15 @@ try {
   await T.click('检查定制简历',T.q('.wb-hints'));
   await T.sleep(260);
   check(last().busy&&last().stepLogs.length>0&&!T.q('.wm-result'),'执行中只出现本轮实际步骤');
+  check(T.qa('.wm-stage').length===12 && T.q('.wm-stage.doing')&&T.q('.wm-stage:disabled'),'执行中保留全流程并高亮当前环节');
+  await T.shot('doing');
   await idle();
   check(last().status==='completed'&&last().stepLogs.length===4&&T.qa('.wm-node').length===6,'检查简历产生四个步骤和结果');
   check(!T.q('.wm-round')&&clean(),'首轮隐藏轮次切换');
+  check(T.qa('.wm-stage').length===12 && T.q('.wm-stage.here')?.dataset.stage==='resume' && T.qa('.wm-stage.in-round').length===3,'完成后定位定制简历，标记本轮读过的经历与职位');
   await T.shot('resume');
-  await tap('[data-step="exps"]');
+  await tap('[data-stage="exp"]');
+  check(T.q('.wm-stage.here')?.dataset.stage==='exp','点已执行环节，定位到对应步骤');
   check(T.has('执行详情')&&T.q('.wb-detail [data-item="exp"]'),'点击节点查看对应经历');
   const snapshot=last().stepLogs[0].refs[0];
   const title=snapshot.title;
@@ -36,8 +40,10 @@ try {
   await send('查看投递进度');
   await idle();
   check(log().turns.length===2&&last().parent===log().turns[0].id&&last().status==='completed','从历史步骤发起新的对话分支');
+  check(T.q('.wm-stage.here')?.dataset.stage==='record'&&T.q('[data-stage="resume"].seen'),'新一轮定位投递，上轮简历仍可回看');
   await tap('[aria-label="查看全部轮次"]');
-  check(T.q('.wm-overview')&&T.q('.wm-branch')&&T.qa('.wm-input').length===2,'全览包含上游任务和分支连线');
+  check(T.qa('.wm-stage').length===12,'全览保留主路径');
+  check(T.q('.wm-overview')&&T.q('.wm-branch')&&T.qa('.wm-world .wm-input').length===2,'全览包含上游任务和分支连线');
   await T.shot('overview');
   await tap('[aria-label="返回对话"]');
   await tap('[aria-label="选择执行轮次"]');
@@ -53,7 +59,7 @@ try {
   await T.click('新对话');
   check(!log()&&T.q('.wm-wait'),'新对话恢复空画布');
   await T.click('历史对话');
-  await tap('.wb-panel .wb-line');
+  await tap('.wb-sidebar .wbs-session');
   check(log().turns.length===2,'重新载入历史对话');
   await send('查看待办');
   await T.click('停止执行');
