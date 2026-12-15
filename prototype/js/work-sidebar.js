@@ -75,8 +75,8 @@
         on=${()=>change(!collapsed && mode==='history'?'recent':'history')} />
       <${Action} icon="folders" label="全部成果" on=${()=>onLibrary()} />
       ${!collapsed && searching && html`<div class="wbs-search">
-        <input type="search" aria-label="搜索对话" placeholder="搜索标题或对话内容" value=${term} ref=${search}
-          onInput=${e=>filter(e.target.value)} onKeyDown=${e=>{if(e.key==='Escape'){e.stopPropagation();change('recent');}}} />
+        <input type="search" aria-label="搜索对话" placeholder="搜索标题或内容" value=${term} ref=${search}
+          onInput=${e=>filter(e.target.value)} onKeyDown=${e=>{if(e.key==='Escape'&&!e.isComposing){e.preventDefault();e.stopPropagation();change('recent');}}} />
         <button type="button" aria-label="退出搜索" onClick=${()=>change('recent')}><${Ic} n="x" c="s" /></button>
       </div>`}
       <div class="wbs-scroll" ref=${scroller}>
