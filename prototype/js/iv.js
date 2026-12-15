@@ -5,6 +5,12 @@
   const JP = window.JP, L = JP.L;
   const IV = (JP.IV = {});
   const S = () => JP.S;
+  IV.sizes = [['3', '3 道岗位题'], ['5', '5 道岗位题'], ['all', '全部要求']];
+  const opening = { key: 'ivIntro', claim: '', q: '你好，先请你用一分钟做个自我介绍。可以说说你最近做过的项目，以及你为什么想做这个岗位。', f: [] };
+  const closing = { key: 'ivClose', claim: '', q: '我的问题问完了。你还有什么想了解这个岗位或团队的吗？', f: [] };
+  IV.isWarmup = q => q.key === opening.key || q.key === closing.key;
+  IV.topic = q => q.key === opening.key ? '自我介绍' : q.key === closing.key ? '自由提问' : JP.SK[q.key];
+  IV.answered = q => q.turns.some(t => t.a && t.a.trim());
   const RANK = { miss: 0, weak: 1, good: 2 };
   const VAGUE = /记不清|记不太清|忘了|不太清楚|大概|应该是|可能是|好像|差不多/g;
   const kwOf = key => ((JP.QB[key] || [])[0] || { kw: ['我'] }).kw;
@@ -22,7 +28,14 @@
     return { g, why: why.slice(0, 3) };
   };
   IV.qGrade = q => (q.turns.length ? q.turns.reduce((m, t) => (RANK[t.g] < RANK[m] ? t.g : m), 'good') : 'miss');
-  IV.sum = m => { const o = { good: 0, weak: 0, miss: 0 }; m.qs.forEach(q => { o[IV.qGrade(q)]++; }); return o; };
+  IV.practiceGrade = q => IV.qGrade({ turns: q.turns.filter(t => t.a && t.a.trim()) });
+  IV.sum = m => {
+    const o = { good: 0, weak: 0, miss: 0, unanswered: 0 };
+    m.qs.forEach(q => {
+      if (!IV.isWarmup(q)) o[IV.answered(q) ? IV.practiceGrade(q) : 'unanswered']++;
+    });
+    return o;
+  };
 
   /* 出题：先问简历里对应任职要求的经历，再从题库补 */
   IV.build = (app, n) => {
@@ -43,7 +56,15 @@
     JP.set(s => {
       JP.tick(1);
       const a = L.app(appId), c = o.formal ? L.candOfApp(appId) : null;
-      const qs = c ? c.iv.plan.qs.map(x => ({ key: x.key, claim: x.cid || '', q: x.q, f: (x.f || []).slice(0, 2), turns: [] })) : IV.build(a, o.n || 5);
+      let qs;
+      if (c) {
+        qs = c.iv.plan.qs.map(x => ({ key: x.key, claim: x.cid || '', q: x.q, f: (x.f || []).slice(0, 2), turns: [] }));
+      } else if (o.retry) {
+        qs = [Object.assign({}, o.retry, { turns: [], skipped: false })];
+      } else {
+        const questions = IV.build(a, o.n === 'all' ? Infinity : Number(o.n) || 5);
+        qs = [{ ...opening, turns: [] }, ...questions, { ...closing, turns: [] }];
+      }
       s.mocks.push({ id, appId, kind: c ? 'formal' : 'mock', round: c ? 'AI 面试' : (a.at >= 0 && a.st !== 'end' ? L.appInfo(a).stage : '一面'), at: JP.stamp(), done: false, dur: 0, qs, cur: 0, ask: qs[0].q, fo: 0, tips: [] });
     });
     return id;
@@ -61,10 +82,10 @@
   };
   IV.answer = (id, text) => JP.set(s => {
     JP.tick(3);
-    const m = IV.mock(id), q = m.qs[m.cur]; if (!m || m.done || !q) return;
-    const ev = IV.grade(q.key, text);
+    const m = IV.mock(id), q = m && m.qs[m.cur]; if (!m || m.done || !q) return;
+    const ev = IV.isWarmup(q) ? { g: 'good', why: [] } : IV.grade(q.key, text);
     q.turns.push({ q: m.ask, a: text.trim(), g: ev.g, why: ev.why });
-    const next = text.trim() && m.fo < 2 ? follow(q, text, m.fo) : '';
+    const next = text.trim() && m.fo < 2 && !IV.isWarmup(q) ? follow(q, text, m.fo) : '';
     if (next) { m.ask = next; m.fo++; return; }
     m.cur++; m.fo = 0; m.ask = m.qs[m.cur] ? m.qs[m.cur].q : '';
     if (!m.ask) finish(s, m);
@@ -96,8 +117,8 @@
   const tipsOf = m => {
     const out = [], open = S().tasks.filter(k => !k.done);
     m.qs.forEach(q => {
-      if (out.length >= 3 || IV.qGrade(q) === 'good') return;
-      const x = q.claim ? L.claim(q.claim) : null, why = (q.turns.find(t => t.g !== 'good') || { why: [] }).why[0] || '这道题没有讲清';
+      if (out.length >= 3 || IV.isWarmup(q) || !IV.answered(q) || IV.practiceGrade(q) === 'good') return;
+      const x = q.claim ? L.claim(q.claim) : null, why = (q.turns.find(t => t.a && t.g !== 'good') || { why: [] }).why[0] || '这道题没有讲清';
       if (x && x.c.ev === 'self') { if (open.some(k => k.claim === x.c.id && k.kind === 'evidence') || out.some(o => o.claim === x.c.id)) return; out.push({ id: JP.uid('tp'), kind: 'evidence', t: '给「' + x.e.name + '」' + (q.key === 'perf' ? '补一份压测记录' : '这条经历补上材料'), why: why + '，这条经历目前只有本人描述。', claim: x.c.id, key: q.key }); }
       else out.push({ id: JP.uid('tp'), kind: 'practice', t: '把「' + JP.SK[q.key] + '」这道题再练一次', why: why + '。', key: q.key, claim: q.claim || '' });
     });
@@ -105,7 +126,7 @@
   };
   IV.tipToTask = (mid, tid) => JP.set(s => { const m = IV.mock(mid), t = JP.by(m.tips, tid); if (!t || (t.task && JP.by(s.tasks, t.task))) return; const id = JP.uid('k'); s.tasks.unshift({ id, t: t.t, why: t.why, kind: t.kind, claim: t.claim || '', key: t.key || '', from: mid, at: JP.stamp(), done: false }); t.task = id; });
   /* 上一次同一个岗位的模拟面试，用来做两次对比 */
-  IV.prev = m => S().mocks.filter(x => x.done && x.kind === 'mock' && x.id !== m.id && x.at < m.at).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+  IV.prev = m => S().mocks.filter(x => x.done && x.kind === 'mock' && x.appId === m.appId && x.at < m.at).sort((a, b) => b.at.localeCompare(a.at))[0];
   /* 回答框为空时按 Tab 填入的回答 */
   IV.prepared = m => {
     const q = m.qs[m.cur]; if (!q) return '';

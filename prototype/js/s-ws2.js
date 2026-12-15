@@ -13,7 +13,7 @@
       + (proj ? '项目方面，我做过「' + proj.e.name + '」，' + proj.t.slice(0, 2).join('；') + '。\n' : '')
       + '这个职位的工作内容里有「' + (job.duties[1] || job.duties[0] || job.title) + '」，和我做过的事情比较接近，希望有机会加入。';
   };
-  const mockLine = m => { const s = IV.sum(m); return m.qs.length + ' 道题，' + s.good + ' 道讲清楚了' + (s.weak + s.miss ? '，' + (s.weak + s.miss) + ' 道没讲清' : ''); };
+  const mockLine = m => { const s = IV.sum(m); return (s.good + s.weak + s.miss + s.unanswered) + ' 道岗位题，' + s.good + ' 道讲清楚了' + (s.weak + s.miss ? '，' + (s.weak + s.miss) + ' 道没讲清' : '') + (s.unanswered ? '，' + s.unanswered + ' 道未作答' : ''); };
   WS.mockLine = mockLine;
   const Slots = ({ a }) => { const inv = a.invite, evs = L.events();
     return html`<div class="row wrap mt12">${inv.slots.map(sl => { const hit = evs.find(e => e.kind !== 'dl' && e.at.slice(0, 10) === sl.slice(0, 10) && Math.abs(JP.D(e.at) - JP.D(sl)) < 5400000); return html`<${Btn} on=${() => { A.slotPick(a.id, sl); JP.toast(inv.round + '定在 ' + JP.fmt.dt(sl)); }}>${JP.fmt.mdw(sl)} ${JP.fmt.hm(sl)}${hit ? html`<${Tag} c="coral">和${hit.co || hit.t}挨着<//>` : null}<//>`; })}</div>`; };
@@ -37,7 +37,7 @@
       </div><aside>
         <${Hd} t="模拟面试"><${Stamp} out=${false} /><//>
         <div class="card pad"><p class="ink2">按这版简历和任职要求提问，会追问。练习记录只有你自己能看到，不会给企业。</p>
-          <div class="row mt12">${live ? html`<${Btn} k="p" on=${() => JP.go('/s/iv/mock/' + live.id)}>接着上次的练<//>` : html`<div style="width:104px"><${Sel} v=${n} set=${setN} opts=${[['3', '3 道题'], ['5', '5 道题'], ['6', '全部要求']]} /></div><${Btn} k="p" ic="play" on=${() => { const id = IV.start(a.id, { n: +n }); JP.go('/s/iv/mock/' + id); }}>开始<//>`}</div>
+          <div class="row mt12">${live ? html`<${Btn} k="p" on=${() => JP.go('/s/iv/mock/' + live.id)}>接着上次的练<//>` : html`<div style="width:104px"><${Sel} v=${n} set=${setN} opts=${IV.sizes} /></div><${Btn} k="p" ic="play" on=${() => JP.RUN.mockStart(a.id, { n })}>开始<//>`}</div>
           ${mocks.length ? html`<hr class="hr" />${mocks.map(m => html`<a class="file" onClick=${() => JP.go('/s/iv/report/' + m.id)}><${Ic} n="clipboard-text" /><span class="grow">${JP.fmt.ago(m.at)}　${mockLine(m)}</span><${Ic} n="caret-right" c="s" /></a>`)}` : html`<p class="sm mut mt12">还没练过。</p>`}</div>
         <${Hd} t="自我介绍" sub="1 分钟左右" />
         <div class="card pad">${intro ? html`<${Area} v=${intro} set=${t => { setIntro(t); saveIntro(t); }} rows="9" /><p class="row sm mut mt8">约 ${intro.replace(/\s/g, '').length} 字，照着念大约 ${Math.max(1, Math.round(intro.replace(/\s/g, '').length / 240 * 10) / 10)} 分钟<span class="sp"></span><${Lnk} on=${() => saveIntro(WS.genIntro(a))}>重新生成<//></p>` : html`<p class="ink2">按这版简历写一段开场，每句话都是简历上有的。写完你可以改。</p><p class="mt12"><${Btn} ic="sparkle" on=${() => saveIntro(WS.genIntro(a))}>写一段<//></p>`}</div>

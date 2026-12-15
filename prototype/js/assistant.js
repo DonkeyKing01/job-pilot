@@ -92,7 +92,11 @@
         acts: [{ t: '打开面试准备', go: '/s/apps/' + a.id + '/prep', pri: true }, { t: '现在练一次', run: 'mockStart', arg: a.id }] };
     } };
   } });
-  JP.RUN.mockStart = appId => { const id = JP.IV.start(appId, { n: 5 }); JP.go('/s/iv/mock/' + id); };
+  JP.RUN.mockStart = (appId, options) => {
+    const live = !options && JP.S.mocks.find(m => m.appId === appId && m.kind === 'mock' && !m.done);
+    const id = live ? live.id : JP.IV.start(appId, options);
+    JP.go('/s/iv/mock/' + id);
+  };
   JP.skill({ id: 'week', side: 's', m: /这周|本周|日程|安排|哪天/, run: () => ({ steps: ['读取投递进度里的面试和截止时间', '对照你的日历'], done: () => {
     const now = JP.now(), evs = L.events().filter(e => JP.D(e.at) > now && JP.dayDiff(e.at) <= 8), cl = L.clashes();
     return { text: evs.length ? '接下来一周有 ' + evs.length + ' 件事。' + (cl.length ? JP.fmt.day(cl[0].a.at) + '有两场面试只隔 ' + cl[0].gap + ' 分钟，建议改期其中一场。' : '没有时间冲突。') : '接下来一周没有面试和截止时间。',
