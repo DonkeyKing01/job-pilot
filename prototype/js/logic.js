@@ -66,6 +66,8 @@
   });
   L.candClaims = c => { const out = []; c.exps.forEach((e, i) => e.bullets.forEach((b, k) => out.push({ id: b.cid || c.id + '_' + i + '_' + k, text: b.t, ev: b.ev, tags: b.tags || [b.key], expName: e.name, srcName: b.srcName, b, e }))); return out; };
   L.mePerson = () => { const p = S().profile; return { grad: p.grad, deg: p.deg, cities: p.want.cities, start: p.want.start, startType: p.want.type }; };
+  /* 求职意向里的方向（如「后端开发」）对应哪个岗位类别（be / data / fe…） */
+  L.catOfDir = dir => { for (const k in JP.CATS) if (JP.CATS[k].dir === dir) return k; return ''; };
   const ymOf = t => { const m = /(\d{4}) 年 (\d{1,2}) 月/.exec(t || ''); return m ? +m[1] * 12 + +m[2] : 0; };
   L.hardOf = (job, p) => {
     const cities = p.cities || [p.city];
@@ -99,7 +101,9 @@
     const fit = JP.sum(rows, r => r.req.w * ({ ok: 1, self: 0.6, check: 0.5, none: 0 })[r.st]) / tw;
     const hits = [], gaps = [], unk = [];
     const payDir = co.ind === '支付' || co.ind === '金融科技' || job.reqs.some(r => r.key === 'pay');
-    let score = fit * 60 + (job.cat === 'be' ? 12 : 0);
+    const dirCat = L.catOfDir(want.dir) || 'be';
+    let score = fit * 60 + (job.cat === dirCat ? 12 : 0);
+    if (job.cat === dirCat) hits.push(want.dir);
     if (payDir) { hits.push('支付、交易方向'); if (L.prefOn('pay')) score += 8; }
     if (want.cities.includes(job.city)) { hits.push(job.city); score += 8; }
     if (job.type === '校招' && job.max) { if (job.min >= want.pay) { hits.push('年薪 ' + want.pay + ' 万以上'); score += 8; } else if (job.max < want.pay) gaps.push('年薪低于 ' + want.pay + ' 万'); else unk.push('年薪下限不到 ' + want.pay + ' 万'); }
@@ -421,7 +425,7 @@
         gap, jobId: job.id, jobName: L.co(job.co).name + ' · ' + (job.short || job.title),
         want: want.dir === JP.CATS[k].dir, payOk: pay >= (want.pay || 0)
       };
-    }).filter(Boolean).sort((a, b) => b.match - a.match).slice(0, 3);
+    }).filter(Boolean).sort((a, b) => (b.want ? 1 : 0) - (a.want ? 1 : 0) || b.match - a.match).slice(0, 3);
   });
 
   L.capDevPlan = () => L.memo('capDevPlan', () => {
@@ -477,7 +481,7 @@
   L.capModels = () => L.memo('capModels', () => {
     const p = L.capProfile(), mine = {};
     p.dims.forEach(d => { mine[d.k] = d.level; });
-    const roleK = S().capRole || 'be';
+    const roleK = L.catOfDir(S().profile.want.dir) || S().capRole || 'be';
     const roleT = (JP.CATS[roleK] && JP.CATS[roleK].dir) || roleK;
     const jobs = JP.JOBS.filter(j => (j.cat || 'be') === roleK && j.type === '校招');
     const cover = {};

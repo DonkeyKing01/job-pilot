@@ -116,7 +116,7 @@
   A.prefAdd = (t, key) => act(1, s => { s.prefs.push({ id: JP.uid('pf'), t, from: '你在职位页说的', at: JP.stamp(), st: 'on', key: key || '' }); });
   A.fav = id => act(0, s => { s.fav = s.fav.includes(id) ? s.fav.filter(x => x !== id) : s.fav.concat(id); });
   A.skip = id => act(0, s => { s.skip = s.skip.includes(id) ? s.skip.filter(x => x !== id) : s.skip.concat(id); });
-  A.wantSet = patch => act(0, s => { Object.assign(s.profile.want, patch); });
+  A.wantSet = patch => act(0, s => { Object.assign(s.profile.want, patch); if (patch.dir) { const k = L.catOfDir(patch.dir); if (k) s.capRole = k; } });
   A.profileSet = patch => act(0, s => { Object.assign(s.profile, patch); });
 
   /* 软条件：一句话 → 标签 + 权重。认不出关键词就按通用偏好记，权重 1 */

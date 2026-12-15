@@ -55,8 +55,8 @@
 
   /* 设置岗位：换一个岗位类型，市场模型就按这一类 JD 重算 */
   const CapRoleModal = () => {
-    const list = L.capRoles(), cur = JP.S.capRole || 'be';
-    const pick = k => { JP.set(st => { st.capRole = k; }); JP.close(); JP.toast('市场模型已按新的岗位类型重算'); };
+    const list = L.capRoles(), cur = L.catOfDir(JP.S.profile.want.dir) || JP.S.capRole || 'be';
+    const pick = k => { JP.set(st => { st.capRole = k; st.profile.want.dir = JP.CATS[k].dir; }); JP.close(); JP.toast('已按新的岗位类型重算，求职意向同步'); };
     return html`<${UI.Modal} title="设置岗位" w="w" foot=${html`<${Btn} on=${JP.close}>取消<//>`}>
       <p class="sm mut">选一个岗位类型，市场模型只统计这一类在招校招 JD：要求等级和权重都按这批 JD 重新算，下面也会列出参与统计的公司。</p>
       <div class="cap-targets mt12">${list.map(x => { const on = x.k === cur;
@@ -192,7 +192,7 @@
   const clip = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > (n || 44) ? x.slice(0, n || 44) + '…' : x; };
 
   const Trend = ({ q }) => {
-    const [range, setRange] = useState(6), [dim, setDim] = useState(q.dim || 'all'), [cap, setCap] = useState(q.cap || '');
+    const [range, setRange] = useState(6), [dim, setDim] = useState(q.dim || 'all'), [cap, setCap] = useState(q.cap || ''), [showEv, setShowEv] = useState(false);
     const T = L.capTrend(range), M = L.capModels(), s = JP.S;
     const dimRows = T.series.map(sr => {
       const its = T.items.filter(x => x.dimK === sr.k);
@@ -246,13 +246,14 @@
       </div>
 
       <div class="cols mt16">
-        <div class="card"><div class="card-h"><h3>成长事件</h3><span>${T.events.length} 条，按时间倒序</span></div>
-          <div class="card-b trend-evwrap">${T.events.length ? T.events.slice(0, 14).map(e => html`<div class="trend-ev">
+        <div class="card"><button type="button" class="card-h acc-h" aria-expanded=${showEv} onClick=${() => setShowEv(!showEv)}>
+            <h3>成长事件</h3><span>${T.events.length} 条，按时间倒序</span><span class="sp"></span><span class="sm mut">${showEv ? '收起' : '展开'}</span><${Ic} n=${showEv ? 'caret-down' : 'caret-right'} c="s" /></button>
+          ${showEv ? html`<div class="card-b trend-evwrap scroll">${T.events.length ? T.events.map(e => html`<div class="trend-ev">
             <time class="mono sm">${JP.fmt.md(e.at)}</time>
             <i class="cdot" style=${'background:' + e.col}></i>
             <div class="grow"><div class="row wrap g6"><b class="sm">${e.t}</b><span class="sm mut">${e.kind}</span>${e.g ? html`<${Tag} c=${JP.GRADE[e.g].c}>${JP.GRADE[e.g].t}<//>` : null}</div>
               <p class="sm ink2">${clip(e.text)}</p>
-              ${e.go ? html`<a class="srcl" onClick=${() => JP.go(e.go)}>看原文<//>` : null}</div></div>`) : html`<p class="sm mut">这段时间还没有事件。</p>`}</div></div>
+              ${e.go ? html`<a class="srcl" onClick=${() => JP.go(e.go)}>看原文<//>` : null}</div></div>`) : html`<p class="sm mut">这段时间还没有事件。</p>`}</div>` : null}</div>
         <div class="col">
           <div class="card pad"><div class="row"><b style="font-size:15.5px">AI 阶段性成长报告</b><${Tag} c="plain">近 ${range} 个月<//><span class="sp"></span></div>
             <p class="mt8 ink2" style="font-size:13.5px">${T.events.length} 条新证据：${up.length} 项上升，${flat.length} 项持平，${quiet.length} 项无新证据。${fastest && fastest.delta > 0 ? '进步最快「' + fastest.t + '」L' + fastest.start + '→L' + fastest.end + '。' : ''}</p>
