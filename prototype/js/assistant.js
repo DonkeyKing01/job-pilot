@@ -18,7 +18,7 @@
 
   let timer = 0;
   JP.ask = (ctx, text) => {
-    if (JP.view === 'agent' && JP.harnessAsk) { JP.harnessAsk(text, ctx); return; }
+    if (JP.view === 'agent' && !JP.route.path.startsWith('/s/apps') && JP.harnessAsk) { JP.harnessAsk(text, ctx); return; }
     if (JP.U.busy) return;
     const key = tkey(ctx), mid = JP.uid('ms'), k = find(ctx, text);
     let r;

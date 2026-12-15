@@ -167,10 +167,13 @@
     ${pendSupp.length ? html`<div class="ws-alert"><${Tag} c="mint">补充材料<//><span class="sm grow">新补了 ${pendSupp.length} 条材料（${pendSupp.map(x => x.name).join('、')}），是否同步给${L.co(a.co).name}？</span><${Btn} s="xs" k="p" on=${() => { A.suppSend(a.id, true); JP.toast('已同步'); }}>同步给对方<//><${Btn} s="xs" on=${() => A.suppSend(a.id, false)}>不用<//></div>` : null}
     ${step === 'resume' ? html`<${JP.UI.ResumeEditor} key=${rid} rid=${rid} appId=${id} pick=${v => JP.go(base + '/resume?v=' + v, true)} onLocked=${() => JP.go(base + '/submit')} />` : C ? html`<${C} a=${a} />` : html`<${Empty} t="没有这一步" />`}`;
   };
+  JP.UI.ApplicationDetail = Ws;
+  JP.UI.ApplicationMatch = Match;
+  JP.UI.ApplicationSubmit = Submit;
   const SUG = { '': ['下一步该做什么', '帮我准备这家的面试'], match: ['哪条最该补', '帮我找这句话的材料'], resume: ['按 JD 调整项目顺序', '突出性能优化', '检查一下还差什么', '帮我找这句话的材料'], submit: ['检查一下还差什么'], prep: ['出几道题练练', '写一段自我介绍'], review: ['下一步该做什么'] };
   const ctxOf = (p, q) => { const a = L.app(p.id); if (!a) return { key: 'apps' }; const job = L.job(a.jobId), step = p.step || ''; return { key: 'app:' + p.id, appId: p.id, jobId: a.jobId, step, rid: step === 'resume' && q.v && L.resume(q.v) ? q.v : a.resume, label: L.co(a.co).name + ' · ' + (job.short || job.title), sug: SUG[step] || SUG[''], hello: '关于这个岗位，有什么要我做的' }; };
-  JP.page('s/apps/:id/:step', Ws, { asst: true, ctx: ctxOf });
-  JP.page('s/apps/:id', Ws, { asst: false, ctx: ctxOf });
+  JP.page('s/apps/:id/:step', JP.UI.ApplicationDesk, { asst: true, ctx: ctxOf });
+  JP.page('s/apps/:id', JP.UI.ApplicationDesk, { asst: false, ctx: ctxOf });
 
   JP.skill({ id: 'ws.next', side: 's', when: c => !!c.appId, m: /下一步|该做什么|接下来|怎么推进/, run: ctx => ({ steps: ['看这个岗位的五个步骤各到哪了'], done: () => { const a = L.app(ctx.appId), n = L.wsNext(a), st = L.wsSteps(a);
     return { text: n ? '现在该做的是「' + n.t + '」：' + (n.hint || n.sub || n.out) + '。' : a.st === 'end' ? '这个岗位的流程已经结束了。可以看看复盘，把经验带到别的岗位。' : '现在没有要你处理的，在等对方。', card: { title: '五个步骤', items: st.map(x => ({ k: JP.WS_ST[x.st], t: x.t + '：' + x.out })) }, acts: n ? [{ t: '去' + n.t, go: '/s/apps/' + a.id + '/' + n.k, pri: true }] : [] }; } }) });

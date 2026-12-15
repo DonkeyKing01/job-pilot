@@ -113,7 +113,7 @@
     };
     const ctx = Object.assign({ key: side + ':all', label: '' }, o.ctx ? o.ctx(m.p, JP.route.q) : {});
     JP.ctx = ctx;
-    if (JP.view === 'agent' && JP.UI.HarnessShell) {
+    if (JP.view === 'agent' && !JP.route.path.startsWith('/s/jobs') && !JP.route.path.startsWith('/s/apps') && JP.UI.HarnessShell) {
       return html`<div class=${cls('shell agent-shell', side === 'e' && 'ent')}>
         <${Guard} key=${'hn:' + JP.me.id + side}><${JP.UI.HarnessShell} side=${side} m=${m} pat=${pat} path=${JP.route.path} q=${JP.route.q} ctx=${ctx} NotFound=${NotFound} /><//>
       </div><${Layers} />${JP.U.print && JP.UI.CleanPaper ? html`<div class="print-only"><${JP.UI.CleanPaper} rid=${JP.U.print} /></div>` : null}`;
@@ -130,7 +130,7 @@
       <${TopBar} side=${side} cur=${seg[1]} onBrand=${() => JP.go('/' + side + '/home')} onSwitch=${switchView} />
       <div class="shell-body">
         <${Rail} side=${side} cur=${seg[1]} open=${open} toggle=${toggle} />
-        ${open ? html`<${Asst} key=${JP.me.id + ctx.key} ctx=${ctx} onHide=${toggle} />` : null}
+        ${open && !JP.route.path.startsWith('/s/apps') && !JP.route.path.startsWith('/s/jobs') ? html`<${Asst} key=${JP.me.id + ctx.key} ctx=${ctx} onHide=${toggle} />` : null}
         <main class="main"><${Guard} key=${JP.route.path + JP.me.id}>${m ? html`<${m.r.C} ...${m.p} q=${JP.route.q} ctx=${ctx} />` : html`<${NotFound} />`}<//></main>
       </div>
     </div><${Layers} />${JP.U.print && JP.UI.CleanPaper ? html`<div class="print-only"><${JP.UI.CleanPaper} rid=${JP.U.print} /></div>` : null}`;

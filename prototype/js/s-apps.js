@@ -72,6 +72,16 @@
     return html`<${Page}><${PageHead} back=${() => JP.back('/s/apps')} crumb=${[['投递', '/s/apps'], ['Offer 对比']]} title="Offer 对比" sub=${os.length ? '手上有 ' + os.length + ' 个 Offer。不一样的地方标了黄色，还没确认的条款单独标出。' : ''} /><${OffersBody} /><//>`;
   };
 
+  const ApplicationDesk = ({ id, step, q }) => {
+    const apps = L.appsSorted(), a = L.app(id || q.app) || apps[0], [filter,setFilter] = useState(''), [panel,setPanel] = useState('');
+    if (!a) return html`<${Apps} q=${q} />`;
+    const job = L.job(a.jobId), current = step || 'match', rid = q.v && L.resume(q.v) ? q.v : a.resume, base = '/s/apps/' + a.id;
+    const ctx = {key:'app:'+a.id, appId:a.id, jobId:a.jobId, rid, step:current, label:L.jobName(job), hello:'围绕这个岗位，推进下一步', sug:current === 'resume' ? ['按 JD 调整项目顺序','突出性能优化','检查一下还差什么'] : ['下一步该做什么','帮我准备这家的面试','按 JD 调整项目顺序']};
+    const show = (k) => {setPanel(k); JP.go(base+'/'+k);};
+    const activePanel = step || panel;
+    return html`<div class="ad-desk"><aside class="ad-left"><h2>我的投递</h2><${Input} v=${filter} set=${setFilter} ph="搜索公司或岗位" /><div class="row mt12"><${Btn} s="s" on=${()=>JP.go('/s/jobs')}>添加职位<//><${Btn} s="s" on=${()=>JP.go('/s/apps/offers')}>Offer 对比<//></div><div class="ad-apps">${apps.filter(x=>L.jobName(L.job(x.jobId)).includes(filter)).map(x=>html`<button class=${'ad-item '+(x.id===a.id?'on':'')} onClick=${()=>{setPanel('');JP.go('/s/apps/'+x.id);}}><b>${L.co(x.co).name}</b><span>${L.job(x.jobId).short || L.job(x.jobId).title}</span><small>${L.appInfo(x).label}${L.needsYou(x)?' · ● 待处理':''}</small></button>`)}</div></aside><main class="ad-center"><header class="ad-head"><h2>${L.jobName(job)}</h2><p>${L.appInfo(a).label} · 当前岗位独立保存简历和对话</p><div class="ad-steps">${[['match','JD 匹配'],['resume','定制简历'],['submit','确认投递'],['prep','面试准备'],['review','复盘']].map(([k,t])=>html`<button class=${activePanel===k?'on':''} onClick=${()=>show(k)}>${t}</button>`)}</div></header><div class="ad-task">${activePanel==='resume' && L.resume(rid)?html`<${JP.UI.ResumeEditor} key=${rid} rid=${rid} appId=${a.id} pick=${rid=>JP.go(base+'/resume?v='+rid)} onLocked=${()=>show('submit')} />`:activePanel==='match'?html`<${JP.UI.ApplicationMatch} a=${a} />`:activePanel==='submit'?html`<${JP.UI.ApplicationSubmit} a=${a} />`:activePanel==='prep'?html`<${JP.WS.Prep} a=${a} />`:activePanel==='review'?html`<${JP.WS.Review} a=${a} />`:html`<div class="card pad"><b>下一步：${a.st==='prep'?'按当前 JD 准备定制简历':'跟进当前进度与面试安排'}</b><p class="mt8">点击流程框查看产出，或在下方告诉助手你的要求。</p><${Btn} k="p" on=${()=>show(a.st==='prep'?'resume':'prep')}>开始处理<//></div>`}</div><div class="ad-chat"><${JP.UI.Asst} key=${a.id+current} ctx=${ctx} onHide=${()=>{}} /></div></main><aside class="ad-right"><h3>整体投递进度</h3><p class="sm mut mt8">跨公司查看近期任务与时间安排</p>${apps.map(x=>html`<button class=${'ad-progress '+(x.id===a.id?'on':'')} onClick=${()=>JP.go('/s/apps/'+x.id)}><b>${L.co(x.co).name}</b><small>${L.appInfo(x).label}</small><div class="mt8"><${Beads} v=${L.appInfo(x).beads} /></div><p>${x.ev?JP.fmt.dt(x.ev.at)+' '+x.ev.t:L.appInfo(x).note}</p><small>${JP.SRC[x.src]} · ${JP.fmt.ago(x.upd)}</small></button>`)}</aside></div>`;
+  };
+  JP.UI.ApplicationDesk = ApplicationDesk;
   JP.page('s/apps/offers', Offers, { ctx: () => ({ key: 'offers', label: 'Offer 对比', sug: ['手上的 Offer 怎么选'] }) });
-  JP.page('s/apps', Apps, { ctx: () => ({ key: 'apps', label: '', sug: ['哪些需要我处理', '这周有什么安排', '拓扑互联到哪一步了'] }) });
+  JP.page('s/apps', ApplicationDesk, { ctx: () => ({ key: 'apps', label: '', sug: ['哪些需要我处理', '这周有什么安排', '拓扑互联到哪一步了'] }) });
 })();

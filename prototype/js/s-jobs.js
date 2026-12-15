@@ -2,82 +2,115 @@
 (function () {
   'use strict';
   const JP = window.JP, { html, useState } = JP, L = JP.L, A = JP.A, cls = JP.cls;
-  const { Ic, Btn, Lnk, Tag, Ev, Logo, Tabs, Empty, Hd, Note, PageHead, Page, Kv, Sel, Input, Drawer } = JP.UI;
+  const { Ic, Btn, Lnk, Tag, Ev, Logo, Tabs, Empty, Hd, Note, PageHead, Page, Kv, Sel, Input } = JP.UI;
 
   const Tri = ({ sum }) => html`<div class="tri"><div class="ok"><b>${sum.ok}</b><small>有材料证明</small></div><div><b>${sum.self}</b><small>仅本人描述</small></div><div class="check"><b>${sum.check}</b><small>待面试核实</small></div>${sum.none ? html`<div><b>${sum.none}</b><small>暂无相关经历</small></div>` : null}</div>`;
   JP.UI.Tri = Tri;
   const FitLine = ({ v }) => html`<div class="fit">${v.sum.ok ? html`<${Ev} s="ok" t=${v.sum.ok + ' 条有材料证明'} />` : null}${v.sum.self ? html`<${Ev} s="self" t=${v.sum.self + ' 条仅本人描述'} />` : null}${v.sum.check ? html`<${Ev} s="check" t=${v.sum.check + ' 条待面试核实'} />` : null}${v.sum.none ? html`<${Ev} s="none" t=${v.sum.none + ' 条暂无相关经历'} />` : null}</div>`;
   const stateOf = v => (v.app ? (v.app.st === 'prep' ? '准备中' : v.app.st === 'end' ? '已结束' : '已投递') : v.closed ? '已截止' : '');
-  const JobQuickDrawer = ({ id }) => {
-    const job = L.job(id); if (!job) return null;
-    const v = L.jobView(job), co = v.co;
-    const start = () => { const aid = A.startApp(job.id); JP.close(); JP.go('/s/apps/' + aid); JP.toast('已生成匹配分析和第一版定制简历'); };
-    return html`<${Drawer} w="w" title=${co.name + ' · ' + (job.short || job.title)} sub=${[job.area || job.city, L.payText(job, true), job.type, JP.fmt.md(job.dl) + ' 截止'].join(' · ')} foot=${html`${v.app ? html`<${Btn} k="p" on=${() => { JP.close(); JP.go('/s/apps/' + v.app.id); }}>打开工作区<//>` : !v.closed ? html`<${Btn} k="p" ic="paper-plane-tilt" dis=${!v.pass} on=${start}>准备投递<//>` : null}<${Btn} on=${() => { JP.close(); JP.go('/s/jobs/' + job.id); }}>完整详情页<//><span class="sp"></span><${Btn} k="f" on=${JP.close}>关闭<//>`}>
-      <${Tri} sum=${v.sum} />
-      <h4 class="sech">硬性条件</h4><${JP.UI.HardList} rows=${v.hard} you=${true} />
-      <h4 class="sech">任职要求逐条对照</h4>
-      <ol class="mt8">${v.rows.map((r, i) => html`<li class="mrow"><span class="mono mut">${i + 1}</span><div class="grow"><p>${r.req.text}</p>${r.hit[0] ? html`<p class="sm mut">${r.hit[0].expName}：${JP.cut(r.hit[0].text, 34)}</p>` : html`<p class="sm mut">暂无相关经历</p>`}</div><${Ev} s=${r.st} /></li>`)}</ol>
-      <h4 class="sech">工作内容</h4><ul class="plain mt8">${job.duties.map(d => html`<li>${d}</li>`)}</ul>
-      ${co.facts.length ? html`<h4 class="sech">公司信息</h4><div class="col g6 mt8">${co.facts.map(f => html`<div class="box sm"><b>${f.k}：</b>${f.v} <span class="mut">(${f.src || '无来源'})</span></div>`)}</div>` : null}
-    <//>`;
-  };
   const JobCard = ({ v }) => { const j = v.job, bad = v.hard.filter(x => !x.pass), st = stateOf(v);
     return html`<article class=${cls('card job', (!v.pass || v.skip) && 'dim')}>
       <${Logo} co=${j.co} />
-      <div class="grow" style="min-width:0"><h3><a onClick=${() => JP.drawer(JobQuickDrawer, { id: j.id })}>${v.co.name} · ${j.short || j.title}</a>${v.isNew ? html`<span>新发布</span>` : null}</h3>
+      <div class="grow" style="min-width:0"><h3><a onClick=${() => JP.go('/s/jobs/' + j.id)}>${v.co.name} · ${j.short || j.title}</a>${v.isNew ? html`<span>新发布</span>` : null}</h3>
         <p class="meta"><span>${j.city}</span><span>${L.payText(j)}</span><span>${j.type}</span><span>${JP.fmt.md(j.dl)}截止</span><span class="mut">${j.srcName}</span>${j.wk !== '双休' ? html`<span class=${j.wk === '大小周' ? 'b' : 'mut'}>${j.wk === '未知' ? '作息未知' : j.wk}</span>` : null}</p>
         ${v.pass ? html`<${FitLine} v=${v} />${v.hits.length || v.unk.length ? html`<p class="sm mut mt8">${v.hits.length ? '对上了：' + v.hits.join('、') : ''}${v.hits.length && v.unk.length ? '　' : ''}${v.unk.length ? '不清楚：' + v.unk.join('、') : ''}</p>` : null}` : html`<p class="sm mt8" style="color:var(--coral-ink)">硬性条件不符：${bad.map(x => x.k + '要求 ' + x.need).join('，')}</p>`}
       </div>
       <div class="side-r">${st ? html`<${Tag} c=${st === '准备中' ? 'lemon' : st === '已投递' ? 'sky' : 'plain'}>${st}<//>` : null}
         <div class="row g6"><button type="button" class="ibtn tip" data-tip=${v.fav ? '取消收藏' : '收藏'} aria-label="收藏" onClick=${() => A.fav(j.id)}><${Ic} n=${v.fav ? 'star-fill' : 'star'} /></button>
           ${!v.app ? html`<button type="button" class="ibtn tip" data-tip=${v.skip ? '恢复' : '不感兴趣'} aria-label="不感兴趣" onClick=${() => A.skip(j.id)}><${Ic} n=${v.skip ? 'arrow-counter-clockwise' : 'eye-slash'} /></button>` : null}
-          <${Btn} s="s" on=${() => (v.app ? JP.go('/s/apps/' + v.app.id) : JP.drawer(JobQuickDrawer, { id: j.id }))}>${v.app ? '打开工作区' : '快览'}<//></div></div>
+          <${Btn} s="s" on=${() => JP.go(v.app ? '/s/apps/' + v.app.id : '/s/jobs/' + j.id)}>${v.app ? '打开工作区' : '查看'}<//></div></div>
     </article>`; };
 
-  const Jobs = ({ q, ctx }) => {
-    const s = JP.S, all = L.jobsOpen(), pass = L.jobsPass(), rec = L.jobsRec(), fav = L.jobs().filter(v => v.fav);
-    const capMap = L.capProfile ? new Map(L.capProfile().items.map(x => [x.key, x.level])) : null;
-    const capHit = rec.filter(v => {
-      if (!capMap || !v.job.reqs || !v.job.reqs.length) return true;
-      const ratio = v.job.reqs.reduce((acc, r) => acc + Math.min(1, Math.max.apply(null, L.keysOf(r.key).map(k => capMap.get(k) || 0)) / 2), 0) / v.job.reqs.length;
-      return ratio >= 0.5;
-    });
-    const tab = q.tab || 'rec', [kw, setKw] = useState(''), [type, setType] = useState(''), [city, setCity] = useState(''), [dir, setDir] = useState(''), [onlyNew, setNew] = useState(false), [n, setN] = useState(20), [ask, setAsk] = useState(''), [explain, setExplain] = useState('');
-    let list = tab === 'cap' ? capHit : tab === 'rec' ? rec : tab === 'pass' ? pass.slice().sort((a, b) => b.score - a.score) : tab === 'fav' ? fav : all.slice().sort((a, b) => (b.job.posted || '').localeCompare(a.job.posted || '') || b.score - a.score);
-    list = list.filter(v => (!kw || (v.co.name + v.job.title).includes(kw)) && (!type || v.job.type === type) && (!city || v.job.city === city) && (!dir || v.job.dir === dir) && (!onlyNew || v.isNew));
-    const cities = Array.from(new Set(all.map(v => v.job.city))), dirs = Array.from(new Set(all.map(v => v.job.dir)));
-    const prefs = s.prefs.filter(p => p.st === 'on');
-    const send = () => { const x = ask.trim(); if (!x) return; setAsk(''); JP.openAsst(); JP.ask(ctx, x); };
-    const layers = [
-      { k: 'all', t: '全部在招', n: all.length, edge: '', rule: '收录全部在招且未截止岗位，按发布时间与证据匹配度排序。' },
-      { k: 'pass', t: '符合硬性条件', n: pass.length, edge: '核对资格', rule: '按你的届别（' + s.profile.grad + ' 届）、学历（' + s.profile.deg + '）、意向城市（' + s.profile.want.cities.join('、') + '）与到岗时间逐项核对。' },
-      { k: 'rec', t: '软偏好推荐', n: rec.length, edge: '按偏好筛', rule: '结合期望年薪（' + s.profile.want.pay + ' 万+）及已记住的偏好（' + (prefs.map(p => p.t).join('、') || '暂无额外偏好') + '）排序，未知项保留并标注。' },
-      { k: 'cap', t: '匹配能力画像', n: capHit.length, edge: '对照画像', rule: '联动「成长 · 专业能力画像」，筛出至少一半任职要求已达到 L2（有材料支撑）以上的稳妥岗位。' }
-    ];
-    const expObj = layers.find(x => x.k === explain);
-    return html`<${Page}>
-      <${PageHead} title="职位" sub=${'在招 ' + all.length + ' 个，经硬条件、软偏好与能力画像逐层筛选，' + capHit.length + ' 个与当前能力画像高度匹配。'} />
-      <div class="card pad-s"><div class="row wrap"><span class="sm b nw">你的要求</span>
-        <${Tag} c="plain">${s.profile.want.dir}<//><${Tag} c="plain">${s.profile.want.type} · ${s.profile.grad} 届<//>
-        ${prefs.map(p => html`<span class="tag">${p.t}<button type="button" class="tip" data-tip=${'来自：' + p.from + '。点击删除'} aria-label="删除这条要求" onClick=${() => A.prefSet(p.id, 'del')} style="margin:0 -4px 0 2px;display:grid"><${Ic} n="x" c="s" /></button></span>`)}
-        <form class="ask grow" style="min-width:260px;border-width:1.5px;border-radius:999px;padding:2px 4px 2px 12px;align-items:center" onSubmit=${e => { e.preventDefault(); send(); }}><input type="text" style="padding:3px 0;font-size:13px" aria-label="再加一条要求" placeholder="再加一条要求，比如：不要大小周、只看上海" value=${ask} onInput=${e => setAsk(e.target.value)} /><button type="submit" class="send" style="width:26px;height:26px;border-radius:50%;box-shadow:none" aria-label="添加" disabled=${!ask.trim()}><${Ic} n="plus" c="s" /></button></form></div>
-        <div class="jf-pipe mt12">${layers.reduce((acc, st, i) => {
-          if (i) acc.push(html`<div key=${'e' + st.k} class="jf-edge"><small>${st.edge}</small><${Ic} n="arrow-right" c="s" /></div>`);
-          const on = tab === st.k;
-          acc.push(html`<button type="button" key=${st.k} class=${cls('jf-step', on && 'on')} onClick=${() => { setN(20); setExplain(explain === st.k && on ? '' : st.k); JP.go('/s/jobs?tab=' + st.k, true); }}><span>${st.t}</span><b>${st.n}</b><small>${explain === st.k ? '收起依据' : '查看依据'}</small></button>`);
-          return acc;
-        }, [])}</div>
-        ${expObj ? html`<div class="jf-exp mt8"><b>${expObj.t}（${expObj.n} 个）</b><p class="sm ink2 mt4">${expObj.rule}</p></div>` : null}
-      </div>
-      <div class="row mt16 wrap"><${Tabs} v=${tab} on=${k => { setN(20); JP.go('/s/jobs?tab=' + k, true); }} items=${[{ k: 'rec', t: '推荐', n: rec.length }, { k: 'cap', t: '能力匹配', n: capHit.length, q: 1 }, { k: 'pass', t: '符合硬性条件', n: pass.length, q: 1 }, { k: 'all', t: '全部在招', n: all.length, q: 1 }, { k: 'fav', t: '收藏', n: fav.length, q: 1 }]} />
-        <span class="sp"></span><div class="search" style="flex:0 0 190px;max-width:190px"><${Ic} n="magnifying-glass" c="m" /><${Input} v=${kw} set=${setKw} ph="搜公司或职位" /></div>
-        <div style="width:132px"><${Sel} v=${type} set=${setType} opts=${[['', '校招和实习'], ['校招', '校招'], ['实习', '实习']]} /></div>
-        <div style="width:112px"><${Sel} v=${city} set=${setCity} opts=${[['', '全部城市']].concat(cities.map(c => [c, c]))} /></div>
-        <div style="width:124px"><${Sel} v=${dir} set=${setDir} opts=${[['', '全部方向']].concat(dirs.map(c => [c, c]))} /></div>
-        <button type="button" class=${cls('fchip', onlyNew && 'on')} onClick=${() => setNew(!onlyNew)}>今天新发布</button></div>
-      <div class="mt16">${list.length ? list.slice(0, n).map(v => html`<${JobCard} key=${v.job.id} v=${v} />`) : html`<div class="card"><${Empty} ic="magnifying-glass" t="没有符合条件的职位" sub="换个筛选条件试试。" /></div>`}
-        ${list.length > n ? html`<p class="mt16" style="text-align:center"><${Btn} on=${() => setN(n + 20)}>再看 20 个，还有 ${list.length - n} 个<//></p>` : null}</div>
-    <//>`;
+  /* 本页独立保存目标，不覆盖队友维护的个人资料、成长与投递数据结构。 */
+  const goalKey = () => 'jobpilot.jobGoals.v1:' + JP.S.profile.name;
+  const loadGoals = () => { try { const v = JSON.parse(localStorage.getItem(goalKey())); if (v && Array.isArray(v.goals) && Array.isArray(v.active)) return v; } catch (_) {} return { goals: [], active: [], history: [] }; };
+  const copy = x => JSON.parse(JSON.stringify(x));
+  const tag = (key, label, kind, value, source) => ({ key, label, kind, value, enabled: true, source: source || '你的求职要求' });
+  const baseDraft = () => ({ id: '', name: '', tags: [], chat: [], talked: false });
+  const growthInfo = () => { const p = L.capProfile(); return { items: p.items, evidence: p.stats.evidence, directions: L.capDirections(), target: JP.S.capTarget && L.job(JP.S.capTarget) }; };
+  const parseGoal = (draft, text, useProfile) => {
+    const next = copy(draft), w = JP.S.profile.want;
+    const put = t => { const i = next.tags.findIndex(x => x.key === t.key); if (i < 0) next.tags.push(t); else next.tags[i] = t; };
+    if (useProfile) {
+      put(tag('direction', w.dir, 'scope', w.dir, '已填写的意向，等待本次确认'));
+      put(tag('type', w.type, 'scope', w.type)); put(tag('cities', w.cities.join(' / '), 'hard', w.cities));
+      put(tag('eligibility', JP.S.profile.grad + ' 届 · ' + JP.S.profile.deg, 'hard', true, '个人资料：届别与学历'));
+      put(tag('pay', '年薪优先 ' + w.pay + ' 万以上', 'soft', { min: w.pay, unit: 'year' }));
+      if (w.soft.some(x => /大小周|双休/.test(x.t))) put(tag('weekend', '优先双休', 'soft', true));
+    }
+    const dirs = Object.values(JP.CATS).map(x => x.dir).concat(['产品经理', '交互设计', '视觉设计']);
+    const dir = dirs.find(x => text.includes(x)) || (/后端|Java|Go开发/i.test(text) ? '后端开发' : /数据分析/.test(text) ? '数据开发' : /前端/.test(text) ? '前端开发' : /算法|大模型/.test(text) ? '算法' : /测试/.test(text) ? '测试开发' : /运维|SRE/i.test(text) ? '运维开发' : '');
+    if (dir) put(tag('direction', dir, 'scope', dir));
+    const type = /实习/.test(text) ? '实习' : /社招/.test(text) ? '社招' : /校招|应届/.test(text) ? '校招' : '';
+    if (type) put(tag('type', type, 'scope', type));
+    let cities = Array.from(new Set(text.match(/上海|杭州|苏州|南京|北京|深圳|广州|成都|武汉/g) || []));
+    const excluded = (text.match(/(?:不要|不考虑|排除)(?:上海|杭州|苏州|南京|北京|深圳|广州|成都|武汉)(?:[、，/与和](?:上海|杭州|苏州|南京|北京|深圳|广州|成都|武汉))*/g) || []).join('');
+    cities = cities.filter(c => !excluded.includes(c));
+    if (cities.length) put(tag('cities', cities.join(' / '), 'hard', cities));
+    else if (excluded) { const previous = next.tags.find(t => t.key === 'cities'); if (previous && previous.value.length) { const remaining = previous.value.filter(c => !excluded.includes(c)); if (remaining.length) put(tag('cities', remaining.join(' / '), 'hard', remaining)); else next.tags = next.tags.filter(t => t.key !== 'cities'); } }
+    if (/不限城市|全国都可以/.test(text)) put(tag('cities', '城市不限', 'hard', []));
+    if (!next.tags.some(t => t.key === 'eligibility')) put(tag('eligibility', JP.S.profile.grad + ' 届 · ' + JP.S.profile.deg, 'hard', true, '个人资料：届别与学历'));
+    const pay = text.match(/(?:年薪|薪资|至少|最低|希望|优先)?\s*(\d+(?:\.\d+)?)\s*万/), daily = text.match(/(?:日薪|每天)\s*(\d+)\s*元?/);
+    if (pay || daily) { const n = +(pay || daily)[1], hard = /必须|最低|至少|不能低于/.test(text); put(tag('pay', (daily ? '日薪' : '年薪') + (hard ? '至少 ' : '优先 ') + n + (daily ? ' 元' : ' 万'), hard ? 'hard' : 'soft', { min: n, unit: daily ? 'day' : 'year' })); }
+    if (/双休|大小周/.test(text)) put(tag('weekend', /必须|坚决|不接受|不考虑/.test(text) ? '必须双休' : '优先双休', /必须|坚决|不接受|不考虑/.test(text) ? 'hard' : 'soft', true));
+    if (/带教|导师/.test(text)) put(tag('mentor', '希望有带教', 'soft', true));
+    if (/不要.*外包|不.*外包|自研产品/.test(text)) put(tag('selfProduct', '优先自研，避免外包', 'soft', true));
+    if (/小团队|团队小/.test(text)) put(tag('smallTeam', '优先小团队', 'soft', true));
+    if (/支付|交易|金融科技/.test(text)) put(tag('industry', '支付 / 交易方向优先', 'soft', '支付'));
+    if (/能力|成长|适合我|匹配我/.test(text)) put(tag('ability', '匹配当前能力与成长方向', 'ability', .5, '成长：专业能力画像与发展规划'));
+    if (/\d{4}\s*年\s*\d{1,2}\s*月/.test(text)) put(tag('start', '到岗：' + text.match(/\d{4}\s*年\s*\d{1,2}\s*月/)[0], 'hard', text.match(/\d{4}\s*年\s*\d{1,2}\s*月/)[0]));
+    next.name = [(next.tags.find(t => t.key === 'direction') || {}).value, (next.tags.find(t => t.key === 'type') || {}).value].filter(Boolean).join(' · ') || '新的求职目标';
+    const missing = ['direction', 'type', 'cities'].filter(k => !next.tags.some(t => t.key === k));
+    const response = missing.length ? '已整理你提到的条件。还需要确认：' + missing.map(k => ({ direction: '求职方向', type: '实习、校招还是社招', cities: '意向城市（也可以不限）' }[k])).join('、') + '。' : '方向、类型和城市已明确。下方是待确认标签；还可以补充薪资、作息、带教或能力匹配。确认保存后，我会按这套条件筛选。';
+    next.chat.push({ who: 'me', text }, { who: 'ai', text: response }); next.talked = true; return next;
+  };
+  const evaluateGoal = (v, goal, caps) => {
+    const j = v.job, ts = goal.tags.filter(t => t.enabled), failure = [], pending = [];
+    const text = j.title + ' ' + j.duties.join(' ') + ' ' + j.reqs.map(r => r.text).join(' ') + ' ' + (j.plus || []).join(' ') + ' ' + v.co.facts.map(f => f.v).join(' ');
+    const level = new Map(caps.map(c => [c.key, c.level]));
+    const ability = j.reqs.length ? j.reqs.reduce((sum, r) => sum + Math.min(1, (Math.max(...L.keysOf(r.key).map(k => level.get(k) || 0))) / 2), 0) / j.reqs.length : 0;
+    const check = t => {
+      if (t.key === 'direction') return (j.dir || (JP.CATS[j.cat] || {}).dir || j.title).includes(t.value) || j.title.includes(t.value);
+      if (t.key === 'type') return j.type === t.value;
+      if (t.key === 'cities') return !t.value.length || t.value.includes(j.city);
+      if (t.key === 'eligibility') return L.hardOf(j, { grad: JP.S.profile.grad, deg: JP.S.profile.deg, cities: [j.city], start: JP.S.profile.want.start, startType: JP.S.profile.want.type }).filter(x => x.k === '届别' || x.k === '学历').every(x => x.pass);
+      if (t.key === 'start') { const row = L.hardOf(j, { grad: JP.S.profile.grad, deg: JP.S.profile.deg, cities: [j.city], start: t.value, startType: j.type }).find(x => x.k === '到岗时间'); if (!row || row.ask) return null; return row.pass; }
+      if (t.key === 'pay') { if (t.value.unit === 'year') return j.type === '校招' && j.max ? (t.kind === 'hard' ? j.max : j.min) >= t.value.min : null; const m = (j.pay || '').match(/(\d+)(?:\s*[至-]\s*\d+)?\s*元/); return m ? +m[1] >= t.value.min : null; }
+      if (t.key === 'weekend') return j.wk === '未知' ? null : j.wk === '双休';
+      if (t.key === 'mentor') return /带教|导师|培养/.test(text) ? true : null;
+      if (t.key === 'selfProduct') return /外包|驻场/.test(text) ? false : /自研|自有产品/.test(text) ? true : null;
+      if (t.key === 'smallTeam') return /小团队|团队规模.*[1-9]人/.test(text) ? true : null;
+      if (t.key === 'industry') return /支付|交易|金融科技/.test(text + v.co.ind);
+      if (t.key === 'ability') return ability >= t.value;
+      return null;
+    };
+    const hard = ts.filter(t => ['scope', 'hard'].includes(t.kind)).every(t => { const ok = check(t); if (!ok) failure.push(t.label + (ok === null ? '：信息待核实' : '：不符')); return ok === true; });
+    const softTags = ts.filter(t => t.kind === 'soft'), softResults = softTags.map(t => { const ok = check(t); if (ok === null) pending.push(t.label); return ok; }), known = softResults.filter(x => x !== null);
+    const soft = !known.length || known.filter(Boolean).length / known.length >= .5;
+    return { hard, soft, ability: ts.filter(t => t.kind === 'ability').every(t => check(t)), match: Math.round(ability * 100), pending, failure, score: known.filter(Boolean).length * 10 + ability * 60 };
+  };
+  const Jobs = () => {
+    const [store, setStore] = useState(loadGoals), [open, setOpen] = useState(true), [draft, setDraft] = useState(baseDraft), [input, setInput] = useState(''), [stage, setStage] = useState(3), [expanded, setExpanded] = useState(null), [kw, setKw] = useState(''), [limit, setLimit] = useState(12), [growthRead, setGrowthRead] = useState(false), end = JP.useRef();
+    const growth = growthInfo(), all = L.jobsOpen(), first = !store.goals.length;
+    JP.useEffect(() => { if (end.current) end.current.scrollIntoView({ block: 'nearest' }); }, [draft.chat.length]);
+    const persist = fn => { const next = copy(store); fn(next); setStore(next); try { localStorage.setItem(goalKey(), JSON.stringify(next)); } catch (_) { JP.toast('本地保存失败，请检查浏览器存储'); } };
+    const start = goal => { const n = goal ? copy(goal) : baseDraft(); n.talked = !!goal; setDraft(n); setOpen(true); setGrowthRead(!first); };
+    const send = (text, existing) => { if (!text.trim()) return; let next = parseGoal(draft, text, existing); if (growthRead && /能力|成长|适合我|匹配我/.test(text)) next.chat.push({ who: 'ai', text: '已读取成长分析：' + growth.evidence + ' 条能力证据；当前推荐方向为' + growth.directions.map(x => x.t).join('、') + '。能力标签会按岗位要求逐项对照，确认后才纳入筛选。' }); setDraft(next); setInput(''); };
+    const save = () => {
+      if (!draft.talked || ['direction', 'type', 'cities'].some(k => !draft.tags.some(t => t.key === k))) return JP.toast('先通过对话确认方向、求职类型和城市');
+      const next = copy(draft); next.id ||= JP.uid('goal'); next.version = (store.goals.find(g => g.id === next.id)?.version || 0) + 1; next.at = JP.stamp();
+      persist(s => { const at = s.goals.findIndex(g => g.id === next.id); if (at >= 0) s.goals[at] = next; else s.goals.push(next); if (!s.active.includes(next.id)) s.active.push(next.id); s.history.unshift(copy(next)); s.history = s.history.slice(0, 30); }); setDraft(copy(next)); setStage(3); setLimit(12); JP.toast('已保存为第 ' + next.version + ' 版筛选条件');
+    };
+    const active = store.goals.filter(g => store.active.includes(g.id)), evaluated = all.map(v => ({ v, matches: active.map(g => ({ goal: g, result: evaluateGoal(v, g, growth.items) })) }));
+    const raw = active.length ? evaluated : [], hard = raw.filter(x => x.matches.some(m => m.result.hard)), soft = hard.filter(x => x.matches.some(m => m.result.hard && m.result.soft)), ability = soft.filter(x => x.matches.some(m => m.result.hard && m.result.soft && m.result.ability));
+    const steps = [raw, hard, soft, ability], selected = steps[stage], list = selected.filter(x => !kw || (x.v.co.name + x.v.job.title).includes(kw)).sort((a, b) => Math.max(...b.matches.map(m => m.result.score)) - Math.max(...a.matches.map(m => m.result.score)));
+    const toggleTag = (id, key) => persist(s => { const g = s.goals.find(x => x.id === id); const t = g.tags.find(x => x.key === key); t.enabled = !t.enabled; g.version++; g.at = JP.stamp(); s.history.unshift(copy(g)); s.history = s.history.slice(0, 30); });
+    const labels = ['已收录原始岗位', '符合硬性条件', '符合软偏好推荐', '匹配个人能力目标'];
+    const rules = [active.map(g => g.tags.filter(t => t.enabled && ['hard', 'scope'].includes(t.kind)).map(t => t.label).join('、')).join('；或 '), '按已知软偏好匹配至少一半；未知信息保留并标注', '读取成长画像，至少一半岗位能力要求达到 L2；未勾选能力标签的目标不额外限制'];
+    const visit = v => { const id = v.app ? v.app.id : A.startApp(v.job.id); JP.go('/s/apps/' + id); };
+    return html`<div class="jg-shell"><header class="jg-header"><div><p>岗位检索 / 按你的目标持续筛选</p><h1>让合适的机会，找到你</h1></div><div class="row"><span class="tag plain">${store.goals.length} 套已保存目标</span>${!open && !first ? html`<${Btn} ic="sparkle" on=${() => start(store.goals.find(g => store.active.includes(g.id)) || store.goals[0])}>打开目标 Agent<//>` : null}</div></header><div class="jg-body">
+      ${open || first ? html`<aside class="jg-agent"><header><span class="jg-agent-icon"><${Ic} n="sparkle" /></span><div><b>求职目标 Agent</b><small>${first ? '首次使用 · 先完成目标设置' : '对话更新目标，保留每次设置'}</small></div>${!first ? html`<button aria-label="收起目标 Agent" class="ibtn" onClick=${() => setOpen(false)}><${Ic} n="sidebar-simple" /></button>` : null}</header>${!first ? html`<div class="jg-agent-targets"><select aria-label="切换对话目标" value=${draft.id || ''} onChange=${e => start(store.goals.find(g => g.id === e.target.value))}><option value="">新建一套目标</option>${store.goals.map(g => html`<option value=${g.id}>${g.name} · v${g.version}</option>`)}</select><button class="lnk" onClick=${() => start(null)}>新增目标</button></div>` : null}<div class="jg-chat"><div class="jg-ai">${first ? '先聊清楚你想找什么：方向、实习/校招/社招、意向城市。再补充薪资、作息、行业和成长诉求。我会整理成可勾选的条件。' : '可以修改已有目标，也可以新增另一套。多套目标可同时启用，符合任意一套的岗位都会留下。'}</div>${growthRead ? html`<div class="jg-growth"><b>已读取成长分析</b><p>${growth.evidence} 条能力证据 · ${growth.directions.map(r => r.t).join(' / ')}</p><button onClick=${() => send('希望推荐匹配我当前能力和成长目标的岗位')}>加入能力匹配条件</button></div>` : null}${draft.chat.map(m => html`<div class=${m.who === 'me' ? 'jg-user' : 'jg-ai'}>${m.text}</div>`)}${!draft.chat.length ? html`<button class="jg-suggestion" onClick=${() => send('沿用资料中的意向：' + JP.S.profile.want.dir + '、' + JP.S.profile.want.type + '，城市为' + JP.S.profile.want.cities.join('、'), true)}>沿用资料中的意向，继续完善</button>` : null}${draft.tags.length ? html`<section class="jg-draft"><b>待确认的条件</b>${['scope', 'hard', 'soft', 'ability'].map(k => html`<div class="mt8"><small>${{ scope: '搜索范围', hard: '硬性条件', soft: '软性偏好', ability: '个人能力' }[k]}</small><div class="chips mt4">${draft.tags.filter(t => t.kind === k).map(t => html`<span class="tag plain">${t.label}</span>`)}</div></div>`)}<${Btn} k="p" on=${save}>确认并保存这套目标<//></section>` : null}<div ref=${end}></div></div><form class="jg-compose" onSubmit=${e => { e.preventDefault(); send(input); }}><textarea aria-label="求职目标对话" placeholder="例如：上海的后端校招，优先双休，年薪希望30万以上…" rows="3" value=${input} onInput=${e => setInput(e.target.value)}></textarea><div><small>本地规则演示，确认后生效</small><button type="submit" disabled=${!input.trim()} aria-label="发送目标要求"><${Ic} n="arrow-up" /></button></div></form></aside>` : null}
+      <main class="jg-results">${first ? html`<div class="jg-onboarding"><span class="jg-onboarding-icon"><${Ic} n="binoculars" /></span><h2>先确定目标，再开始寻找</h2><p>在左侧完成一次对话并确认条件。之后可以同时启用多套目标，随时调整。</p><div class="jg-onboarding-steps"><span>聊清要求</span><span>确认标签</span><span>查看筛选依据</span><span>进入岗位工作区</span></div></div>` : html`<section class="jg-filter"><div class="row"><div><h2>我的岗位筛选条件</h2><p>多套目标取并集，每套内部逐层核对；取消标签即可暂时放宽条件。</p></div><span class="sp"></span><${Btn} s="s" on=${() => start(null)}>新增目标<//></div>${store.goals.map(g => html`<div class=${'jg-goal ' + (!store.active.includes(g.id) ? 'off' : '')}><div class="jg-goal-title"><label><input type="checkbox" checked=${store.active.includes(g.id)} onChange=${e => persist(s => { s.active = e.target.checked ? s.active.concat(g.id) : s.active.filter(id => id !== g.id); })} /><b>${g.name}</b></label><small>v${g.version} · ${JP.fmt.ago(g.at)}</small><button onClick=${() => start(g)}>对话修改</button></div><div class="jg-tags">${g.tags.map(t => html`<label class=${'jg-chip ' + t.kind} title=${t.source}><input type="checkbox" checked=${t.enabled} disabled=${!store.active.includes(g.id)} onChange=${() => toggleTag(g.id, t.key)} /><span>${t.label}</span><small>${{ scope: '范围', hard: '硬性', soft: '偏好', ability: '成长' }[t.kind]}</small></label>`)}</div></div>`)}<div class="jg-pipeline">${steps.map((xs, i) => html`${i ? html`<div class="jg-edge"><small>${['核对范围与资格', '按偏好筛选', '对照成长画像'][i - 1]}</small><${Ic} n="arrow-right" /></div>` : null}<button class=${'jg-step ' + (stage === i ? 'on' : '')} onClick=${() => { setStage(i); setExpanded(expanded === i ? null : i); setLimit(12); }}><span>${labels[i]}</span><b>${xs.length}</b><small>${expanded === i ? '收起依据' : '展开依据'}</small></button>`)}</div>${expanded !== null ? html`<div class="jg-explanation"><b>${labels[expanded]} · ${steps[expanded].length} 个</b><p>${expanded === 0 ? '读取当前原型中所有在招且未截止的岗位；不伪造在线搜集结果。' : rules[expanded - 1]}</p>${expanded === 1 ? html`<p>未知的硬性条件暂不视为符合；没有勾选的标签不参与本轮判断。</p>` : expanded === 2 ? html`<p>带教、薪资或作息未披露时标为待核实，不把未知当作不符。</p>` : null}</div>` : null}<p class="jg-source">原型以已收录岗位演示自动筛选，尚未接入在线搜集。条件与版本已保存在本机。</p></section><section class="jg-list"><div class="jg-listhead"><div><h2>${labels[stage]}</h2><p>${active.length ? active.length + ' 套目标已启用，共 ' + selected.length + ' 个岗位' : '请至少勾选一套目标'}</p></div><div style="width:220px"><${Input} v=${kw} set=${v => { setKw(v); setLimit(12); }} ph="搜索公司或岗位名称" /></div></div>${list.slice(0, limit).map(({ v, matches }) => { const valid = matches.filter(m => stage === 0 || m.result.hard && (stage < 2 || m.result.soft) && (stage < 3 || m.result.ability)), names = valid.map(m => m.goal.name), pending = Array.from(new Set(valid.flatMap(m => m.result.pending))); return html`<article class="jg-job"><div class="row top"><${Logo} co=${v.job.co} /><div class="grow"><button class="jg-jobname" onClick=${() => visit(v)}>${v.co.name} · ${v.job.short || v.job.title}</button><p class="sm mut">${v.job.city} · ${L.payText(v.job)} · ${v.job.type} · ${v.job.srcName}</p></div><button class="ibtn" aria-label="收藏岗位" onClick=${() => A.fav(v.job.id)}><${Ic} n=${v.fav ? 'star-fill' : 'star'} /></button></div><div class="jg-jd"><b>JD 要求</b><ul>${v.job.reqs.slice(0, 3).map(r => html`<li>${r.text}</li>`)}</ul></div><div class="chips"><span class="tag mint">${stage === 0 ? '原始岗位 · 尚未核对条件' : '符合：' + (names.join(' / ') || '当前浏览范围')}</span>${pending.length ? html`<span class="tag dash">待核实：${pending.join('、')}</span>` : null}</div><div class="jg-jobfooter"><span>${v.sum.ok} 条要求有材料证明 · ${JP.fmt.md(v.job.dl)} 截止</span><div class="row"><${Btn} s="s" on=${() => JP.go('/s/jobs/' + v.job.id)}>完整 JD<//><${Btn} s="s" k="p" on=${() => visit(v)}>${v.app ? '打开投递工作区' : '进入投递准备'}<//></div></div></article>`; })}${!list.length ? html`<${Empty} ic="magnifying-glass" t=${active.length ? '这一层暂时没有符合条件的岗位' : '尚未启用目标'} sub="可切换上游阶段查看，或取消部分条件后重新筛选。" />` : null}${list.length > limit ? html`<${Btn} on=${() => setLimit(limit + 12)}>再看 12 个<//>` : null}</section>`}</main></div></div>`;
   };
 
   const JobDetail = ({ id }) => {
