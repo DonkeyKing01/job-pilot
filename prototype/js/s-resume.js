@@ -84,7 +84,7 @@
   const upload = () => UI.pickFiles(true).then(fs => { if (!fs.length) return; const name = fs.length === 1 ? fs[0].name.replace(/\.[^.]+$/, '') : '新上传的材料（' + fs.length + ' 个文件）'; const bid = A.upload(name, fs); JP.go('/s/resume/import/' + bid); });
   const ExpTab = () => { const s = JP.S, news = s.inbox.filter(b => b.st === 'new'), all = L.myClaims(), ok = all.filter(c => c.ev === 'ok').length, repos = s.exps.filter(e => e.repo), links = s.links || [], [t, setT] = useState(''), [u, setU] = useState('');
     const sorted = s.exps.slice().sort((a, b) => evCount(b).todo - evCount(a).todo || (a.kind === 'intern' ? -1 : 1) - (b.kind === 'intern' ? -1 : 1));
-    return html`${news.map(b => html`<div class="banner"><${Ic} n="folders" /><span>「${b.name}」${b.files.length} 个文件，${JP.fmt.agoX(b.at)}上传，还没整理。</span><${Btn} s="s" k="p" on=${() => { A.organize(b.id, true); JP.toast('已拆成 2 段项目经历'); }}>拆成两段<//><${Btn} s="s" on=${() => JP.go('/s/resume/import/' + b.id)}>详情<//></div>`)}
+    return html`${news.map(b => html`<div class="banner import-banner"><${Ic} n="folders" /><span><b>「${b.name}」</b>${b.files.length} 个文件，${JP.fmt.agoX(b.at)}上传，还没整理。</span><${Btn} s="s" k="p" on=${() => { A.organize(b.id, true); JP.toast('已拆成 2 段项目经历'); }}>拆成两段<//><${Btn} s="s" on=${() => JP.go('/s/resume/import/' + b.id)}>详情<//></div>`)}
       <div class="row wrap g8 mt16"><p class="ink2 grow">${s.exps.length} 段经历，${all.length} 条已确认描述（${ok} 条有材料）。点击卡片直接在右侧抽屉确认或编辑。</p><${Btn} ic="plus" on=${() => { const id = A.expAdd(); JP.drawer(ExpDrawer, { id }); }}>新建经历<//><${Btn} ic="folders" on=${addProject}>导入文件夹<//><${Btn} k="p" ic="upload-simple" on=${upload}>上传材料<//></div>
       <div class="g2 mt16 stack0">${sorted.map(e => html`<${ExpCard} key=${e.id} e=${e} />`)}</div>
       <div class="g2 mt16 stack0">
@@ -217,7 +217,7 @@
   const AssetsTab = () => { const s = JP.S, news = s.inbox.filter(b => b.st === 'new'), links = s.links || [], repos = s.exps.filter(e => e.repo);
     const total = JP.sum(s.exps, e => e.files.length) + JP.sum(news, b => b.files.length);
     const [t, setT] = useState(''), [u, setU] = useState('');
-    return html`${news.map(b => html`<div class="banner"><${Ic} n="folders" /><span>「${b.name}」${b.files.length} 个文件，${JP.fmt.agoX(b.at)}上传，还没整理。</span><${Btn} s="s" on=${() => JP.go('/s/resume/import/' + b.id)}>开始整理<//></div>`)}
+    return html`${news.map(b => html`<div class="banner import-banner"><${Ic} n="folders" /><span><b>「${b.name}」</b>${b.files.length} 个文件，${JP.fmt.agoX(b.at)}上传，还没整理。</span><${Btn} s="s" on=${() => JP.go('/s/resume/import/' + b.id)}>开始整理<//></div>`)}
       <div class="row mt16"><p class="ink2 grow">${total} 份材料，分在 ${s.exps.length} 段经历里。</p><${Btn} ic="upload-simple" on=${upload}>上传材料<//></div>
       <div class="cols mt16"><div>
         <div class="card"><div class="card-h"><h3>按项目分组</h3><span>${s.exps.length} 段经历</span></div>

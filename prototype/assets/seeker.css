@@ -1,0 +1,485 @@
+/* JobPilot • 个人端视觉样式。由构建脚本在 app.css 后加载。
+   所有规则限定在求职者页面，企业端和打印沿用各自的样式。 */
+@media screen {
+  body:has(#app > .shell:not(.ent)) {
+    --bg:#EFF4EC; --card:#FFFFFF; --panel:#F3F7F2;
+    --ink:#192E26; --ink-2:#41584E; --ink-3:#53685F;
+    --hair:#C7D4CA; --line:#DFE8DF;
+    --mint:#BDE7D1; --mint-2:#E4F5EA; --mint-ink:#225E44;
+    --lemon:#FFE45C; --lemon-2:#FFFAD7;
+    --sky:#D4E7E5; --sky-2:#ECF4F3; --sky-ink:#335E5A;
+    --coral:#F1CDBD; --coral-2:#FFF0E9; --coral-ink:#98412F;
+    --jp-rule:#91A89C; --jp-button:#586F63; --jp-field:#EDF3EE;
+    --jp-mark:#F2CA21; --jp-gold:#735710; --jp-ready:#31775A;
+    --r:18px; --r-s:11px; --r-xs:8px;
+    --pop:none; --pop-s:none;
+    --jp-lift:2px 2px 0 var(--ink);
+    color:var(--ink); background-color:var(--bg);
+
+    /* 透明边框保留原占位，用内收的轮廓绘制细线。 */
+    & :where(.card,.banner,.tabs:not(.line),.btn,.ibtn.bd,.logo-sq,.pipe,.lane,
+      .inp,.ta,.sel,.rail .abtn,.hn-who,.ask,.ask .send,.ask .mic,.num,
+      .modal,.menu,.node,.iv-a,.iv-q div,.capcol,.cf-box,.hn-send) {
+      --jp-outline:var(--hair);
+      border-color:transparent;
+      outline:1px solid var(--jp-outline,var(--hair));
+      outline-offset:-1px;
+    }
+    & .jp-bar {border-bottom-color:var(--jp-rule)}
+    & .jp-logo {background-color:var(--lemon);border-color:var(--ink);box-shadow:1px 1px var(--ink)}
+    & .hn-who {background:#D3EFE2;--jp-outline:transparent}
+    & .jp-util em {background:#AD4937;border-color:white}
+    & :is(.rail .abtn,.hn-who):hover {box-shadow:0 2px 5px #15312421;--jp-outline:var(--jp-rule)}
+    & .tabs:not(.line) {background:var(--card)}
+    & .tabs.hn-switch {background:var(--jp-field);--jp-outline:transparent}
+    & .tabs em {background:var(--jp-field);color:var(--ink-2)}
+    & .tabs .on em:not(.q) {background:var(--lemon);color:var(--ink)}
+    & :is(.tabs.line,.stepper) .on {border-bottom-color:var(--jp-mark)}
+    & .tabs:not(.line) .on {background-color:var(--ink);color:white}
+    & .ph h1, & .hero h1, & .card-h h3, & .job h3 {color:var(--ink)}
+
+    /* 内容、主要操作与输入状态 */
+    & .card.act:hover, & .lane:hover, & .capcard:hover {
+      --jp-outline:var(--jp-rule);box-shadow:0 3px 10px #1933290d;
+    }
+    & :is(.box,.sug button,.msg-card,.cf-card,.cf-ml,.slot,.tri div,.mail,.funnel div,.evt,
+        .acts-log p,.wire-l,.capcard,.capcol-h em,.dimic,.cf-user,.ct-logo) {border-color:var(--hair)}
+    & .banner {background-color:var(--mint);--jp-outline:#82BB9D}
+    & .banner.plain {background-color:white;--jp-outline:var(--hair)}
+    & .banner.sky {background-color:var(--sky-2);--jp-outline:var(--hair)}
+    & .banner.coral {background-color:var(--coral-2);--jp-outline:#E7BCAF}
+    & .banner.mint {background-color:var(--mint-2);--jp-outline:#ABD6BD}
+    & :is(.btn,.ibtn.bd,.ask .mic) {--jp-outline:var(--jp-button)}
+    & :is(.btn,.btn.btn-s):hover {box-shadow:none;--jp-outline:var(--ink)}
+    & .btn:not(.btn-p,.btn-d,.btn-k,.off,[disabled]):hover {background-color:var(--jp-field)}
+    & :is(.btn-p,.hn-send,.ask .send):not([disabled],.off) {
+      --jp-outline:var(--ink);background-color:var(--lemon);color:var(--ink);box-shadow:var(--jp-lift);
+    }
+    & .btn-k {--jp-outline:var(--ink);background-color:var(--ink);color:white}
+    & .btn-d {--jp-outline:#C88A79;background:var(--coral-2);color:var(--coral-ink);box-shadow:none}
+    & :is(.btn-p,.hn-send,.ask .send):not([disabled],.off):hover {box-shadow:3px 3px 0 var(--ink)}
+    & :is(.btn,.ask .send,.hn-send):not([disabled],.off):active {box-shadow:none}
+    & :is(.btn,.ask .send,.hn-send,.ask .mic):is([disabled],.off) {
+      --jp-outline:var(--line);background-color:var(--panel);color:var(--ink-3);box-shadow:none;
+    }
+    & :is(.inp,.ta,.sel,.ask,.cf-box) {--jp-outline:var(--jp-rule)}
+    & :is(.inp,.ta,.sel,.ask,.cf-box):focus-within {
+      --jp-outline:var(--jp-button);box-shadow:0 0 0 3px #BDE7D18C;
+    }
+    & :is(.chk input,.sw,.fchip,.why i,.hard i,.pbar,.pbar i,.bars .fill) {border-color:var(--jp-rule)}
+    & .fchip.on {border-color:var(--ink)}
+    & :is(.logo-sq,.ava,.ct-logo) {background:var(--mint-2);color:var(--ink);border-color:transparent;--jp-outline:transparent}
+    & .ava.c2 {background:var(--lemon-2)}
+    & .ava.c4 {background:var(--jp-field)}
+    & .iv-q .ava {background:var(--ink);color:white}
+    & .job h3 span {color:var(--mint-ink)}
+
+    /* 信息标签与状态。文字、图标、虚线和原有顺序均沿用。 */
+    & :is(.tag,.ev,.due,.num) {background:var(--jp-field);border-color:transparent;color:var(--ink-2)}
+    & :is(.tag.mint,.ev.ok) {background:var(--mint-2);color:var(--mint-ink)}
+    & :is(.tag.lemon,.ev.todo,.num,.pipe em) {background:#FFF1A9;border-color:transparent;color:var(--jp-gold);--jp-outline:transparent}
+    & .tag.sky {background:var(--sky-2);color:var(--sky-ink)}
+    & :is(.tag.coral,.due:not(.plain)) {background:var(--coral-2);color:var(--coral-ink)}
+    & :is(.tag.dash,.ev.check) {background:var(--card);border-color:var(--jp-rule)}
+    & .tag.ink {color:white;background:var(--ink)}
+    & :is(.tag.plain,.ev.none,.due.plain) {background:var(--panel);color:var(--ink-3)}
+    & button.ev:hover {border-color:var(--jp-rule);box-shadow:none}
+    & .pipe a {border-left-color:var(--line)}
+    & :is(.ws-h,.toolbar,.asst,.iv-main,.flow-bar,.ws-alert,.drawer,.node-h,.drawer-h,.drawer-f) {border-color:var(--line)}
+    & :is(.lane.you,.node.you .node-h,.acts-log .you p,.msg.me,.cf-user) {background:var(--lemon-2);border-color:transparent}
+    & :is(.lane.offer,.node.done .node-h) {background:var(--mint-2)}
+    & .lane.end {--jp-outline:var(--hair)}
+    & .evt.hit {border-color:var(--coral-ink)}
+    & .beads i {border-color:var(--jp-button)}
+    & .node {box-shadow:0 3px 6px #1933290d}
+    & .node.link:hover {box-shadow:0 4px 12px #19332918}
+    & .node.ext {--jp-outline:var(--coral-ink)}
+    & .node:is(.idle,.add) {outline-style:dashed;--jp-outline:var(--jp-rule)}
+    & .node.src {box-shadow:none}
+    & :is(.modal,.menu,.drawer) {box-shadow:0 12px 48px #122D2324}
+    & .scrim {background:#192E264F}
+    & .dimrow.on {border-color:var(--jp-button)}
+    & .pulse-dot {background:var(--coral-ink);outline-color:transparent}
+    & .pulse-dot.off {background:transparent}
+    & .lnk:hover {text-decoration-color:var(--jp-mark)}
+    /* 工作台保留原五段流程、主副面板及动画节奏。 */
+    & :is(.wf-board,.wf-pane,.wf-hist-pop,.wf-conn-pop) {border-color:var(--hair)}
+    & :is(.wf-board-h,.wf-pane-h) {background-color:var(--panel)}
+    & .wf-sub-badge {color:white;background-color:#B34C41}
+    & :is(.wf-cl-dot,.wf-pdot) {background-color:var(--jp-ready)}
+    & .wf-pdot.spin {box-shadow:0 0 0 3px var(--mint-2)}
+    & :is(.wf-run-pill,.wf-run-pill b,.wf-steps li .ic,.wf-steps li.now b,.wf-steps li.now span) {color:var(--mint-ink)}
+    & .wf-stage.selected {background-color:#FAFCF8}
+    & .wf-stage.visited {background-color:#F4FBF6}
+    & .wf-stage.working {background-color:#ECF9F1;box-shadow:inset 0 2.5px var(--jp-ready)}
+    & .wf-conn:is(.visited,.flowing) .base {stroke:var(--jp-ready)}
+    & .wf-conn:is(.visited,.flowing) polygon {fill:var(--jp-ready)}
+    & .wf-conn.flowing .beam {stroke:var(--mint)}
+    & .wf-sub.selected {background:var(--lemon-2);border-color:#D6BE5A;color:var(--ink)}
+    & .wf-sub.visited {background:var(--mint-2);border-color:var(--mint);color:var(--mint-ink)}
+    & .wf-sub.working {background:var(--mint);border-color:var(--jp-ready);color:var(--ink);box-shadow:1px 1px 0 var(--jp-ready)}
+    & .wf-sub.working::before {border-color:var(--jp-ready)}
+    & .wf-sub:is(.visited,.working) .wf-sub-ic {color:var(--mint-ink)}
+    & .wf-sub.flash {animation-name:jp-ui-flash}
+    & .cf-box {--jp-outline:var(--jp-button);box-shadow:0 3px 12px #142D2310}
+    & .wf-dock .cf-box {box-shadow:none}
+    & .cf-box:focus-within {--jp-outline:var(--jp-ready);box-shadow:0 0 0 3px #BDE7D18C}
+    /* 顶栏沿用 NAV.s 六个入口。工作台是模式，本页助手只操作当前页面。 */
+    & .seeker-bar {
+      height:74px; padding:0 max(28px, calc((100% - 1292px) / 2));
+      grid-template-columns:minmax(156px,1fr) auto minmax(306px,1fr);
+      gap:14px; border-bottom:1px solid #435A50;
+    }
+    & .jp-brand-link {gap:10px;white-space:nowrap}
+    & .seeker-bar .jp-logo {width:43px;height:43px;border-width:1.5px;border-radius:12px;box-shadow:2px 2px 0 var(--ink)}
+    & .seeker-bar .jp-logo .ic {height:25px;width:25px}
+    & .seeker-bar .jp-brand {font-size:34px}
+    & .seeker-nav, & .seeker-nav button, & .seeker-mode {display:flex;align-items:center;justify-content:center}
+    & .seeker-nav {gap:clamp(6px,1vw,16px)}
+    & .seeker-nav button {
+      height:42px;gap:6px;padding:0 20px;border-radius:23px;font-size:16px;
+      font-weight:550;line-height:1.2;white-space:nowrap;transition:background .15s,color .15s;
+    }
+    & .seeker-nav button:hover {background:var(--jp-field)}
+    & .seeker-nav .on {background:var(--ink);color:white;font-weight:700}
+    & .seeker-nav em {
+      background:var(--lemon-2);color:var(--ink);padding:1px 5px;min-width:18px;
+      font:600 11px/16px var(--ui);text-align:center;border-radius:20px;
+    }
+    & .seeker-nav .on em {background:var(--lemon)}
+    & .seeker-bar .jp-bar-r {gap:10px}
+    & .seeker-bar .jp-util {width:36px;height:38px;color:var(--ink)}
+    & .seeker-bar .jp-util.on {color:white}
+    & .seeker-bar .jp-util .ic {width:21px;height:21px}
+    & .seeker-bar .hn-who {width:42px;height:42px;font-size:18px;margin-left:3px}
+    & .seeker-mode {
+      gap:7px;font-size:14px;font-weight:650;height:40px;border-radius:22px;
+      background:var(--mint-2);color:var(--ink);padding:0 15px;white-space:nowrap;
+    }
+    & .seeker-mode:hover {background:var(--mint)}
+    & .agent-shell .seeker-mode {background:var(--ink);color:white}
+    & .agent-shell .seeker-mode:hover {background:var(--mint-ink)}
+    & .menu {border-radius:16px}
+    & .menu button {border-radius:10px}
+    & .menu button.on {background:var(--mint-2)}
+
+    /* 传统视图正文。沿用原有页签和卡片顺序，增大首层页面留白。 */
+    & .main > .page {padding:34px clamp(28px,4vw,66px) 64px}
+    & .main > .page > .page-in:not(.narrow) {max-width:1256px}
+    & .main > .page > .page-in > .ph {margin-bottom:24px;align-items:center}
+    & .main > .page > .page-in > .ph h1 {font-size:40px;line-height:1.25}
+    & .main > .page > .page-in > .ph .sub {font-size:15px;margin-top:7px}
+    & .main > .page > .page-in > .ph .acts {gap:12px}
+    & .main > .page > .page-in > .ph .btn {height:42px;padding:0 18px}
+    & .main > .page > .page-in > .tabs:not(.line) {
+      background:none;outline:none;border-color:transparent;border-radius:0;
+      padding:0;gap:28px;flex-wrap:wrap;
+    }
+    & .main > .page > .page-in > .tabs:not(.line) button {
+      height:38px;padding:0 0 9px;border-radius:0;color:var(--ink-3);font-size:15px;
+      font-weight:580;border-bottom:3px solid transparent;background:none;
+    }
+    & .main > .page > .page-in > .tabs:not(.line) button:hover {color:var(--ink);border-color:#C3D6C7}
+    & .main > .page > .page-in > .tabs:not(.line) .on {
+      color:var(--ink);font-weight:700;border-color:var(--jp-mark);
+    }
+    & .main > .page > .page-in > .tabs:not(.line) em {
+      background:transparent;color:inherit;padding:0;font-size:14px;min-width:auto;
+    }
+    & .main .h {margin:28px 0 14px}
+    & .main .cols>div>.h:first-child {margin-top:0}
+    & .main .h h2 {font-size:25px}
+    & .main .page-in > .cols {gap:24px}
+    & .main .card+.card {margin-top:16px}
+    & .main :is(.g2,.g3,.g4,.cols,.row,.stack0,.cap-sum)>.card {margin-top:0}
+    & .main .card.pad {padding:22px 24px}
+    & .main .card.pad-s {padding:18px 20px}
+    & .main .btn-s {min-height:34px}
+    & .main .tag, & .main .ev {font-weight:550}
+    & .main .tbl th {background:#EEF6EF;border-bottom:1px solid var(--hair);font-size:13px;padding-block:14px}
+    & .main .tbl td {padding-block:15px}
+    & .main .tbl .logo-sq {border-radius:11px}
+    & .main .tblw {border-radius:18px;overflow:auto}
+    & .main .tbl .btn-p {background:var(--lemon-2);--jp-outline:#CDB85D;box-shadow:none}
+    & .main .tbl .btn-p:hover {background:var(--lemon);--jp-outline:var(--ink)}
+    & .main .beads .c {background:#A7C9DE}
+
+    /* 我的：给已有材料提示加插画，保留批次信息、原有按钮和双列经历。 */
+    & .main .import-banner {
+      margin-top:20px;min-height:152px;padding:26px 27% 26px 32px;gap:14px;
+      --jp-outline:var(--ink);border-radius:21px;box-shadow:3px 4px 0 var(--ink);
+      background:var(--mint) url("folder.svg") right 4% center / auto 86% no-repeat;
+    }
+    & .main .import-banner>span {flex:1;color:var(--ink-2);font-size:15px;font-weight:400}
+    & .main .import-banner>span>b {
+      display:block;font:400 32px/1.3 var(--dsp);color:var(--ink);margin:0 0 10px -9px;overflow-wrap:anywhere;
+    }
+    & .main .import-banner>.ic {width:27px;height:27px;align-self:flex-start;margin-top:17px}
+    & .main .import-banner .btn {height:41px;padding:0 19px;margin:0;font-size:14px}
+    & .main .import-banner+.row {margin-top:28px;gap:12px}
+    & .main .import-banner+.row .btn {height:40px}
+    & .main[data-page="s/resume"] .g2.stack0 {gap:18px;margin-top:21px}
+    & .main[data-page="s/resume"] .g2.stack0>.card.act {padding:23px 25px 21px;border-radius:20px}
+    & .main[data-page="s/resume"] .card.act .row>b {font-size:17px!important}
+    & .main[data-page="s/resume"] .card.act .ink2 {font-size:14px;margin-top:13px}
+    & .main[data-page="s/resume"] .card.act .sm {font-size:13.5px;margin-top:7px}
+    & .main[data-page="s/resume"] .card.act .row.mt12 {margin-top:19px}
+    & .main[data-page="s/resume"] .card.act .tag.plain {background:#EFF3ED}
+
+    /* 首页、成长与面试。首要任务有明确重心，周历和证据卡保留细线。 */
+    & .main .hero {
+      padding:30px 34px 32px;border:1px solid var(--ink);background:var(--mint);
+      border-radius:21px;box-shadow:3px 4px 0 var(--ink);margin-bottom:30px;align-items:center;
+    }
+    & .main .hero h1 {font-size:clamp(39px,3.5vw,50px);line-height:1.28}
+    & .main .hero h1 mark {background:linear-gradient(transparent 60%,var(--lemon) 60% 91%,transparent 91%)}
+    & .main .hero .ask {--jp-outline:var(--jp-button)}
+    & .main .hero .sug button {background:#FFFFFFA6;border-color:transparent;color:var(--ink)}
+    & .main .hero .sug button:hover {background:white;border-color:var(--jp-rule)}
+    & .main .lane {border-radius:15px}
+    & .main .lane.you {--jp-outline:#DDCF83}
+    & .main .lane .beads {margin-block:4px}
+    & .main .wk>div.today {background:var(--lemon-2)}
+    & .main .cap-k {padding:19px 21px;gap:6px}
+    & .main .cap-k:first-child {background:var(--mint);--jp-outline:#8ABFA3}
+    & .main .cap-k b {font-size:34px}
+    & .main .capcol {border-radius:17px}
+    & .main .capcard {border-radius:12px}
+    & .main .capcol.st-ev {background:var(--mint-2)}
+    & .main .capcol.st-verified {background:#E9F0EF}
+    & .main[data-page="s/iv"] .banner.coral {padding:20px 22px;border-radius:16px}
+    & .main[data-page="s/iv"] .banner .btn+.btn {margin-left:0}
+    & .main[data-page="s/iv"] .card.pad-s {padding-block:21px}
+    & .practice-room {background:var(--bg)}
+    & .practice-header h1 {font-size:32px}
+    & .practice-video {gap:16px}
+    & .practice-tile {border-radius:20px}
+    & .practice-interviewer {background:radial-gradient(ellipse at 50% 34%,#345849,#1B342B 70%)}
+    & .practice-avatar {background:var(--mint);color:var(--ink);box-shadow:0 0 0 8px #C1EBD41C}
+    & .practice-lobby {background:var(--mint-2)}
+    & .practice-timer {background:white;border-radius:10px}
+    & .practice-score>div {border-color:var(--hair)}
+    & .practice-controls .practice-listening {background:var(--coral-2)}
+
+    /* AI 工作台。只调整原流程表、输入区和结果区的视觉层次。 */
+    & .wf-canvas {padding:18px clamp(20px,3.6vw,66px) 24px;gap:16px;width:100%;max-width:1640px;margin:auto}
+    & .wf-board, & .wf-pane {border-radius:19px}
+    & .wf-board-h {background:var(--mint-2);height:38px;padding-inline:20px}
+    & .wf-pane-h {background:white;padding-inline:20px}
+    & .wf-sub {border-radius:9px}
+    & .wf-hero-lead .dsp {font-size:36px!important;line-height:1.3}
+    & .wf-hero-lead .mut {font-size:14px;margin-top:10px}
+    & .wf-hero-ask .cf-box {background:white;--jp-outline:var(--jp-button);box-shadow:2px 3px var(--ink);border-radius:17px}
+    & .wf-hero-ask .wf-comp-foot {background:var(--mint-2)}
+    & .wf-hero-ask .cf-in-row {padding-block:14px}
+    & .cf-hints button {background:var(--panel);border-color:var(--line)}
+    & .cf-hints button:hover {background:var(--mint-2);border-color:var(--jp-rule)}
+    & .cf-dr-body .import-banner {margin-top:12px;flex-wrap:wrap}
+    & .cf-dr-body .import-banner .btn {margin:0}
+    & .cf-dr-body .import-banner span {flex:1 1 75%}
+    & .cf-dr-body .import-banner b {margin-right:5px}
+
+    @media (max-width:1360px) {
+      & .seeker-nav {gap:6px}
+      & .seeker-nav button {padding-inline:16px}
+      & .seeker-bar {padding-inline:24px}
+      & .seeker-bar .jp-bar-r {gap:7px}
+      & .main > .page {padding-inline:32px}
+      & .main .import-banner {padding-right:25%}
+    }
+    @media (max-height:800px) {
+      & .seeker-bar {height:64px}
+      & .seeker-nav button, & .seeker-mode {height:37px}
+      & .seeker-bar .jp-logo {width:38px;height:38px}
+      & .seeker-bar .jp-brand {font-size:30px}
+      & .main > .page {padding-top:24px}
+      & .main > .page > .page-in > .ph {margin-bottom:16px}
+      & .main > .page > .page-in > .ph h1 {font-size:36px}
+      & .main .import-banner {min-height:122px;margin-top:14px;padding-block:19px}
+      & .main .import-banner>.ic {margin-top:9px}
+      & .wf-canvas {padding-block:10px;gap:10px}
+      & .wf-hero-ask {padding-block:18px;overflow:auto}
+      & .wf-hero-lead {margin-bottom:12px}
+      & .wf-hero-lead .dsp {font-size:29px!important}
+      & .wf-hero-ask .cf-in-row {padding-block:8px}
+      & .practice-inner {padding-block:14px}
+    }
+    & .asst+.main .hero {grid-template-columns:1fr;gap:18px}
+    & .asst+.main .import-banner {padding:21px 25px;background-image:none;min-height:112px}
+    & .asst+.main .page {padding-inline:24px}
+    & .asst+.main .card.pad-s {padding:14px 16px}
+    & .asst+.main .card.pad {padding:18px 20px}
+    & .asst+.main .page-in>.tabs:not(.line) {gap:14px}
+    & .asst+.main .import-banner+.row .ink2 {flex-basis:100%}
+    & .asst+.main .import-banner b {font-size:25px}
+    & .asst+.main .import-banner .btn {padding-inline:12px}
+    & .asst+.main .import-banner>.ic {margin-top:5px}
+
+    /* 职位 · 目标对话与初次引导 */
+    & .jg-shell, & .jg-first {background:var(--bg)}
+    & .jg-header {
+      background:var(--card);border-bottom-color:transparent;
+      box-shadow:inset 0 -1px var(--line);
+    }
+    & .jg-header p {color:var(--mint-ink)}
+    & .jg-header .tag.plain {background:var(--jp-field);color:var(--ink-2)}
+    & .jg-agent {border-color:var(--line);background:var(--card)}
+    & .jg-shell:has(.jg-first) .jg-header {
+      background:none;border:0;box-shadow:none;align-self:center;
+      width:min(100% - 64px,1000px);padding:25px 0 20px;
+    }
+    & .jg-shell:has(.jg-first) .jg-header h1 {font-size:36px;line-height:1.3}
+    & .jg-shell:has(.jg-first) .jg-header .tag.plain {background:white}
+    & .jg-first {padding-bottom:26px}
+    & .jg-first .jg-agent {
+      width:min(100% - 64px,1000px);overflow:hidden;border:1px solid var(--hair);border-radius:21px;
+    }
+    & .jg-first .jg-agent>header {padding:20px 25px}
+    & .jg-first .jg-agent>header b {font-size:18px}
+    & .jg-first .jg-agent>header small {font-size:13px}
+    & .jg-first .jg-guide {padding:18px 24px 8px;gap:24px}
+    & .jg-first .jg-guide button {text-align:center;font-size:14px}
+    & .jg-first .jg-guide button+button::before {left:-20px;color:var(--jp-rule)}
+    & .jg-first .jg-chat {padding:18px 24px}
+    & .jg-first :is(.jg-ai,.jg-user,.jg-suggestion) {font-size:14px}
+    & .jg-first .jg-compose {padding:15px 24px}
+    @media(max-height:800px) {
+      & .jg-shell:has(.jg-first) .jg-header {padding-block:13px}
+      & .jg-shell:has(.jg-first) .jg-header h1 {font-size:30px}
+      & .jg-first {padding-bottom:14px}
+      & .jg-first .jg-agent>header, & .jg-first .jg-chat, & .jg-first .jg-compose {padding-block:10px}
+      & .jg-first .jg-guide {padding-top:12px}
+      & .jg-first .jg-compose textarea {height:64px;min-height:60px}
+    }
+    & .jg-agent>header {background:var(--mint-2);border-color:var(--line)}
+    & .jg-first .jg-agent>header {background:var(--mint);border-color:transparent}
+    & .jg-agent>header small {color:var(--ink-2)}
+    & .jg-agent-icon {background:var(--ink);color:var(--mint);border-color:transparent}
+    & .jg-agent-targets select {background:var(--panel);border-color:var(--hair)}
+    & .jg-guide button {
+      background:var(--panel);border-color:var(--line);border-radius:var(--r-s);
+      color:var(--ink-2);font-weight:500;
+    }
+    & .jg-guide button+button::before {color:var(--jp-button);font-weight:400}
+    & .jg-guide button:hover {background:var(--mint-2);border-color:var(--jp-rule);color:var(--ink)}
+    & .jg-guide button.current {background:var(--ink);border-color:var(--ink);color:white}
+    & .jg-ai, & .jg-user {border-radius:16px;border-color:transparent;overflow-wrap:anywhere}
+    & .jg-ai {background:var(--mint-2);border-top-left-radius:5px}
+    & .jg-user {background:var(--jp-field);border-top-right-radius:5px}
+    & .jg-first .jg-chat>.jg-ai:first-child {background:var(--panel);color:var(--ink-2)}
+    & .jg-suggestion {
+      background:var(--card);color:var(--mint-ink);border:1px solid var(--hair);
+      border-radius:var(--r-s);font-weight:500;
+    }
+    & .jg-chat>.chips .jg-suggestion {border-radius:999px}
+    & .jg-suggestion:hover {background:var(--mint-2);border-color:var(--jp-ready);color:var(--ink)}
+    & .jg-growth, & .jg-draft {background:var(--panel);border-color:var(--line);border-radius:16px}
+    & .jg-growth button, & .jg-agent-targets .lnk, & .jg-goal-title button {color:var(--mint-ink)}
+    & .jg-draft .tag {background:var(--card);border-color:var(--hair)}
+    & .jg-compose {background:var(--card);border-color:var(--line)}
+    & .jg-compose textarea {
+      background:var(--card);border-color:var(--jp-rule);border-radius:16px;
+      color:var(--ink);font-size:14px;line-height:1.5;
+      box-shadow:0 3px 10px #192E2608;
+    }
+    & .jg-compose textarea::placeholder {color:var(--ink-3)}
+    & .jg-compose textarea:focus {
+      border-color:var(--jp-ready);outline:none;box-shadow:0 0 0 3px #BDE7D18C;
+    }
+    & .jg-compose button {border-color:transparent;border-radius:var(--r-s);background:var(--ink);color:white}
+    & .jg-compose button:enabled:hover {background:var(--jp-ready)}
+    & .jg-compose button:disabled {opacity:1;background:var(--jp-field);color:var(--ink-3)}
+
+    /* 职位 · 已保存目标、逐层筛选与岗位卡 */
+    & .jg-filter, & .jg-job, & .ad-result {
+      border-color:transparent;border-radius:var(--r);
+      outline:1px solid var(--hair);outline-offset:-1px;box-shadow:none;background:var(--card);
+    }
+    & .jg-chip {border-color:transparent;border-radius:9px;color:var(--ink-2)}
+    & .jg-chip.hard {background:var(--jp-field);color:var(--ink)}
+    & .jg-chip.soft {background:var(--mint-2);color:var(--mint-ink)}
+    & .jg-chip.ability {background:var(--sky-2);color:var(--sky-ink)}
+    & .jg-chip small {color:var(--ink-3);opacity:1}
+    & .jg-chip:has(input:not(:checked)) {background:var(--card);border-color:var(--line)}
+    & .jg-chip:hover {border-color:var(--jp-rule)}
+    & .jg-chip input, & .jg-goal-title input {accent-color:var(--jp-ready)}
+    & .jg-tags>.lnk, & .jg-edge {color:var(--ink-3)}
+    & .jg-edge:hover {color:var(--mint-ink);background:var(--mint-2)}
+    & .jg-step {border-color:var(--line);border-radius:14px;background:var(--panel)}
+    & .jg-step:hover {background:var(--card);border-color:var(--jp-rule)}
+    & .jg-step.on {background:var(--mint-2);border-color:var(--jp-ready);box-shadow:none}
+    & .jg-step.on>b {color:var(--mint-ink)}
+    & .jg-explanation {background:var(--panel);border-color:var(--line);border-radius:14px}
+    & .jg-reason {border-color:var(--line)}
+    & .jg-job:hover {outline-color:var(--jp-rule);box-shadow:0 3px 12px #192E2608}
+    & .jg-jobname:hover, & .jg-job .ibtn:hover {color:var(--mint-ink)}
+    & .jg-jd li {color:var(--ink-2)}
+    & .jg-jd li::marker {color:var(--jp-ready)}
+    & .jg-job .tag {font-size:11px}
+
+    /* 投递 · 已选岗位、进行中的任务与对应日程 */
+    & .ad-desk {background:var(--bg)}
+    & .ad-left, & .ad-head, & .ad-right {border-color:var(--line);background:var(--card)}
+    & .ad-fold {background:var(--panel);border-color:transparent;border-radius:8px;color:var(--ink-2)}
+    & .ad-fold:hover {background:var(--mint-2);color:var(--mint-ink)}
+    & .ad-toolbar button {color:var(--ink-2);text-decoration-color:var(--jp-rule)}
+    & .ad-toolbar button:hover {color:var(--mint-ink);text-decoration-color:currentColor}
+    & .ad-item, & .ad-event, & .ad-node {
+      border-color:var(--line);border-radius:14px;background:var(--card);
+    }
+    & .ad-node, & .ad-event {background:var(--panel)}
+    & .ad-item:hover, & .ad-event:hover, & .ad-node:hover {
+      background:var(--jp-field);border-color:var(--jp-rule);
+    }
+    & .ad-item.on, & .ad-event.on {background:var(--mint-2);border-color:#8CBC9E}
+    & .ad-item.on b, & .ad-event.on time {color:var(--mint-ink)}
+    & .ad-node small {font-size:10px}
+    & .ad-node b {font-size:12px}
+    & .ad-node.on {border-color:var(--ink);background:var(--ink);color:white;box-shadow:none}
+    & .ad-node.on small {color:var(--mint)}
+    & .ad-day {border-color:var(--line)}
+    & .ad-day>header::before {background:var(--mint);border-color:var(--jp-ready)}
+    & .ad-event time {color:var(--mint-ink);font-weight:600}
+    & .ad-wait:hover b {color:var(--mint-ink);text-decoration:underline;text-underline-offset:3px}
+
+    /* 投递 · 对话与工作结果 */
+    & .ad-chat .asst {border-color:var(--hair);border-radius:var(--r)}
+    & .ad-chat .asst-h {background:var(--mint-2);border-color:transparent;border-radius:17px 17px 0 0}
+    & .ad-chat .bot-i {background:var(--ink);border-color:transparent;color:var(--mint)}
+    & .ad-chat .asst-st i {background:var(--jp-ready);border-color:transparent}
+    & .ad-chat .asst-st.busy i {background:var(--jp-mark)}
+    & .ad-chat .asst-st.off i {background:var(--card);border-color:var(--jp-rule)}
+    & .ad-chat .msg.me {background:var(--jp-field);color:var(--ink)}
+    & .ad-chat .sug button:hover {background:var(--mint-2);border-color:var(--jp-ready)}
+    & .ad-chat .ask {background:var(--card);border-radius:16px}
+    & .ad-chat .ask:focus-within {--jp-outline:var(--jp-ready)}
+    & .ad-result>header b {color:var(--ink)}
+    & .ad-result .card {--jp-outline:var(--line)}
+    & .ad-materials {border-radius:14px;background:var(--panel)}
+    & .ad-materials summary {cursor:pointer;color:var(--mint-ink);font-weight:600}
+    & .ad-materials p {color:var(--ink-2);line-height:1.8}
+    & .ad-finished-resume {border-radius:14px;border-color:var(--line)}
+    & .ad-finished-resume h3 {color:var(--mint-ink)}
+
+    @media (max-width:1300px) {
+      & .ad-left>.row .btn-s {padding-inline:8px}
+    }
+    @media (max-height:800px) {
+      & .jg-header {padding-block:12px}
+      & .jg-agent>header {padding-block:12px}
+      & .jg-guide {padding-block:8px}
+      & .jg-guide button {padding-block:9px}
+      & .jg-chat {padding-block:12px;gap:10px}
+      & .jg-compose {padding-block:10px}
+      & .ad-chat .asst-b {min-height:0}
+    }
+
+    & :is(button,a,input,textarea,select,[tabindex]):focus-visible {
+      outline:2px solid var(--jp-ready);outline-offset:2px;
+    }
+  }
+  @keyframes jp-ui-flash {
+    0%,100% {transform:scale(1)}
+    35% {transform:scale(1.04);background:var(--mint);border-color:var(--jp-ready);color:var(--ink)}
+  }
+}

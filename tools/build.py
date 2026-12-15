@@ -109,6 +109,7 @@ if new_missing:
 pages = sorted(k for k in src if k not in ORDER)
 order = ORDER + [p for p in pages if p.startswith("s-")] + [p for p in pages if p.startswith("e-")] + [p for p in pages if not p.startswith(("s-", "e-"))]
 css = read(os.path.join(ROOT, "assets", "app.css"))
+seeker_css = read(os.path.join(ROOT, "assets", "seeker.css"))
 fonts_css = os.path.join(ROOT, "assets", "fonts.css")
 if not os.path.exists(fonts_css):
     sys.exit("缺少 prototype/assets/fonts.css。从仓库里恢复这个文件，或者运行 python tools/fonts.py 重新生成。")
@@ -125,6 +126,7 @@ html = """<!doctype html>
 <link rel="icon" href="data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%%3E%%3Crect x='5' y='5' width='54' height='54' rx='16' fill='%%23FFE14D' stroke='%%2316201B' stroke-width='5'/%%3E%%3Cpath d='M46 18 18 28l11 5 5 11z' fill='none' stroke='%%2316201B' stroke-width='5' stroke-linejoin='round'/%%3E%%3C/svg%%3E">
 <link rel="stylesheet" href="assets/fonts.css?v=%s">
 <link rel="stylesheet" href="assets/app.css?v=%s">
+<link rel="stylesheet" href="assets/seeker.css?v=%s">
 </head>
 <body>
 <div id="app"></div>
@@ -134,6 +136,6 @@ html = """<!doctype html>
 <script>JP.start();</script>
 </body>
 </html>
-""" % (h(fonts), h(css), h(icons_js), tags)
+""" % (h(fonts), h(css), h(seeker_css), h(icons_js), tags)
 open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8", newline="\n").write(html)
-print("index.html：%d 个脚本，js %.0f KB，css %.0f KB" % (len(order), sum(len(v.encode("utf-8")) for v in src.values()) / 1024, len(css.encode("utf-8")) / 1024))
+print("index.html：%d 个脚本，js %.0f KB，css %.0f KB" % (len(order), sum(len(v.encode("utf-8")) for v in src.values()) / 1024, len((css + seeker_css).encode("utf-8")) / 1024))
