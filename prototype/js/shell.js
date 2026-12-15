@@ -27,7 +27,7 @@
     e: [['home', '首页', 'house'], ['jobs', '职位', 'briefcase'], ['cands', '候选人', 'users-three'], ['iv', '面试', 'chats-circle'], ['talent', '人才', 'binoculars'], ['data', '数据', 'chart-bar']]
   };
   const badge = (side, k) => {
-    if (side === 's') return k === 'home' ? L.todosOpen().length : k === 'msg' ? JP.S.msgs.filter(m => !m.read).length : 0;
+    if (side === 's') return k === 'msg' ? JP.S.msgs.filter(m => !m.read).length : 0;
     return k === 'home' ? L.eTodoCount(JP.me.id) : 0;
   };
   const AccountMenu = () => html`<h6>切换账号</h6>
@@ -64,9 +64,9 @@
       </button>
       <nav class="seeker-nav" aria-label="主导航">
         ${NAV.s.map(([key, label]) => {
-          const active = classic && cur === key, n = badge('s', key);
+          const active = classic && cur === key;
           return html`<button type="button" key=${key} class=${cls('nav', active && 'on')} aria-current=${active ? 'page' : undefined}
-            onClick=${() => nav(key)}>${label}${n ? html`<em>${n}</em>` : null}</button>`;
+            onClick=${() => nav(key)}>${label}</button>`;
         })}
       </nav>
       <div class="jp-bar-r">

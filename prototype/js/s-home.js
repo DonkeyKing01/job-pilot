@@ -71,33 +71,31 @@
   JP.UI.WeekGrid = WeekGrid;
 
   const Home = ({ ctx }) => {
-    const s = JP.S, todos = L.todosOpen(), later = L.todos().filter(t => t.later), apps = L.appsSorted(), now = JP.now(), h = now.getHours();
+    const s = JP.S, todos = L.todosOpen(), later = L.todos().filter(t => t.later), apps = L.appsSorted(), now = JP.now();
     const [ask, setAsk] = useState(''), [showLater, setShowLater] = useState(false);
-    const part = h < 5 ? '夜里' : h < 11 ? '早上' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上', when = h < 18 && h >= 5 ? '今天' : '今晚';
     const send = v => { const x = (v || ask).trim(); if (!x) return; setAsk(''); JP.openAsst(); JP.ask(ctx, x); };
     const sets = L.appSets(), live = sets.live.length, prep = sets.prep.length;
     const next = L.events().filter(e => JP.D(e.at) > now && JP.dayDiff(e.at) > 6 - ((now.getDay() + 6) % 7) && JP.dayDiff(e.at) < 15);
     const logs = s.log.filter(x => JP.dayDiff(x.at) === 0).slice(0, 7), rec = L.jobsRec(), tasks = s.tasks.filter(k => !k.done).slice(0, 3);
-    const first = todos[0];
     return html`<${Page}>
-      <section class="hero"><div><p class="hello">${JP.fmt.wd(now)}${part}好，${s.profile.name.slice(1) === '一航' ? '小刘' : s.profile.name}</p>
-        <h1 class="dsp">${todos.length ? html`${when}有<mark>${todos.length} 件事</mark>等你处理` : html`${when}没有要你处理的事`}</h1>
-        <p class="sub">${first ? '最紧的一件：' + first.small.split(' · ')[0] + '，' + first.title + (first.dueT && first.type !== 'clash' ? '，' + first.dueT : '') + '。' : '助手还在照常刷新进度、看邮件、搜新职位，有事会放到这里。'}</p></div>
-        <div><form class="ask big" onSubmit=${e => { e.preventDefault(); send(); }}><${Ic} n="sparkle" /><input type="text" aria-label="交给助手" placeholder="交给助手，比如：准备下一场面试" value=${ask} onInput=${e => setAsk(e.target.value)} /><kbd>Ctrl K</kbd><button type="submit" class="send" aria-label="发送" disabled=${!ask.trim()}><${Ic} n="arrow-up" c="m" /></button></form>
-          <div class="sug mt8">${ctx.sug.map(x => html`<button type="button" onClick=${() => send(x)}>${x}</button>`)}</div></div></section>
+      <section class="hero">
+        <h1 class="dsp">求职概览</h1>
+        <div class="sug">${ctx.sug.map(x => html`<button type="button" onClick=${() => send(x)}>${x}</button>`)}</div>
+        <form class="ask big" onSubmit=${e => { e.preventDefault(); send(); }}><${Ic} n="sparkle" /><input type="text" aria-label="交给助手" placeholder="向助手提问或安排任务" value=${ask} onInput=${e => setAsk(e.target.value)} /><kbd>Ctrl K</kbd><button type="submit" class="send" aria-label="发送" disabled=${!ask.trim()}><${Ic} n="arrow-up" c="m" /></button></form>
+      </section>
 
-      <${Hd} t="投递进度" sub=${live + ' 个流程中' + (prep ? '，' + prep + ' 个准备中' : '') + '。黄色的是轮到你了'}><${Lnk} go="/s/apps">查看全部投递<//><//>
+      <${Hd} t="投递进度" sub=${live + ' 个进行中' + (prep ? ' · ' + prep + ' 个准备中' : '')}><${Lnk} go="/s/apps">查看全部投递<//><//>
       <div class="lanes">${apps.map(a => html`<${Lane} key=${a.id} a=${a} />`)}</div>
 
       <div class="cols mt24">
-        <section aria-label="待办"><${Hd} t="待办" sub=${todos.length ? todos.length + ' 件，按截止时间排' : ''}><span class="sm mut">盖「对外」章的，确认后会发出去或被对方看到</span><//>
+        <section aria-label="待办"><${Hd} t="待办" sub=${todos.length ? todos.length + ' 件 · 按截止时间排序' : ''}><span class="sm mut">标有「对外」的操作需确认后发送或公开</span><//>
           ${todos.length ? todos.map((t, i) => html`<${TodoCard} key=${t.key} t=${t} i=${i} />`) : html`<div class="card"><div class="empty"><i><${Ic} n="check" c="l" /></i><b>都处理完了</b><span>有新的事助手会放到这里。</span></div></div>`}
           ${later.length ? html`<p class="mt16"><${Lnk} on=${() => setShowLater(!showLater)}>${showLater ? '收起' : '查看稍后事项'}<//> <span class="sm mut">${later.length} 件</span></p>${showLater ? later.map(t => html`<div class="card pad-s row mt8"><div class="grow"><small class="mut sm">${t.small}</small><p class="b">${t.title}</p></div><${Btn} s="s" on=${() => A.snooze(t.key, false)}>放回待办<//></div>`) : null}` : null}
         </section>
         <aside>
           <${Hd} t="这一周" sub=${JP.fmt.md(L.week(0)[0]) + '到 ' + JP.fmt.md(L.week(0)[6])}><${Lnk} go="/s/iv">查看日程<//><//>
           <div class="card pad-s"><${WeekGrid} />${next.length ? html`<hr class="hr" /><p class="sm ink2">下周：${next.map(e => JP.fmt.wd(e.at) + ' ' + e.t).join('，')}</p>` : null}</div>
-          <${Hd} t="助手今天做了什么" sub=${s.auto.paused ? '自动处理已暂停' : ''} />
+          <${Hd} t="助手动态" sub=${s.auto.paused ? '自动处理已暂停' : ''} />
           <div class="card pad-s">${logs.length ? html`<ol class="acts-log">${logs.map(x => html`<li class=${x.k || ''}><time>${JP.fmt.hm(x.at)}</time><p onClick=${() => x.go && JP.go(x.go)} style=${x.go ? 'cursor:pointer' : ''}>${x.k === 'you' ? html`<b>轮到你</b>` : x.k === 'halt' ? html`<b>未完成</b>` : null}${x.t}</p></li>`)}</ol>` : html`<p class="mut sm">今天还没有记录。</p>`}</div>
           <${Hd} t="职位" sub=${'今天新增 ' + L.jobsOpen().filter(v => v.isNew).length + ' 个'}><${Lnk} go="/s/jobs">查看职位<//><//>
           <div class="card pad-s"><div class="funnel"><div><small>在招</small><b>${L.jobsOpen().length}</b></div><${Ic} n="arrow-right" /><div><small>满足硬性条件</small><b>${L.jobsPass().length}</b></div><${Ic} n="arrow-right" /><div class="last"><small>推荐</small><b>${rec.length}</b></div></div>

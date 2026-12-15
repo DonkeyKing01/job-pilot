@@ -226,16 +226,16 @@
     & .main[data-page="s/resume"] .card.act .row.mt12 {margin-top:19px}
     & .main[data-page="s/resume"] .card.act .tag.plain {background:#EFF3ED}
 
-    /* 首页、成长与面试。首要任务有明确重心，周历和证据卡保留细线。 */
+    /* 首页、成长与面试 */
     & .main .hero {
-      padding:30px 34px 32px;border:1px solid var(--ink);background:var(--mint);
-      border-radius:21px;box-shadow:3px 4px 0 var(--ink);margin-bottom:30px;align-items:center;
+      grid-template-columns:1fr auto minmax(300px,356px);gap:20px;align-items:center;
+      margin-bottom:24px;
     }
-    & .main .hero h1 {font-size:clamp(39px,3.5vw,50px);line-height:1.28}
-    & .main .hero h1 mark {background:linear-gradient(transparent 60%,var(--lemon) 60% 91%,transparent 91%)}
-    & .main .hero .ask {--jp-outline:var(--jp-button)}
-    & .main .hero .sug button {background:#FFFFFFA6;border-color:transparent;color:var(--ink)}
-    & .main .hero .sug button:hover {background:white;border-color:var(--jp-rule)}
+    & .main .hero h1 {margin:0;font-size:40px;line-height:1.25;white-space:nowrap}
+    & .main .hero .ask {height:44px;border-radius:13px}
+    & .main .hero .sug {gap:8px;margin:0}
+    & .main .hero .sug button {height:32px;padding-inline:12px;background:white;border:1px solid var(--hair);color:var(--ink)}
+    & .main .hero .sug button:hover {background:var(--mint-2);border-color:var(--jp-rule)}
     & .main .lane {border-radius:15px}
     & .main .lane.you {--jp-outline:#DDCF83}
     & .main .lane .beads {margin-block:4px}
@@ -294,7 +294,7 @@
       & .seeker-bar .jp-brand {font-size:30px}
       & .main > .page {padding-top:24px}
       & .main > .page > .page-in > .ph {margin-bottom:16px}
-      & .main > .page > .page-in > .ph h1 {font-size:36px}
+      & .main > .page > .page-in > .ph h1, & .main .hero h1 {font-size:36px}
       & .main .import-banner {min-height:122px;margin-top:14px;padding-block:19px}
       & .main .import-banner>.ic {margin-top:9px}
       & .wf-canvas {padding-block:10px;gap:10px}
@@ -304,7 +304,8 @@
       & .wf-hero-ask .cf-in-row {padding-block:8px}
       & .practice-inner {padding-block:14px}
     }
-    & .asst+.main .hero {grid-template-columns:1fr;gap:18px}
+    & .asst+.main .hero {grid-template-columns:1fr minmax(300px,356px);gap:12px}
+    & .asst+.main .hero .sug {grid-area:2/1/3/-1}
     & .asst+.main .import-banner {padding:21px 25px;background-image:none;min-height:112px}
     & .asst+.main .page {padding-inline:24px}
     & .asst+.main .card.pad-s {padding:14px 16px}
