@@ -169,7 +169,7 @@
     };
     return html`<${Page}>
       <${PageHead} title="成长" sub=${SUB[tab]} />
-      <${Tabs} v=${tab} on=${k => JP.go('/s/grow' + (k === 'cap' ? '' : '?tab=' + k), true)} items=${[{ k: 'cap', t: '专业能力画像' }, { k: 'trend', t: '成长趋势' }, { k: 'dev', t: '发展规划' }]} />
+      <${Tabs} v=${tab} on=${k => JP.go('/s/grow' + (k === 'cap' ? '' : '?tab=' + k), true)} items=${[{ k: 'cap', t: '专业能力画像' }, { k: 'dev', t: '发展规划' }, { k: 'trend', t: '成长趋势' }]} />
       ${tab === 'cap' ? html`<${CapBoard} />` : tab === 'trend' ? html`<${Trend} key=${(q.dim || '') + '|' + (q.cap || '')} q=${q} />` : html`<${Dev} />`}
     <//>`;
   };
