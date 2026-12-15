@@ -1,25 +1,27 @@
+JP.setView('classic');
 // 抓一组中间状态的截图：面试对话、报告、弹窗、抽屉、菜单、助手对话、企业端各角色。
-const S = () => JP.S, L = JP.L, A = JP.A, out = [];
-const ask = async text => { JP.openAsst(); await T.sleep(120); await T.type('.asst .ask textarea', text); T.q('.asst .send').click(); await T.sleep(200); await T.idle(); };
+const L = JP.L, out = [];
 const shot = async n => { await T.sleep(250); await T.shot(n); out.push(n); };
 
 await T.as('seeker', '/s/apps/a9/resume');
-await ask('帮我找这句话的材料');
+await T.click('查找材料'); await T.idle();
 await shot('01_resume_asst_found');
-await T.click('用这份材料'); await T.sleep(400);
+await T.click('关联材料'); await T.sleep(400);
 await shot('02_resume_asst_fix');
-await T.click('按材料改'); await T.sleep(300);
-await T.click('版本记录'); await shot('03_versions_drawer'); JP.closeAll();
-T.q('.rs-b .ev.ok').click(); await T.sleep(300); await shot('04_src_drawer'); JP.closeAll();
-await T.go('/s/apps/a9'); await shot('05_ws_overview_stale');
-await T.go('/s/apps/a9/resume'); await T.click('全部采纳'); await T.click('定稿'); await shot('06_lock_confirm');
-await T.click('定稿', T.q('.modal')); await T.sleep(400); await shot('07_submit_ready');
-await T.click('预览对方看到的样子'); await shot('08_preview_modal'); JP.closeAll();
+await T.click('采纳修改'); await T.sleep(300);
+T.q('.ad-materials summary').click(); await shot('03_resume_materials');
+await T.go('/s/resume/exp/p1');
+const claim = T.qa('.says li').find(x => x.textContent.includes(L.claim('c13').c.text));
+claim.querySelector('.srcl').click(); await shot('04_evidence_source');
+await T.go('/s/apps/a9/match'); await shot('05_match_updated');
+await T.click('核对简历', T.q('.ad-result')); await shot('06_resume_ready');
+await T.click('确认定稿', T.q('.ad-result')); await T.sleep(400); await shot('07_submit_ready');
+await T.click('预览企业视角'); await shot('08_preview_modal'); JP.closeAll();
 await T.click('确认投递'); await shot('09_submit_confirm'); await T.click('确认投递', T.q('.modal')); await T.sleep(400);
 await shot('10_submitted'); await T.go('/s/apps/a9'); await shot('11_ws_overview_sent');
 
 // 模拟面试间
-await T.go('/s/apps/a3/prep'); await T.click('开始');
+await T.go('/s/apps/a3/prep'); await T.click('开始练习');
 const mid = location.hash.split('/').pop();
 await T.click('进入面试'); await shot('12_mock_q1');
 const submitMock = async (beforeSubmit) => {
@@ -35,9 +37,9 @@ let g = 0; while (!JP.IV.mock(mid).done && g++ < 30) await submitMock();
 await shot('15_mock_report');
 
 // 首页的菜单、职位页、入口
-await T.go('/s/home'); T.q('.rail .who').click(); await shot('16_account_menu'); JP.closeAll();
+await T.go('/s/home'); T.q('button[aria-label="切换账号"]').click(); await shot('16_account_menu'); JP.closeAll();
 await T.go('/s/resume/exp/p1'); await shot('17a_exp_after_evidence');
-await T.go('/s/resume/exp/i1'); await T.click('补材料'); await shot('17_evidence_modal'); JP.closeAll();
+await T.go('/s/resume/exp/i1'); await T.click('补充材料'); await shot('17_evidence_modal'); JP.closeAll();
 await T.go('/s/resume/import/b1'); await shot('18_import');
 await T.go('/s/iv/formal/a9'); await shot('19_formal_none');
 

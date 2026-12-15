@@ -5,6 +5,10 @@
   const { Ic, Btn, Lnk, Tag, Ev, Stamp, Empty, Sw, Input, Chk, Lv } = UI;
 
   /* ── 1. 两级工作流拓扑：5 个水平主节点 + 各主节点下 2-3 个清晰子节点 ──── */
+  const resumeTarget = () => {
+    const apps = JP.S.apps.filter(a => a.st === 'prep' && L.resume(a.resume));
+    return apps.find(a => !L.resume(a.resume).locked) || apps[0];
+  };
   const seekerStages = () => {
     const s = JP.S;
     const todoExp = s.exps.find(e => e.claims.some(c => !c.ok));
@@ -19,10 +23,10 @@
     const staleMatch = s.apps.filter(a => a.st !== 'end' && L.wsStale(a)).length;
 
     const prepApps = s.apps.filter(a => a.st === 'prep');
-    const pendApp = prepApps.find(a => { const r = L.resume(a.resume); return r && (!r.locked || r.pending.length); }) || L.app('a9');
+    const pendApp = resumeTarget();
     const pendR = pendApp ? L.resume(pendApp.resume) : null;
-    const c13Fix = (L.claim('c13') && L.claim('c13').c.fix) ? 1 : 0;
-    const pendEdits = JP.sum(prepApps, a => { const r = L.resume(a.resume); return r && !r.locked ? r.pending.length : 0; }) + c13Fix;
+    const fixes = JP.sum(s.exps, e => e.claims.filter(c => c.fix).length);
+    const pendEdits = JP.sum(prepApps, a => { const r = L.resume(a.resume); return r && !r.locked ? r.pending.length : 0; }) + fixes;
     const unlockedCount = prepApps.filter(a => { const r = L.resume(a.resume); return r && !r.locked && !r.pending.length; }).length;
 
     const clashN = L.clashes().length;
@@ -74,10 +78,10 @@
       },
       {
         k: 'st_iv', step: '05', t: '面试与 Offer', ic: 'scales',
-        go: offers.length ? '/s/apps?tab=offers' : '/s/iv?tab=mock',
+        go: offers.length ? '/s/apps/offers' : '/s/iv?tab=mock',
         subs: [
           { k: 'mock', t: '模拟面试', ic: 'chats-circle', n: fbUnread, hint: '可开练', go: '/s/iv?tab=mock' },
-          { k: 'offer', t: 'Offer 决策', ic: 'scales', n: offerTodo, hint: offers.length ? offers.length + '个' : '暂无', go: '/s/apps?tab=offers' },
+          { k: 'offer', t: 'Offer 决策', ic: 'scales', n: offerTodo, hint: offers.length ? offers.length + '个' : '暂无', go: '/s/apps/offers' },
           { k: 'grow', t: '复盘成长', ic: 'plant', n: 0, hint: openTasks ? openTasks + '项' : '已清', go: '/s/grow' }
         ]
       }
@@ -150,7 +154,8 @@
   const titleOfRoute = p => {
     if (!p) return '详情视图';
     if (p.includes('/s/apps/offers') || p.includes('tab=offers')) return 'Offer 对比与决策';
-    if (p.includes('/resume')) return p.includes('/s/apps/') ? '定制简历编辑器' : '经历与档案';
+    if (p.includes('/s/resume/import/')) return '编辑分组';
+    if (p.includes('/resume')) return p.includes('/s/apps/') ? '定制简历' : '经历与档案';
     if (p.includes('/match')) return '任职要求匹配分析';
     if (p.includes('/submit')) return '投递确认';
     if (p.includes('/s/jobs')) return '岗位筛选与详情';
@@ -204,10 +209,11 @@
   const parseJobFilter = (text, base) => {
     const p = Object.assign({ noBigSmall: L.prefOn('wk'), city: '', onlyNew: false, payMin: 0 }, base || {});
     if (/重置|全部|清除/.test(text)) return { noBigSmall: false, city: '', onlyNew: false, payMin: 0 };
-    if (/大小周/.test(text)) p.noBigSmall = true;
-    const cm = /(上海|杭州|苏州|南京|北京|深圳|广州|成都|武汉)/.exec(text);
-    if (cm) p.city = cm[1];
-    if (/新增|今天/.test(text)) p.onlyNew = true;
+    if (/大小周/.test(text)) p.noBigSmall = !/取消排除/.test(text);
+    const city = JP.S.profile.want.cities.find(c => text.includes(c)) || text.match(/上海|杭州|苏州|南京|北京|深圳|广州|成都|武汉/)?.[0];
+    if (/不限城市/.test(text)) p.city = '';
+    else if (city) p.city = city;
+    if (/新增|今天/.test(text)) p.onlyNew = !/取消/.test(text);
     const pm = /(\d{2})\s*万/.exec(text);
     if (pm) p.payMin = +pm[1];
     return p;
@@ -293,8 +299,9 @@
       else if (/邮件|核实|拓扑/.test(text)) kind = 'mail';
       else if (/授权|查看申请|栖云|公开|对外/.test(text)) kind = 'privacy';
       else if (/offer|延期|砺石|星栈/i.test(text)) kind = 'offer';
+      else if (/编辑分组|整理材料|补材料|补充材料|导入证据/.test(text)) kind = 'assets';
       else if (/简历|定稿|澄明|采纳|校准/.test(text)) kind = 'resume';
-      else if (/课程材料|上传|仓库|github|压测|补材料|找材料/i.test(text)) kind = 'assets';
+      else if (/材料|素材|分组|上传|仓库|github|压测/i.test(text)) kind = 'assets';
       else if (/经历|确认|提取/.test(text)) kind = 'exps';
       else if (/资料|意向|偏好|软条件/.test(text)) kind = 'profile';
       else if (/匹配/.test(text)) kind = 'match';
@@ -315,14 +322,19 @@
       }
     }
 
+    const target = appHit || L.app(activeCtx?.appId) || resumeTarget();
+    if (['resume', 'resume_follow', 'match'].includes(kind) && (!target || !L.resume(target.resume))) {
+      return { steps: [], finish: () => ({ drawerPath: '/s/apps', reply: '请在投递页选择要处理的岗位和简历。' }) };
+    }
     if (kind === 'resume_follow') {
-      const a = L.app((activeCtx && activeCtx.appId) || 'a9');
+      const a = target;
       const doFix = /校准|按材料|按实测/.test(text), doAcc = /采纳/.test(text), doLock = /定稿/.test(text);
       const steps = [];
-      if (doFix) steps.push({ k: 'exps', run: () => { const c = L.claim('c13'); if (c && c.c.fix) { A.claimFix('c13', true); return '已按 wrk 压测实测数据更新 P99 描述（212.7ms -> 131.2ms）'; } return '压测描述已是最新实测数据'; } });
+      if (doFix) steps.push({ k: 'exps', run: () => { const fixes = resumeFixes(L.resume(a.resume)); if (fixes.length === 1) { A.claimFix(fixes[0].id, true); return '已按材料更新经历描述'; } return fixes.length ? '有多条修改建议，请逐条确认' : '当前简历暂无待核对的材料数据'; } });
       steps.push({ k: doLock ? 'lock' : 'resume', run: () => {
         const r = L.resume(a.resume);
         if (doAcc && r.pending.length) { const n = r.pending.length; A.rAcceptAll(r.id); return '已采纳第 ' + r.n + ' 版的全部 ' + n + ' 处修改建议'; }
+        if (doLock && r.pending.length) return '请先处理待确认的修改再定稿';
         if (doLock && !r.locked) { A.rLock(r.id); return '第 ' + r.n + ' 版已定稿锁定，可直接确认投递'; }
         return '已同步最新定制简历状态';
       } });
@@ -332,16 +344,16 @@
       };
     }
     if (kind === 'schedule') return {
-      steps: [{ k: 'schedule', run: () => { const c = L.clashes(); return c.length ? '检测到周五两场面试仅隔 ' + c[0].gap + ' 分钟，已起草改期邮件' : '核对本周日历，无时间冲突'; } }],
-      finish: () => { const c = L.clashes(); return { widget: 'calendar', drawerPath: '/s/iv', ctx: { widget: 'calendar' }, reply: c.length ? '周五禾木智能二面（线上）与朗域信息 HR 面（张江线下）仅隔 ' + c[0].gap + ' 分钟。改期邮件已起草好，请确认后发送。' : '未来 7 天日程顺畅，没有冲突。' }; }
+      steps: [{ k: 'schedule', run: () => { const c = L.clashes(); return c.length ? '检测到两场面试仅隔 ' + c[0].gap + ' 分钟，已起草改期邮件' : '核对本周日历，无时间冲突'; } }],
+      finish: () => { const c = L.clashes(); return { widget: 'calendar', drawerPath: '/s/iv', ctx: { widget: 'calendar' }, reply: c.length ? JP.fmt.day(c[0].a.at) + '的' + c[0].a.t + '与' + c[0].b.t + '仅隔 ' + c[0].gap + ' 分钟。改期邮件已起草好，请确认后发送。' : '未来 7 天日程顺畅，没有冲突。' }; }
     };
     if (kind === 'mail') return {
       steps: [{ k: 'apply', run: () => { const chk = s.apps.filter(a => a.st === 'check' && a.mail); return chk.length ? '识别到 ' + chk[0].mail.from + ' 发件域名与历史记录不一致' : '邮箱招聘通知均已核实'; } }],
-      finish: () => { const chk = s.apps.filter(a => a.st === 'check' && a.mail); return { widget: 'mail', drawerPath: chk.length ? '/s/apps/' + chk[0].id : '/s/msg', ctx: { widget: 'mail' }, reply: chk.length ? '检测到一封发件域名异常的进展通知，请确认是否记为未通过。' : '所有异常通知邮件均已处理完毕。' }; }
+      finish: () => { const chk = s.apps.filter(a => a.st === 'check' && a.mail); return { widget: 'mail', drawerPath: chk.length ? '/s/apps/' + chk[0].id : '/s/msg', ctx: { widget: 'mail' }, reply: chk.length ? '有 ' + chk.length + ' 封发件地址异常的通知，请核实邮件内容后选择处理方式。' : '所有异常通知邮件均已处理完毕。' }; }
     };
     if (kind === 'privacy') return {
       steps: [{ k: 'privacy', run: () => '读取 L' + s.vis.level + ' 公开设置与 ' + s.vis.reqs.filter(q => q.st === 'open').length + ' 条企业查看申请' }],
-      finish: () => { const open = s.vis.reqs.filter(q => q.st === 'open'); return { widget: 'privacy', drawerPath: '/s/resume?tab=open', ctx: { widget: 'privacy' }, reply: open.length ? open[0].co + ' 申请查看项目完整材料（默认 7 天有效），请在下方审批。' : '暂无待审批的企业查看申请，下方可调整 L1-L3 公开范围。' }; }
+      finish: () => { const open = s.vis.reqs.filter(q => q.st === 'open'); return { widget: 'privacy', drawerPath: '/s/resume?tab=open', ctx: { widget: 'privacy' }, reply: open.length ? open[0].co + ' 申请查看项目完整材料，授权期限为 ' + open[0].days + ' 天，请在下方审批。' : '暂无待审批的企业查看申请，下方可调整 L1-L3 公开范围。' }; }
     };
     if (kind === 'profile') return {
       steps: [
@@ -351,14 +363,14 @@
       finish: () => ({ widget: 'exp', params: { tab: 'want' }, drawerPath: '/s/resume?tab=me', ctx: { widget: 'exp' }, reply: '已加载你的求职意向（当前符合硬条件 ' + L.jobsPass().length + ' 个岗位），下方可直接增改意向城市与软条件。' })
     };
     if (kind === 'assets' || kind === 'exps') {
-      const autoSplit = /整理|拆/.test(text) && s.inbox.some(b => b.id === 'b1' && b.st === 'new');
-      const autoRepo = /仓库|压测|补材料/.test(text) && ((L.exp('p1') || {}).repo || {}).more && L.exp('p1').repo.more.length > 0;
+      const batches = s.inbox.filter(b => b.st === 'new');
+      const batch = kind === 'assets' && (batches.find(b => text.includes(b.name)) || (/分组|整理|上传|课程材料/.test(text) && batches[0]));
       return {
         steps: [
-          { k: 'assets', run: () => { if (autoSplit) { A.organize('b1', true); return '已将研一课程材料（9 个文件）拆解为 2 段课程项目经历'; } if (autoRepo) { const f = L.exp('p1').repo.more[0]; A.evidenceFromRepo('c13', f.id); return '已导入代码仓库压测文件 ' + f.name; } return '扫描到 ' + s.inbox.filter(b => b.st === 'new').length + ' 批待整理材料与 ' + (((L.exp('p1') || {}).repo || {}).more || []).length + ' 份未导入仓库文件'; } },
+          { k: 'assets', run: () => '找到 ' + batches.length + ' 批待整理材料与 ' + JP.sum(s.exps, e => e.repo?.more?.length || 0) + ' 份待导入的仓库文件' },
           { k: 'exps', run: () => '当前还有 ' + JP.sum(s.exps, e => e.claims.filter(c => !c.ok).length) + ' 条经历描述待确认' }
         ],
-        finish: () => ({ widget: 'exp', params: { tab: 'todo' }, drawerPath: '/s/resume?tab=exp', ctx: { widget: 'exp' }, reply: (autoSplit ? '已将课程材料拆解成两段项目经历。' : autoRepo ? '已自动导入仓库压测文件并关联证据。' : '') + '下方可逐条确认新提取的经历描述或继续整理素材。' })
+        finish: () => ({ widget: 'exp', params: { tab: 'todo' }, drawerPath: batch ? '/s/resume/import/' + batch.id : '/s/resume?tab=exp', ctx: { widget: 'exp' }, reply: batch ? '请在「' + batch.name + '」中编辑分组，确认后再收录为项目经历。' : '可以在下方核对经历描述和待整理的材料。' })
       };
     }
     if (kind === 'filter') {
@@ -370,27 +382,26 @@
           { k: 'filter', run: () => '按「' + jobLabelOf(params) + '」从 ' + L.jobsOpen().length + ' 个在招岗位筛出 ' + runJobFilter(params).length + ' 个' },
           { k: 'match', run: () => '结合 ' + L.myClaims().length + ' 条已确认经历证据完成排序' }
         ],
-        finish: () => { const rows = runJobFilter(params), lbl = jobLabelOf(params); return { widget: 'jobs', params, drawerPath: '/s/jobs', ctx: { widget: 'jobs', jobParams: params }, reply: '按「' + lbl + '」筛出 ' + rows.length + ' 个符合硬条件的岗位，排在前三的是 ' + rows.slice(0, 3).map(v => L.co(v.job.co).name).join('、') + '。你可以继续追问「只看杭州」「年薪 35 万以上」或直接点选下方条件。' }; }
+        finish: () => { const rows = runJobFilter(params), lbl = jobLabelOf(params); return { widget: 'jobs', params, drawerPath: '/s/jobs', ctx: { widget: 'jobs', jobParams: params }, reply: '按「' + lbl + '」筛出 ' + rows.length + ' 个符合硬条件的岗位。可继续调整城市、薪资或工作制。' }; }
       };
     }
     if (kind === 'match') return {
       steps: [
         { k: 'exps', run: () => '汇总 ' + L.myClaims().length + ' 条已确认经历证据' },
-        { k: 'match', run: () => { const a = appHit || L.app('a9'), sum = L.matchSum(L.matchOf(L.job(a.jobId), L.myClaims())); return L.co(a.co).name + '：' + sum.ok + ' 条有材料，' + sum.self + ' 条仅本人描述，' + sum.check + ' 条待面试核实'; } }
+        { k: 'match', run: () => { const a = target, sum = L.matchSum(L.matchOf(L.job(a.jobId), L.myClaims())); return L.co(a.co).name + '：' + sum.ok + ' 条有材料，' + sum.self + ' 条仅本人描述，' + sum.check + ' 条待面试核实'; } }
       ],
-      finish: () => { const a = appHit || L.app('a9'); return { widget: 'resume', params: { appId: a.id }, drawerPath: '/s/apps/' + a.id + '/match', ctx: { widget: 'resume', appId: a.id }, reply: '已完成' + L.co(a.co).name + '的任职要求逐条对照，下方可直接处理对应定制简历修改。' }; }
+      finish: () => { const a = target; return { widget: 'resume', params: { appId: a.id }, drawerPath: '/s/apps/' + a.id + '/match', ctx: { widget: 'resume', appId: a.id }, reply: '已完成' + L.co(a.co).name + '的任职要求逐条对照，下方可直接处理对应定制简历修改。' }; }
     };
     if (kind === 'resume') {
-      const a = appHit || L.app((activeCtx && activeCtx.appId) || 'a9');
-      const importRepo = /补材料|压测|仓库/.test(text) && ((L.exp('p1') || {}).repo || {}).more && L.exp('p1').repo.more.length > 0;
+      const a = target;
       return {
         steps: [
-          { k: 'assets', run: () => { if (importRepo) { const f = L.exp('p1').repo.more[0]; A.evidenceFromRepo('c13', f.id); return '已从代码仓库导入压测报告 ' + f.name; } return '检查代码仓库与项目附件材料'; } },
-          { k: 'exps', run: () => { const c13 = L.claim('c13'); return c13 && c13.c.fix ? '关联性能优化证据，检测到压测实测数字与原描述略有出入' : '核对项目经历证据状态'; } },
+          { k: 'assets', run: () => '检查代码仓库与项目附件材料' },
+          { k: 'exps', run: () => { return resumeFixes(L.resume(a.resume)).length ? '有材料数据与简历描述存在差异，请核对' : '核对项目经历证据状态'; } },
           { k: 'match', run: () => { const sum = L.matchSum(L.matchOf(L.job(a.jobId), L.myClaims())); return '重算' + L.co(a.co).name + '匹配度：' + sum.ok + ' 条有材料证明'; } },
-          { k: 'resume', run: () => { const r = L.resume(a.resume); if (/全部采纳|采纳/.test(text) && r.pending.length) A.rAcceptAll(r.id); else if (/定稿/.test(text) && !r.locked) A.rLock(r.id); const rn = L.resume(a.resume); return rn.locked ? '第 ' + rn.n + ' 版已定稿锁定' : '汇总第 ' + rn.n + ' 版 ' + rn.pending.length + ' 处待确认改动'; } }
+          { k: 'resume', run: () => { const r = L.resume(a.resume); if (/全部采纳|采纳/.test(text) && r.pending.length) A.rAcceptAll(r.id); else if (/定稿/.test(text) && !r.locked && !r.pending.length) A.rLock(r.id); const rn = L.resume(a.resume); return rn.locked ? '第 ' + rn.n + ' 版已定稿锁定' : '汇总第 ' + rn.n + ' 版 ' + rn.pending.length + ' 处待确认改动'; } }
         ],
-        finish: () => { const rNow = L.resume(a.resume), c13 = L.claim('c13'); return { widget: 'resume', params: { appId: a.id }, drawerPath: '/s/apps/' + a.id + '/resume', ctx: { widget: 'resume', appId: a.id }, reply: (importRepo ? '已从代码仓库导入压测报告补齐性能优化证据' + (c13 && c13.c.fix ? '（检测到实测数字可校准）' : '') + '。' : '') + L.co(a.co).name + '定制简历第 ' + rNow.n + ' 版已就绪，可直接回复「全部采纳」「定稿」或在下方点击操作。' }; }
+        finish: () => { const rNow = L.resume(a.resume); return { widget: 'resume', params: { appId: a.id }, drawerPath: '/s/apps/' + a.id + '/resume', ctx: { widget: 'resume', appId: a.id }, reply: L.co(a.co).name + '定制简历第 ' + rNow.n + ' 版已就绪。' + (rNow.locked ? '可查看已定稿的简历。' : rNow.pending.length ? '请逐项核对修改建议。' : '可查看完整简历并确认定稿。') }; }
       };
     }
     if (kind === 'offer') return {
@@ -398,11 +409,11 @@
         { k: 'apply', run: () => '读取已进入 Offer 阶段的 ' + s.apps.filter(a => a.st === 'offer').length + ' 条投递' },
         { k: 'offer', run: () => '比对年薪、签字费、公积金与未确认条款' }
       ],
-      finish: () => ({ widget: 'offers', drawerPath: '/s/apps?tab=offers', ctx: { widget: 'offers' }, reply: '手头共 2 个 Offer：砺石科技 12 月 10 日前答复，星栈软件口头 Offer 仍有 5 项未确认，下方可直接起草延期或询问邮件。' })
+      finish: () => ({ widget: 'offers', drawerPath: '/s/apps/offers', ctx: { widget: 'offers' }, reply: '你有 ' + s.apps.filter(a => L.offerOpen(a)).length + ' 个 Offer 待答复，可在下方核对条款和截止日期。' })
     };
     if (kind === 'mock') {
-      const up = s.apps.filter(a => a.ev && !a.ev.done && JP.D(a.ev.at) > JP.now()).sort((a, b) => (a.ev.at < b.ev.at ? -1 : 1));
-      const a = appHit || up[0] || L.app('a3');
+      const a = appHit || JP.nextInterview();
+      if (!a) return { steps: [], finish: () => ({ drawerPath: '/s/iv?tab=mock', reply: '暂无即将开始的面试。可以在模拟面试页选择岗位练习。' }) };
       const wantIntro = /自我介绍/.test(text);
       return {
         steps: [
@@ -503,7 +514,7 @@
       if (!ask) return null;
       return html`<div class="wf-dr-alert">
         <div class="row g8"><${Tag} c="lemon">偏好建议<//><span class="sm grow">是否记住偏好「<b>${ask.t}</b>」（${ask.from}）？</span>
-          <${Btn} s="xs" k="p" on=${() => { A.prefSet(ask.id, 'on'); onPulse('filter'); JP.toast('已记住偏好'); }}>记住<//>
+          <${Btn} s="xs" k="p" on=${() => { A.prefSet(ask.id, 'on'); onPulse('filter'); JP.toast('已记住偏好'); }}>保存偏好<//>
           <${Btn} s="xs" on=${() => { A.prefSet(ask.id, 'del'); onPulse('filter'); }}>忽略<//>
         </div>
       </div>`;
@@ -527,11 +538,18 @@
       <div class="cf-card-h"><${Tag} c="lemon">模拟面试<//><b>${L.jobName(job)}</b><span class="sm mut">${progress}</span><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer(m.done ? '/s/iv/report/' + mid : '/s/iv/mock/' + mid)}>全屏面试室</button></div>
       <div class="cf-mock-log">${entries.map((x, i) => html`<div key=${i} class=${cls('cf-ml', x.who === 'me' ? 'me' : 'ai')}><span class="sm mut">${x.who === 'me' ? '你的回答' : '面试官'}</span><p>${x.t}</p></div>`)}</div>
       ${m.done ? html`<div class="cf-card-f"><${Tag} c="mint">讲清 ${sum.good} 题<//>${sum.weak + sum.miss ? html`<${Tag} c="coral">待加强 ${sum.weak + sum.miss} 题<//>` : null}${sum.unanswered ? html`<${Tag} c="plain">未作答 ${sum.unanswered} 题<//>` : null}<span class="sp"></span><${Btn} s="xs" k="p" on=${() => onOpenDrawer('/s/iv/report/' + mid)}>查看完整报告<//></div>`
-        : html`<div class="cf-mock-in"><input type="text" class="inp s" placeholder="输入回答，按 Tab 填入示例回答，Enter 提交" value=${ans} onInput=${e => setAns(e.target.value)} onKeyDown=${e => { if (e.key === 'Tab') { e.preventDefault(); fillDemo(); } else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } }} /><${Btn} s="xs" on=${fillDemo}>示例回答<//><${Btn} s="xs" k="p" dis=${!ans.trim()} on=${send}>回答<//></div>`}
+        : html`<div class="cf-mock-in"><input type="text" class="inp s" placeholder="输入回答，按 Enter 提交" value=${ans} onInput=${e => setAns(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } }} /><${Btn} s="xs" dis=${!!ans.trim()} on=${fillDemo}>填入示例<//><${Btn} s="xs" k="p" dis=${!ans.trim()} on=${send}>回答<//></div>`}
     </div>`;
   };
 
-  /* ── 8. 业务操作卡片（包含 c13.fix 校准、审批闸口与子节点脉冲回写） ──── */
+  // 只在当前简历中处理实际引用的描述。
+  const resumeFixes = r => {
+    if (!r || r.locked) return [];
+    const ids = new Set([...r.items.flatMap(it => it.bullets.map(b => b.c)), ...r.pending.map(p => p.c)]);
+    return [...ids].filter(Boolean).map(id => L.claim(id)?.c).filter(c => c?.fix);
+  };
+
+  /* ── 8. 业务操作卡片 ──── */
   const ActionCard = ({ turn, onAsk, onOpenDrawer, onStartMock, onPulse }) => {
     const w = turn.widget, s = JP.S;
     const [subTab, setSubTab] = useState((turn.params && turn.params.tab) || 'todo');
@@ -546,12 +564,12 @@
     }
     if (w === 'calendar') {
       const list = L.clashes();
-      if (!list.length) return html`<div class="cf-ok"><${Ic} n="check-circle" c="s" /><span>改期邮件已发出，本周日程无冲突。</span></div>`;
+      if (!list.length) return html`<div class="cf-ok"><${Ic} n="check-circle" c="s" /><span>当前日程无冲突。</span></div>`;
       const c = list[0], a = L.app(c.b.appId);
-      const mail = JP.sp((a.contact || 'HR') + '您好：\n感谢安排' + JP.fmt.wd(c.b.at) + ' ' + JP.fmt.hm(c.b.at) + ' 的' + c.b.short + '。这个时间我前面还有别的安排，赶不到张江。请问能不能调整到下周一上午？给您添麻烦了。\n刘一航');
+      const mail = JP.sp((a.contact || 'HR') + '您好：\n感谢安排' + JP.fmt.wd(c.b.at) + ' ' + JP.fmt.hm(c.b.at) + ' 的' + c.b.short + '。当天有其他安排，请问还有其他可选的面试时间吗？谢谢。\n' + s.profile.name);
       return html`<div class="cf-card cf-gate-card"><div class="cf-card-h"><b>面试日程冲突 · 确认发送改期邮件</b><span class="sp"></span><${Stamp} out=${true} /></div>
-        <div class="cf-card-b"><div class="q-2" style="margin-top:0"><div class="clash"><span class="slot"><time>${JP.fmt.hm(c.a.at)}</time>${c.a.t}<small>${c.a.where}，约 ${c.a.dur} 分钟</small></span><em>中间只有 ${c.gap} 分钟，赶不到张江</em><span class="slot"><time>${JP.fmt.hm(c.b.at)}</time>${c.b.t}<small>${c.b.where}</small></span></div><div class="box"><b class="sm">改期邮件草稿（发给${c.b.co} ${a.contact || 'HR'}）</b><p class="mail mt6">${mail}</p></div></div></div>
-        <div class="cf-card-f"><${Btn} s="s" k="p" on=${() => { A.clashSend(a.id, mail); onPulse('schedule'); JP.toast('改期邮件已发出'); }}>确认发送邮件<//>${UI.MailModal ? html`<${Btn} s="s" on=${() => JP.modal(UI.MailModal, { title: '编辑改期邮件', to: c.b.co, text: mail, on: x => { A.clashSend(a.id, x); onPulse('schedule'); JP.toast('改期邮件已发出'); } })}>改邮件<//>` : null}</div></div>`;
+        <div class="cf-card-b"><div class="q-2" style="margin-top:0"><div class="clash"><span class="slot"><time>${JP.fmt.hm(c.a.at)}</time>${c.a.t}<small>${c.a.where}，约 ${c.a.dur} 分钟</small></span><em>中间只有 ${c.gap} 分钟</em><span class="slot"><time>${JP.fmt.hm(c.b.at)}</time>${c.b.t}<small>${c.b.where}</small></span></div><div class="box"><b class="sm">改期邮件草稿（发给${c.b.co} ${a.contact || 'HR'}）</b><p class="mail mt6">${mail}</p></div></div></div>
+        <div class="cf-card-f"><${Btn} s="s" k="p" on=${() => { A.clashSend(a.id, mail); onPulse('schedule'); JP.toast('改期邮件已发出'); }}>确认发送邮件<//>${UI.MailModal ? html`<${Btn} s="s" on=${() => JP.modal(UI.MailModal, { title: '编辑改期邮件', to: c.b.co, text: mail, on: x => { A.clashSend(a.id, x); onPulse('schedule'); JP.toast('改期邮件已发出'); } })}>编辑邮件<//>` : null}</div></div>`;
     }
     if (w === 'mail') {
       const chk = s.apps.filter(a => a.st === 'check' && a.mail);
@@ -559,43 +577,45 @@
       const a = chk[0];
       return html`<div class="cf-card"><div class="cf-card-h"><b>${L.co(a.co).name} · 异常域名邮件核实</b><span class="sp"></span><span class="mono sm mut">${a.mail.from}</span></div>
         <div class="cf-card-b"><div class="mail"><b>${a.mail.sub}</b>${'\n'}${a.mail.body}</div></div>
-        <div class="cf-card-f"><${Btn} s="s" k="p" on=${() => { A.verifyMail(a.id, true); onPulse('apply'); JP.toast('已记为未通过'); }}>确认未通过<//><${Btn} s="s" on=${() => { A.verifyMail(a.id, false); onPulse('apply'); JP.toast('已忽略继续等'); }}>忽略继续等<//></div></div>`;
+        <div class="cf-card-f"><${Btn} s="s" on=${() => { A.verifyMail(a.id, true); onPulse('apply'); JP.toast('已记为未通过'); }}>记为未通过<//><${Btn} s="s" on=${() => { A.verifyMail(a.id, false); onPulse('apply'); JP.toast('已标记为等待结果'); }}>继续等待<//></div></div>`;
     }
     if (w === 'privacy') {
       const v = s.vis, open = v.reqs.filter(q => q.st === 'open');
       return html`<div class="cf-card"><div class="cf-card-h"><b>对外展示与企业查看申请</b><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/resume?tab=open')}>完整设置</button></div>
         <div class="cf-card-b col g10"><div class="box row"><div class="grow"><b>允许企业搜到我</b><p class="sm mut">当前公开到 L${v.level}，完整材料需逐次审批</p></div><${Sw} on=${v.on} set=${x => { A.visSet({ on: x }); onPulse('privacy'); }} label="允许企业搜到我" /></div>
-          ${open.map(q => html`<div class="box" style="border-color:var(--ink)" key=${q.id}><div class="row"><b>${q.co} · 申请查看完整材料</b><span class="sp"></span><${Stamp} out=${true} /></div><p class="sm ink2 mt4">${q.who}：${q.why}</p><div class="row g6 mt8"><${Btn} s="xs" k="p" on=${() => { A.accessReply(q.id, true); onPulse('privacy'); JP.toast('已同意 7 天'); }}>同意 ${q.days} 天<//><${Btn} s="xs" on=${() => { A.accessReply(q.id, false); onPulse('privacy'); JP.toast('已拒绝'); }}>拒绝<//></div></div>`)}
+          ${open.map(q => html`<div class="box" style="border-color:var(--ink)" key=${q.id}><div class="row"><b>${q.co} · 申请查看完整材料</b><span class="sp"></span><${Stamp} out=${true} /></div><p class="sm ink2 mt4">${q.who}：${q.why}。同意后 ${q.days} 天内可查看材料，期间可收回授权。</p><div class="row g6 mt8"><${Btn} s="xs" k="p" on=${() => { A.accessReply(q.id, true); onPulse('privacy'); JP.toast('已同意，' + q.days + ' 天内有效'); }}>同意查看<//><${Btn} s="xs" on=${() => { A.accessReply(q.id, false); onPulse('privacy'); JP.toast('已拒绝'); }}>拒绝<//></div></div>`)}
           ${!open.length ? html`<div class="cf-ok"><${Ic} n="check-circle" c="s" /><span>暂无待审批查看申请。</span></div>` : null}</div></div>`;
     }
     if (w === 'exp') {
-      const p1 = L.exp('p1'), pend = p1 ? p1.claims.filter(c => !c.ok) : [], sure = pend.filter(c => !c.guess), inbox = s.inbox.filter(b => b.st === 'new'), repoMore = (p1 && p1.repo && p1.repo.more) || [], c13 = L.claim('c13');
+      const exp = s.exps.find(e => e.claims.some(c => !c.ok)), pend = exp ? exp.claims.filter(c => !c.ok) : [], sure = pend.filter(c => !c.guess), inbox = s.inbox.filter(b => b.st === 'new');
+      const fixes = s.exps.flatMap(e => e.claims.filter(c => c.fix));
+      const repoMore = s.exps.flatMap(e => (e.repo?.more || []).map(f => ({ e, f })));
       const wnt = s.profile.want, CITY = ['上海', '杭州', '苏州', '南京', '北京', '深圳'];
       return html`<div class="cf-card"><div class="cf-card-h"><div class="tabs hn-cv-tabs">
-          <button type="button" class=${subTab === 'todo' ? 'on' : ''} onClick=${() => setSubTab('todo')}>经历与素材 (${pend.length + inbox.length + repoMore.length})</button>
+          <button type="button" class=${subTab === 'todo' ? 'on' : ''} onClick=${() => setSubTab('todo')}>经历与素材</button>
           <button type="button" class=${subTab === 'want' ? 'on' : ''} onClick=${() => setSubTab('want')}>求职意向</button>
         </div><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/resume?tab=exp')}>展开完整档案</button></div>
         <div class="cf-card-b">
           ${subTab === 'todo' ? html`<div class="col g10">
-            ${c13 && c13.c.fix ? html`<div class="box row" style="background:var(--lemon-2)"><div class="grow"><b class="sm">压测数据校准建议</b><p class="sm ink2 mt4">${c13.c.fix.why} 建议改为：${c13.c.fix.text}</p></div><${Btn} s="xs" k="p" on=${() => { A.claimFix('c13', true); onPulse('exps'); JP.toast('已按压测报告校准'); }}>按材料校准<//></div>` : null}
-            ${pend.length ? html`<div class="box"><div class="row"><b class="sm">轻量限流网关 · ${pend.length} 条待确认</b><span class="sp"></span>${sure.length ? html`<${Btn} s="xs" k="p" on=${() => { A.claimsOkAll('p1'); onPulse('exps'); JP.toast('已确认前 ' + sure.length + ' 条'); }}>确认前 ${sure.length} 条<//>` : null}</div>
-              <ol class="says mt8">${pend.map(c => html`<li key=${c.id}><${Ev} s=${c.guess ? 'check' : c.ev} t=${c.guess ? '推断' : ''} /><div><p>${c.text}</p></div><div class="row g6"><${Btn} s="xs" k=${c.guess ? '' : 'p'} on=${() => { A.claimOk(c.id, true); onPulse('exps'); JP.toast('已确认'); }}>${c.guess ? '是我推动的' : '确认'}<//><${Btn} s="xs" on=${() => { A.claimOk(c.id, false); onPulse('exps'); JP.toast('已删掉'); }}>删掉<//></div></li>`)}</ol></div>` : null}
-            ${inbox.map(b => html`<div class="box row" key=${b.id}><${Ic} n="folders" c="m" /><div class="grow"><b>${b.name}</b><p class="sm mut">${b.files.length} 个文件待整理为项目经历</p></div><${Btn} s="xs" k="p" on=${() => { A.organize(b.id, true); onPulse('assets'); JP.toast('已拆成 2 段经历'); }}>拆成两段<//></div>`)}
-            ${repoMore.length ? html`<div class="box row"><${Ic} n="git-branch" c="m" /><div class="grow"><b class="mono sm">${repoMore[0].name}</b><p class="sm mut">代码仓库压测文件尚未导入</p></div><${Btn} s="xs" k="p" on=${() => { A.evidenceFromRepo('c13', repoMore[0].id); onPulse('assets'); JP.toast('已关联压测证据'); }}>导入证据<//></div>` : null}
-            ${!pend.length && !inbox.length && !repoMore.length && !(c13 && c13.c.fix) ? html`<div class="cf-ok"><${Ic} n="check-circle" c="s" /><span>所有经历、课程材料与仓库证据均已整理完成。</span></div>` : null}
+            ${fixes.map(c => html`<div class="box row" key=${c.id} style="background:var(--lemon-2)"><div class="grow"><b class="sm">描述修改建议</b><p class="sm ink2 mt4">${c.fix.why} 建议改为：${c.fix.text}</p></div><${Btn} s="xs" k="p" on=${() => { A.claimFix(c.id, true); onPulse('exps'); JP.toast('已更新描述'); }}>采纳修改<//></div>`)}
+            ${pend.length ? html`<div class="box"><div class="row"><b class="sm">${exp.name} · ${pend.length} 条待确认</b><span class="sp"></span>${sure.length ? html`<${Btn} s="xs" k="p" on=${() => { A.claimsOkAll(exp.id); onPulse('exps'); JP.toast('已确认 ' + sure.length + ' 条'); }}>批量确认<//>` : null}</div>
+              ${sure.length && sure.length < pend.length ? html`<p class="sm mut mt4">批量确认只收录非推断项，助手推断的内容需单独确认。</p>` : null}
+              <ol class="says mt8">${pend.map(c => html`<li key=${c.id}><${Ev} s=${c.guess ? 'check' : c.ev} t=${c.guess ? '推断' : ''} /><div><p>${c.text}</p></div><div class="row g6"><${Btn} s="xs" k=${c.guess ? '' : 'p'} on=${() => { A.claimOk(c.id, true); onPulse('exps'); JP.toast('已确认'); }}>确认描述<//><${Btn} s="xs" on=${() => { A.claimOk(c.id, false); onPulse('exps'); JP.toast('已删除描述'); }}>删除描述<//></div></li>`)}</ol></div>` : null}
+            ${inbox.map(b => html`<div class="box row" key=${b.id}><${Ic} n="folders" c="m" /><div class="grow"><b>${b.name}</b><p class="sm mut">${b.files.length} 个文件待整理为项目经历</p></div><${Btn} s="xs" k="p" on=${() => onOpenDrawer('/s/resume/import/' + b.id)}>编辑分组<//></div>`)}
+            ${repoMore.map(({ e, f }) => html`<div class="box row" key=${f.id}><${Ic} n="git-branch" c="m" /><div class="grow"><b class="mono sm">${f.name}</b><p class="sm mut">${e.name} · 仓库文件待关联</p></div><${Btn} s="xs" k="p" on=${() => JP.UI.linkRepoFile(e, f)}>关联描述<//></div>`)}
+            ${!pend.length && !inbox.length && !repoMore.length && !fixes.length ? html`<div class="cf-ok"><${Ic} n="check-circle" c="s" /><span>所有经历、课程材料与仓库证据均已整理完成。</span></div>` : null}
           </div>` : html`<div class="col g10"><p class="sm b">意向城市（实时符合硬条件：${L.jobsPass().length} 个岗位）</p><div class="row wrap g6">${CITY.map(c => html`<button type="button" class=${cls('fchip cf-sm-chip', wnt.cities.includes(c) && 'on')} onClick=${() => { A.wantSet({ cities: wnt.cities.includes(c) ? wnt.cities.filter(x => x !== c) : wnt.cities.concat(c) }); onPulse('privacy'); }}>${c}</button>`)}</div>
             <div class="row g6"><${Input} v=${newSoft} set=${setNewSoft} ph="添加一句软条件，例如：希望有转正机会" onEnter=${v => { if (v.trim()) { A.wantSoftAdd(v); onPulse('privacy'); setNewSoft(''); } }} /><${Btn} s="xs" dis=${!newSoft.trim()} on=${() => { A.wantSoftAdd(newSoft); onPulse('privacy'); setNewSoft(''); }}>添加<//></div></div>`}
         </div></div>`;
     }
     if (w === 'jobs') {
       const p = turn.params || {}, list = runJobFilter(p), ask = s.prefs.find(x => x.st === 'ask');
-      return html`<div class="cf-card"><div class="cf-card-h"><b>岗位筛选结果 · ${list.length} 个</b><span class="sm mut">${jobLabelOf(p)}</span><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/jobs')}>全部 ${L.jobsOpen().length} 个职位</button></div>
+      return html`<div class="cf-card"><div class="cf-card-h"><b>岗位筛选结果 · ${list.length} 个</b><span class="sm mut">${jobLabelOf(p)}</span><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/jobs')}>查看全部职位</button></div>
         <div class="cf-shelf-bar"><span class="sm mut">快速调整：</span>
-          <button type="button" class=${cls('fchip cf-sm-chip', p.noBigSmall && 'on')} onClick=${() => onAsk(p.noBigSmall ? '重置岗位筛选' : '排除大小周', 'filter')}>排除大小周</button>
-          <button type="button" class=${cls('fchip cf-sm-chip', p.city === '上海' && 'on')} onClick=${() => onAsk('只看上海的岗位', 'filter')}>只看上海</button>
-          <button type="button" class=${cls('fchip cf-sm-chip', p.city === '杭州' && 'on')} onClick=${() => onAsk('只看杭州的岗位', 'filter')}>只看杭州</button>
-          <button type="button" class=${cls('fchip cf-sm-chip', p.onlyNew && 'on')} onClick=${() => onAsk('只看今天新增岗位', 'filter')}>今日新增</button></div>
-        ${ask ? html`<div class="cf-banner-row"><span class="sm grow">待确认偏好：<b>${ask.t}</b>（${ask.from}）</span><${Btn} s="xs" k="p" on=${() => { A.prefSet(ask.id, 'on'); onPulse('filter'); JP.toast('已记住偏好'); }}>记住<//><${Btn} s="xs" on=${() => { A.prefSet(ask.id, 'del'); onPulse('filter'); }}>忽略<//></div>` : null}
+          <button type="button" class=${cls('fchip cf-sm-chip', p.noBigSmall && 'on')} onClick=${() => onAsk(p.noBigSmall ? '取消排除大小周' : '排除大小周', 'filter')}>排除大小周</button>
+          ${s.profile.want.cities.slice(0, 2).map(city => html`<button type="button" class=${cls('fchip cf-sm-chip', p.city === city && 'on')} onClick=${() => onAsk(p.city === city ? '不限城市' : '只看' + city + '的岗位', 'filter')}>${city}</button>`)}
+          <button type="button" class=${cls('fchip cf-sm-chip', p.onlyNew && 'on')} onClick=${() => onAsk(p.onlyNew ? '取消今日新增筛选' : '只看今天新增岗位', 'filter')}>今日新增</button></div>
+        ${ask ? html`<div class="cf-banner-row"><span class="sm grow">待确认偏好：<b>${ask.t}</b>（${ask.from}）</span><${Btn} s="xs" k="p" on=${() => { A.prefSet(ask.id, 'on'); onPulse('filter'); JP.toast('已记住偏好'); }}>保存偏好<//><${Btn} s="xs" on=${() => { A.prefSet(ask.id, 'del'); onPulse('filter'); }}>忽略<//></div>` : null}
         <table class="tbl"><thead><tr><th>公司与职位</th><th>地点 · 薪资</th><th>证据匹配</th><th></th></tr></thead><tbody>
           ${list.slice(0, 5).map(v => html`<tr key=${v.job.id}><td><b>${v.co.name} · ${v.job.short || v.job.title}</b>${v.isNew ? html` <${Tag} c="coral">新<//>` : null}<small>${v.job.wk} · ${JP.fmt.md(v.job.dl)}截止</small></td>
             <td class="nw">${v.job.city}<small>${L.payText(v.job)}</small></td><td><${Ev} s="ok" t=${v.sum.ok + ' 条有材料'} /></td>
@@ -603,28 +623,31 @@
         </tbody></table></div>`;
     }
     if (w === 'resume') {
-      const a = L.app((turn.params && turn.params.appId) || 'a9'), r = a && L.resume(a.resume), c13 = L.claim('c13');
+      const a = L.app(turn.params?.appId), r = a && L.resume(a.resume);
       if (!a || !r) return null;
-      return html`<div class="cf-card"><div class="cf-card-h"><b>${r.name} · 第 ${r.n} 版</b><${Tag} c=${r.locked ? 'mint' : 'lemon'}>${r.locked ? '已定稿' : '未定稿'}<//><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/apps/' + a.id + '/resume')}>展开纸面编辑器</button></div>
+      return html`<div class="cf-card"><div class="cf-card-h"><b>${r.name} · 第 ${r.n} 版</b><${Tag} c=${r.locked ? 'mint' : 'lemon'}>${r.locked ? '已定稿' : '未定稿'}<//><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/apps/' + a.id + '/resume')}>查看完整简历</button></div>
         <div class="cf-card-b col g8">
-          ${c13 && c13.c.fix ? html`<div class="box row" style="background:var(--mint-2);border-color:#15803D"><div class="grow"><b class="sm">压测实测数据校准</b><p class="sm ink2 mt4">${c13.c.fix.why} 建议改为：${c13.c.fix.text}</p></div><${Btn} s="xs" k="p" on=${() => { A.claimFix('c13', true); onPulse('resume'); JP.toast('已按压测实测数据更新'); }}>按材料校准<//></div>` : null}
+          ${resumeFixes(r).map(c => html`<div class="box row" key=${c.id} style="background:var(--mint-2);border-color:#15803D"><div class="grow"><b class="sm">描述修改建议</b><p class="sm ink2 mt4">${c.fix.why} 建议改为：${c.fix.text}</p></div><${Btn} s="xs" k="p" on=${() => { A.claimFix(c.id, true); onPulse('resume'); JP.toast('已更新描述'); }}>采纳修改<//></div>`)}
           ${r.pending.length ? r.pending.map(p => html`<div class="chg" style="margin:0" key=${p.id}><small>${p.kind === 'edit' ? '替换描述' : '调整排序'}</small>${p.before ? html`<p><del>${p.before}</del></p><p><ins>${p.after}</ins></p>` : null}<p class="why-t">${p.why}</p><div class="row g6 mt8"><${Btn} s="xs" k="p" on=${() => { A.rAccept(r.id, p.id); onPulse('resume'); JP.toast('已采纳'); }}>采纳<//><${Btn} s="xs" on=${() => { A.rReject(r.id, p.id); onPulse('resume'); JP.toast('已拒绝'); }}>拒绝<//></div></div>`) : html`<div class="cf-ok"><${Ic} n="check-circle" c="s" /><span>${r.locked ? '已定稿锁定，可前往确认投递。' : '待确认修改已处理完毕，可以定稿。'}</span></div>`}
         </div>
-        <div class="cf-card-f">${r.pending.length ? html`<${Btn} s="s" k="p" on=${() => { A.rAcceptAll(r.id); onPulse('resume'); JP.toast('已采纳全部修改'); }}>全部采纳<//>` : null}${!r.locked ? html`<${Btn} s="s" k=${r.pending.length ? '' : 'p'} on=${() => { A.rLock(r.id); onPulse('lock'); JP.toast('第 ' + r.n + ' 版已定稿'); }}>定稿<//>` : (a.at < 0 ? html`<${Btn} s="s" k="p" on=${() => onOpenDrawer('/s/apps/' + a.id + '/submit')}>去确认投递<//>` : null)}<${Btn} s="s" on=${() => JP.printResume && JP.printResume(r.id)}>导出 PDF<//></div></div>`;
+        <div class="cf-card-f">${r.pending.length ? html`<${Btn} s="s" k="p" on=${() => { A.rAcceptAll(r.id); onPulse('resume'); JP.toast('已采纳全部修改'); }}>全部采纳<//>` : null}${!r.locked ? html`<${Btn} s="s" k=${r.pending.length ? '' : 'p'} dis=${!!r.pending.length} on=${() => { A.rLock(r.id); onPulse('lock'); JP.toast('第 ' + r.n + ' 版已定稿'); }}>定稿<//>` : (a.at < 0 ? html`<${Btn} s="s" k="p" on=${() => onOpenDrawer('/s/apps/' + a.id + '/submit')}>核对投递<//>` : null)}<${Btn} s="s" on=${() => JP.printResume && JP.printResume(r.id)}>导出 PDF<//></div></div>`;
     }
     if (w === 'offers') {
-      const os = s.apps.filter(a => a.st === 'offer' && a.offer), a10 = L.app('a10');
-      const delay = a10 ? JP.sp(L.co(a10.co).name + ' HR 您好：\n非常感谢贵司 Offer。另一家书面结果预计本周内出来，请问答复时间能否延后 5 天？\n刘一航') : '';
-      return html`<div class="cf-card"><div class="cf-card-h"><b>Offer 逐项对比</b><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/apps?tab=offers')}>完整对比与答复</button></div>
+      const os = s.apps.filter(a => a.st === 'offer' && a.offer);
+      const due = os.filter(a => L.offerOpen(a) && a.offer.reply).sort((a, b) => JP.D(a.offer.reply) - JP.D(b.offer.reply))[0];
+      const delay = due ? JP.sp(L.co(due.co).name + ' HR 您好：\n感谢贵司的 Offer。我希望有些时间仔细考虑，请问答复时间可以延后吗？\n' + s.profile.name) : '';
+      return html`<div class="cf-card"><div class="cf-card-h"><b>Offer 逐项对比</b><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/apps/offers')}>完整对比与答复</button></div>
         <table class="tbl"><thead><tr><th>公司</th><th>年薪估算</th><th>形态</th><th>答复截止</th><th>未确认项</th></tr></thead><tbody>${os.map(a => html`<tr key=${a.id}><td><b>${L.co(a.co).name}</b></td><td class="mono b">${a.offer.year} 万</td><td>${a.offer.oral ? html`<${Tag} c="dash">口头<//>` : '书面'}</td><td>${a.offer.reply ? JP.fmt.md(a.offer.reply) : '待书面'}</td><td>${(a.offer.unknown || []).length ? html`<${Tag} c="lemon">${a.offer.unknown.length} 项待确认<//>` : '齐全'}</td></tr>`)}</tbody></table>
-        <div class="cf-card-f">${a10 && UI.MailModal ? html`<${Btn} s="s" k="p" on=${() => JP.modal(UI.MailModal, { title: '起草延期邮件', to: '砺石科技 · HR', text: delay, on: x => { A.offerAsk(a10.id, 'delay', x); onPulse('offer'); JP.toast('延期邮件已发出'); } })}>起草延期邮件<//>` : null}<${Btn} s="s" on=${() => onOpenDrawer('/s/apps?tab=offers')}>详细对比与决定<//></div></div>`;
+        <div class="cf-card-f">${due && UI.MailModal ? html`<${Btn} s="s" k="p" on=${() => JP.modal(UI.MailModal, { title: '起草延期邮件', to: L.co(due.co).name + ' · HR', text: delay, on: x => { A.offerAsk(due.id, 'delay', x); onPulse('offer'); JP.toast('延期邮件已发出'); } })}>起草延期邮件<//>` : null}<${Btn} s="s" on=${() => onOpenDrawer('/s/apps/offers')}>详细对比与决定<//></div></div>`;
     }
     if (w === 'iv') {
-      const a = L.app((turn.params && turn.params.appId) || 'a3') || s.apps[0], focus = JP.IV.focus(a);
+      const a = L.app(turn.params?.appId);
+      if (!a) return null;
+      const focus = JP.IV.focus(a);
       return html`<div class="cf-card"><div class="cf-card-h"><b>${L.co(a.co).name} · 面试追问重点</b><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/apps/' + a.id + '/prep')}>完整准备与面经</button></div>
         <div class="cf-card-b col g8">${turn.params && turn.params.showIntro && a.ws.intro ? html`<div class="box"><b class="sm">自我介绍草稿</b><p class="sm ink2 mt4" style="white-space:pre-wrap">${a.ws.intro}</p></div>` : null}
           <div class="col g6">${focus.slice(0, 3).map(f => html`<div class="row top g8 sm" key=${f.key}><${Ev} s=${f.st} t=${JP.SK[f.key]} /><span class="ink2 grow">${f.t}</span></div>`)}</div></div>
-        <div class="cf-card-f"><${Btn} s="s" k="p" ic="play" on=${() => onStartMock(a.id)}>在对话中开始模拟面试<//><${Btn} s="s" on=${() => onAsk('给' + L.co(a.co).name + '写一段自我介绍', 'mock')}>生成自我介绍<//><${Btn} s="s" on=${() => onOpenDrawer('/s/iv?tab=notes')}>看面经<//></div></div>`;
+        <div class="cf-card-f"><${Btn} s="s" k="p" ic="play" on=${() => onStartMock(a.id)}>在对话中开始模拟面试<//><${Btn} s="s" on=${() => onAsk('给' + L.co(a.co).name + '写一段自我介绍', 'mock')}>生成自我介绍<//><${Btn} s="s" on=${() => onOpenDrawer('/s/iv?tab=notes')}>查看面经<//></div></div>`;
     }
     if (w === 'grow') {
       const open = s.tasks.filter(k => !k.done);
@@ -767,7 +790,7 @@
       const count = JP.IV.mock(mid).qs.filter(q => !JP.IV.isWarmup(q)).length;
       pulseNode('mock');
       updateSt(prev => {
-        const tr = { id: JP.uid('t'), prompt: '开始 ' + coName + ' 模拟面试', busy: false, stepLogs: [{ k: 'mock', name: '面试与 Offer · 模拟面试', text: '生成 ' + count + ' 道岗位题，先从自我介绍开始', active: false }], reply: '模拟面试已开始，直接在下方输入你的回答（按 Tab 可填入示例回答）。', widget: 'mock', mockId: mid, at: JP.stamp() };
+        const tr = { id: JP.uid('t'), prompt: '开始 ' + coName + ' 模拟面试', busy: false, stepLogs: [{ k: 'mock', name: '面试与 Offer · 模拟面试', text: '生成 ' + count + ' 道岗位题，先从自我介绍开始', active: false }], reply: '模拟面试已开始，请在下方输入你的回答。', widget: 'mock', mockId: mid, at: JP.stamp() };
         if (!prev.activeId) { const sid = JP.uid('s'); return { list: [{ id: sid, title: coName + '模拟面试', ctx: { widget: 'iv', appId }, turns: [tr], at: JP.stamp() }].concat(prev.list), activeId: sid }; }
         return { list: prev.list.map(x => x.id === prev.activeId ? Object.assign({}, x, { turns: x.turns.concat(tr) }) : x), activeId: prev.activeId };
       });
@@ -779,7 +802,7 @@
     const s = JP.S;
     const conns = side === 's' ? [['mail', '邮箱', s.conns.mail.on], ['cal', '日历', s.conns.cal.on], ['repo', '代码仓库', s.conns.repo.on]] : [['ats', '投递直连', true], ['iv', '面试引擎', true], ['tal', '人才库', true]];
     const switchView = v => { if (v === 'classic') JP.setView('classic', drawerPath || ('/' + side + '/home')); else JP.setView('agent'); };
-    const heroHints = side === 'e' ? ['拉取待初筛候选人列表', '发出积压淘汰通知并看漏斗', '检查草稿职位待确认的任职要求', '检索公开人才库'] : ['处理今天所有待办', '帮我改澄明支付的定制简历并补材料', '筛上海的后端岗位，不要大小周', '准备屿山网络一面'];
+    const heroHints = side === 'e' ? ['拉取待初筛候选人列表', '发出积压淘汰通知并看漏斗', '检查草稿职位待确认的任职要求', '检索公开人才库'] : ['查看待办', '检查定制简历', '查看推荐职位', '准备下一场面试'];
     const drawerMatch = drawerPath && JP.matchRoute ? JP.matchRoute(drawerPath) : null;
 
     const ComposerBar = ({ placeholder }) => html`<div class="wf-comp-wrap">
@@ -817,10 +840,10 @@
               <span class="row g6"><${Ic} n="sparkle" c="s" /><b class="sm">${isHome ? 'AI 工作助手' : (activeSess ? activeSess.title : 'AI 工作助手')}</b></span>
               <span class="sp"></span>
               ${!isHome ? html`<${Btn} s="xs" ic="plus" on=${newChat}>新对话<//>` : null}
-              ${st.list.length ? html`<button type="button" class=${cls('fchip cf-sm-chip', pop === 'hist' && 'on')} onClick=${() => setPop(pop === 'hist' ? '' : 'hist')}>历史对话 (${st.list.length})</button>` : null}
+              ${st.list.length ? html`<button type="button" class=${cls('fchip cf-sm-chip', pop === 'hist' && 'on')} onClick=${() => setPop(pop === 'hist' ? '' : 'hist')}>历史对话</button>` : null}
             </div>
 
-            ${pop === 'hist' ? html`<div class="wf-hist-pop"><div class="row" style="padding:8px 12px;border-bottom:1px solid var(--line)"><b class="sm">历史对话</b><span class="sp"></span><button type="button" class="ibtn" aria-label="关闭历史对话" onClick=${() => setPop('')}><${Ic} n="x" c="s" /></button></div>
+            ${pop === 'hist' ? html`<div class="wf-hist-pop"><div class="row" style="padding:8px 12px;border-bottom:1px solid var(--line)"><b class="sm">历史对话 · ${st.list.length} 条</b><span class="sp"></span><button type="button" class="ibtn" aria-label="关闭历史对话" onClick=${() => setPop('')}><${Ic} n="x" c="s" /></button></div>
               <div class="wf-hist-list">${st.list.map(s0 => html`<button type="button" key=${s0.id} class=${cls('cf-s-item', st.activeId === s0.id && 'on')} onClick=${() => { updateSt(p => Object.assign({}, p, { activeId: s0.id })); setPop(''); }}><${Ic} n="chats-circle" c="s" /><span class="cf-s-title">${s0.title}</span><small class="mono mut nw">${s0.turns.length}</small></button>`)}</div></div>` : null}
 
             ${isHome ? html`<div class="wf-hero-ask">
@@ -828,7 +851,7 @@
                 <b class="dsp" style="font-size:26px">想推进哪一步，直接说</b>
                 <p class="sm mut mt4">输入目标由 Agent 自动跨流程执行，或点击上方带红点子节点直接查看并处理</p>
               </div>
-              <${ComposerBar} placeholder=${side === 'e' ? '告诉 Agent 你想做什么，例如：拉取待初筛候选人列表并看漏斗…' : '告诉 Agent 你想做什么，例如：帮我改澄明支付的定制简历并补材料…'} />
+              <${ComposerBar} placeholder=${side === 'e' ? '告诉 Agent 你想做什么，例如：拉取待初筛候选人列表并看漏斗…' : '输入你的求职目标，或选择下方操作'} />
               <div class="cf-hints mt14">${heroHints.map(h => html`<button type="button" key=${h} onClick=${() => runPrompt(h)}>${h}</button>`)}</div>
             </div>` : html`<div class="wf-chat-zone">
               <div class="wf-stream" ref=${streamRef}>
@@ -844,7 +867,7 @@
                   </div>`)}
                 </div>
               </div>
-              <div class="wf-dock"><div class="wf-dock-in"><${ComposerBar} placeholder=${isBusy ? 'Agent 正在工作流节点中推进…' : '继续告诉 Agent 下一步做什么（如「全部采纳」「定稿」「只看杭州」）'} /></div></div>
+              <div class="wf-dock"><div class="wf-dock-in"><${ComposerBar} placeholder=${isBusy ? 'Agent 正在工作流节点中推进…' : side === 's' ? '输入下一步想处理的事项' : '继续告诉 Agent 下一步做什么（如「全部采纳」「定稿」「只看杭州」）'} /></div></div>
             </div>`}
           </section>
 

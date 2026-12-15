@@ -84,15 +84,16 @@
 
   /* ── 求职者端：在哪个页面都能用的技能 ─────────────────────── */
   const appByText = (text, ctx) => JP.S.apps.find(a => text.includes(L.co(a.co).name) || text.includes(L.co(a.co).name.slice(0, 2))) || (ctx.appId && L.app(ctx.appId)) || null;
+  JP.nextInterview = () => JP.S.apps.filter(a => a.st !== 'end' && a.ev && !a.ev.done && JP.D(a.ev.at) > JP.now()).sort((a, b) => JP.D(a.ev.at) - JP.D(b.ev.at))[0];
   JP.skill({ id: 'prep', side: 's', m: /准备.*面试|面试.*准备|模拟面试/, run: (ctx, text) => {
-    const a = appByText(text, ctx) || JP.S.apps.filter(x => x.ev && JP.D(x.ev.at) > JP.now()).sort((x, y) => (x.ev.at < y.ev.at ? -1 : 1))[0];
-    if (!a) return { steps: [], done: () => ({ text: '你想准备哪一家的面试？说公司名就行，比如「帮我准备澄明支付的面试」。' }) };
+    const a = /下一场/.test(text) ? JP.nextInterview() : appByText(text, ctx) || JP.nextInterview();
+    if (!a) return { steps: [], done: () => ({ text: '请告诉我想准备哪家公司的面试，或到模拟面试页选择岗位。', acts: [{ t: '选择岗位', go: '/s/iv?tab=mock' }] }) };
     const job = L.job(a.jobId), name = L.jobName(job);
     return { steps: ['读取' + L.co(a.co).name + '的 JD 和你' + (a.at >= 0 ? '投的那版简历' : '准备投的简历'), '找出面试最可能问到的点', '整理面经里提到的题目'], done: () => {
       const f = JP.IV.focus(a), notes = JP.NOTES.filter(n => n.co === a.co);
       return { text: '按「' + name + '」准备好了。' + (f.length ? '有 ' + f.length + ' 个点最可能被追问' : '简历上的经历都有材料，重点是把过程讲清楚') + (notes.length ? '，另外找到 ' + notes.length + ' 条面经。' : '。'),
         card: f.length ? { title: '最可能被追问的', items: f.slice(0, 3).map(x => ({ t: JP.SK[x.key] + '：' + x.t })) } : null,
-        acts: [{ t: '打开面试准备', go: '/s/apps/' + a.id + '/prep', pri: true }, { t: '现在练一次', run: 'mockStart', arg: a.id }] };
+        acts: [{ t: '打开面试准备', go: '/s/apps/' + a.id + '/prep', pri: true }, { t: '进入模拟面试', run: 'mockStart', arg: a.id }] };
     } };
   } });
   JP.RUN.mockStart = (appId, options) => {
@@ -106,7 +107,7 @@
     const now = JP.now(), evs = L.events().filter(e => JP.D(e.at) > now && JP.dayDiff(e.at) <= 8), cl = L.clashes();
     return { text: evs.length ? '接下来一周有 ' + evs.length + ' 件事。' + (cl.length ? JP.fmt.day(cl[0].a.at) + '有两场面试只隔 ' + cl[0].gap + ' 分钟，建议改期其中一场。' : '没有时间冲突。') : '接下来一周没有面试和截止时间。',
       card: evs.length ? { title: '日程', items: evs.map(e => ({ k: JP.fmt.day(e.at), t: JP.fmt.hm(e.at) + ' ' + e.t + (e.where ? '（' + e.where + '）' : '') })) } : null,
-      acts: [{ t: '看日程', go: '/s/iv' }].concat(cl.length ? [{ t: '处理冲突', go: '/s/iv' }] : []) };
+      acts: [{ t: cl.length ? '查看日程冲突' : '查看日程', go: '/s/iv' }] };
   } }) });
   JP.skill({ id: 'jobs', side: 's', m: /(新|找|搜|推荐|有没有).*(职位|岗位|工作)|(职位|岗位).*(新|推荐)/, run: () => ({ steps: ['按你的意向筛了一遍在招职位', '逐个核对硬性条件', '按匹配情况排序'], done: () => {
     const all = L.jobsOpen().length, pass = L.jobsPass().length, rec = L.jobsRec();
@@ -117,7 +118,7 @@
     const os = JP.S.apps.filter(a => a.st === 'offer' && a.offer);
     if (!os.length) return { text: '现在手上还没有 Offer。' };
     const unk = os.filter(a => a.offer.unknown && a.offer.unknown.length);
-    return { text: '手上有 ' + os.length + ' 个 Offer。' + os.map(a => L.co(a.co).name + '年薪约 ' + a.offer.year + ' 万' + (a.offer.reply ? '，' + JP.fmt.md(a.offer.reply) + '前答复' : '，书面的还没到')).join('；') + '。' + (unk.length ? L.co(unk[0].co).name + '还有 ' + unk[0].offer.unknown.length + ' 项没确认，建议先问清楚再决定。' : ''), acts: [{ t: '看逐项对比', go: '/s/apps?tab=offers', pri: true }] };
+    return { text: '手上有 ' + os.length + ' 个 Offer。' + os.map(a => L.co(a.co).name + '年薪约 ' + a.offer.year + ' 万' + (a.offer.reply ? '，' + JP.fmt.md(a.offer.reply) + '前答复' : '，书面的还没到')).join('；') + '。' + (unk.length ? L.co(unk[0].co).name + '还有 ' + unk[0].offer.unknown.length + ' 项没确认，建议先问清楚再决定。' : ''), acts: [{ t: '看逐项对比', go: '/s/apps/offers', pri: true }] };
   } }) });
   JP.skill({ id: 'where', side: 's', m: /到哪|进度|怎么样了|有消息/, run: (ctx, text) => {
     const a = appByText(text, ctx);

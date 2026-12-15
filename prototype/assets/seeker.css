@@ -419,6 +419,9 @@
 
     /* 投递 · 已选岗位、进行中的任务与对应日程 */
     & .ad-desk {background:var(--bg)}
+    & .ad-left>.row:first-child {gap:6px;align-items:center;margin-bottom:14px}
+    & .ad-left>.row:first-child :is(h2,button) {margin:0;white-space:nowrap}
+    & .ad-left .ad-item .ad-pin {display:block;margin:0 0 4px;font-size:12px;font-weight:500;color:var(--mint-ink)}
     & .ad-left, & .ad-head, & .ad-right {border-color:var(--line);background:var(--card)}
     & .ad-fold {background:var(--panel);border-color:transparent;border-radius:8px;color:var(--ink-2)}
     & .ad-fold:hover {background:var(--mint-2);color:var(--mint-ink)}
@@ -462,6 +465,7 @@
     & .ad-finished-resume h3 {color:var(--mint-ink)}
 
     @media (max-width:1300px) {
+      & .ad-left h2 {font-size:17px}
       & .ad-left>.row .btn-s {padding-inline:8px}
     }
     @media (max-height:800px) {
@@ -474,6 +478,15 @@
       & .ad-chat .asst-b {min-height:0}
     }
 
+    & .import-groups section+section {margin-top:18px;padding-top:20px;border-top:1px solid var(--line)}
+    & .import-groups section>.row {margin-bottom:10px;gap:16px}
+    & .import-groups .group-name {width:auto;min-width:0;font-weight:600}
+    & .import-groups .file {min-height:44px;gap:12px;padding:6px 8px}
+    & .import-groups .file .mono {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    & .import-groups .file small {flex:none}
+    & .import-groups .group-file {flex:none;width:min(40%,224px);height:32px;font-size:13px;text-overflow:ellipsis}
+    & .import-confirm {background:var(--mint);--jp-outline:var(--jp-rule)}
+    & .import-confirm .row {gap:16px}
     & :is(button,a,input,textarea,select,[tabindex]):focus-visible {
       outline:2px solid var(--jp-ready);outline-offset:2px;
     }

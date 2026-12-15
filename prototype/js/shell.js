@@ -137,7 +137,7 @@
     const seg = JP.route.seg;
     if (!seg.length) { JP.route.pat = ''; return html`<${Entry} /><${Layers} />`; }
     const side = seg[0] === 'e' ? 'e' : 's';
-    if ((JP.me.side === 's') !== (side === 's')) { setTimeout(() => JP.setMe(side === 's' ? 'seeker' : 'hr', JP.route.path), 0); return null; }
+    if ((JP.me.side === 's') !== (side === 's')) { setTimeout(() => JP.setMe(side === 's' ? 'seeker' : 'hr', location.hash.slice(1)), 0); return null; }
     if (JP.route.q.view === 'classic' || JP.route.q.view === 'agent') {
       const targetV = JP.route.q.view;
       const qClean = Object.assign({}, JP.route.q); delete qClean.view;
@@ -189,6 +189,7 @@
   JP.start = () => {
     if (window.JP_SPRITE) document.body.insertAdjacentHTML('afterbegin', window.JP_SPRITE);
     JP.boot(); JP.fixThreads();
+    if (JP.route.q.view) JP.setView(JP.route.q.view);
     JP.render(html`<${App} />`, document.getElementById('app'));
   };
 })();

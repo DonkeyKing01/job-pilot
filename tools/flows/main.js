@@ -1,3 +1,4 @@
+JP.setView('classic');
 // 主线流程：小刘投澄明支付，从确认简历修改一直走到接受 Offer，两端交替操作，全部通过界面上的按钮完成。
 // 每一步之后核对另一端的数据有没有跟着变。返回 {ok, steps, fail}。
 const log = [], S = () => JP.S, app = () => JP.L.app('a9'), cand = () => JP.L.candOfApp('a9');
@@ -8,10 +9,43 @@ try {
   // ── 求职者：确认修改、定稿、投递 ──
   await step('首页有 7 件待办', async () => { await T.as('seeker', '/s/home'); const n = JP.L.todosOpen().length; must(n === 7, '待办数 ' + n); return n; });
   await step('匹配分析 3/2/1', async () => { const s = JP.L.matchSum(JP.L.matchOf(JP.L.job('j1'), JP.L.myClaims())); must(s.ok === 3 && s.self === 2 && s.check === 1, JSON.stringify(s)); return JSON.stringify(s); });
-  await step('简历：让助手找材料', async () => { await T.go('/s/apps/a9/resume'); await T.click('找一找'); await T.idle(); must(T.has('用这份材料'), '没出现材料'); await T.click('用这份材料'); await T.sleep(300); must(JP.L.claim('c13').c.ev === 'ok', 'c13 仍无材料'); await T.click('按材料改'); await T.sleep(200); must(/213/.test(JP.L.claim('c13').c.text), '没按材料改'); return JP.L.claim('c13').c.text; });
-  await step('匹配变成 4/1/1 且工作区提示有变化', async () => { const s = JP.L.matchSum(JP.L.matchOf(JP.L.job('j1'), JP.L.myClaims())); must(s.ok === 4 && s.self === 1, JSON.stringify(s)); must(JP.L.wsStale(app()), '没有标有变化'); await T.go('/s/apps/a9'); must(T.has('有变化'), '总览没有标出来'); await T.go('/s/apps/a9/match'); must(T.has('去改简历'), '匹配页没有提示'); await T.click('知道了'); must(!JP.L.wsStale(app()), '确认后仍标着有变化'); });
-  await step('全部采纳并定稿', async () => { await T.go('/s/apps/a9/resume'); await T.click('全部采纳'); must(!JP.L.resume('r9v2').pending.length, 'pending 未清空'); await T.click('定稿'); await modalOk('定稿'); await T.sleep(300); must(JP.L.resume('r9v2').locked, '未定稿'); must(location.hash.includes('/submit'), '没跳到投递 ' + location.hash); });
-  await step('预览对方看到的样子', async () => { await T.click('预览对方看到的样子'); must(T.q('.modal .cbul'), '预览里没有简历'); JP.close(); await T.sleep(100); });
+  await step('简历：让助手找材料', async () => { await T.go('/s/apps/a9/resume'); await T.click('查找材料'); await T.idle(); must(T.has('关联材料'), '没出现材料'); await T.click('关联材料'); await T.sleep(300); must(JP.L.claim('c13').c.ev === 'ok', 'c13 仍无材料'); await T.click('采纳修改'); await T.sleep(200); must(/213/.test(JP.L.claim('c13').c.text), '没按材料改'); return JP.L.claim('c13').c.text; });
+  await step('匹配变成 4/1/1，读取与匹配 JD 提示经历更新', async () => {
+    const s = JP.L.matchSum(JP.L.matchOf(JP.L.job('j1'), JP.L.myClaims()));
+    must(s.ok === 4 && s.self === 1 && s.check === 1, JSON.stringify(s));
+    must(JP.L.wsStale(app()), '没有标有变化');
+    await T.go('/s/apps/a9');
+    must(T.q('.ad-apps .ad-item.on')?.textContent.includes('置顶 · 待投递') && T.q('.ad-finished-resume'), '待投递岗位未置顶或缺少完整简历');
+    await T.click('读取与匹配 JD', T.q('.ad-flow'));
+    must(location.hash.includes('/a9/match') && T.q('.ad-result .banner')?.textContent.includes('项目经历有更新'), '匹配分析没有更新提示');
+    must(T.has('核对简历'), '匹配页没有提示');
+    await T.click('标记已读', T.q('.ad-result'));
+    must(!JP.L.wsStale(app()) && !T.q('.ad-result .banner.coral'), '确认后仍标着有变化');
+  });
+  await step('核对整份简历，采纳修改并定稿', async () => {
+    await T.click('生成定制简历', T.q('.ad-flow'));
+    const r = JP.L.resume(app().resume), paper = T.q('.ad-finished-resume');
+    const edits = r.pending.filter(p => p.after), moves = r.pending.filter(p => p.kind === 'move');
+    const expected = p => p.c ? JP.L.claim(p.c).c.text : p.after;
+    must(!r.locked && edits.length && edits.every(p => paper?.textContent.includes(expected(p))), '预览没有展示待定稿的修改');
+    must(r.items.every(it => paper.textContent.includes(JP.L.exp(it.exp).name)), '简历经历不完整');
+    const preview = [...paper.querySelectorAll('section')].map(section => ({
+      name: section.querySelector('h3').textContent,
+      bullets: [...section.querySelectorAll('li')].map(li => li.textContent)
+    }));
+    await T.click('确认定稿', T.q('.ad-result'));
+    const final = JP.L.resume(app().resume);
+    must(!final.pending.length && edits.every(p => final.items.some(it => it.bullets.some(b => b.id === p.bid && b.t === expected(p)))), '修改未全部采纳');
+    must(moves.every(p => final.items[p.to]?.exp === p.exp), '经历排序未更新');
+    must(final.locked, '未定稿');
+    const locked = final.items.map(it => ({
+      name: JP.L.exp(it.exp).name,
+      bullets: it.bullets.map(b => b.t)
+    }));
+    must(JSON.stringify(preview) === JSON.stringify(locked), '预览和定稿的经历顺序或内容不一致');
+    must(location.hash.includes('/submit') && app().st === 'prep' && app().at < 0, '应先核对投递 ' + location.hash);
+  });
+  await step('预览对方看到的样子', async () => { await T.click('预览企业视角'); must(T.q('.modal .cbul'), '预览里没有简历'); JP.close(); await T.sleep(100); });
   await step('确认投递', async () => { await T.click('确认投递'); await modalOk('确认投递'); await T.sleep(300); must(app().at === 0, 'app.at=' + app().at); must(cand() && cand().stage === 'screen', '企业端没有候选人'); return cand().id; });
   const cid = cand().id;
   // ── HR 初筛 ──

@@ -55,10 +55,22 @@
     log('「' + x.e.name + '」里有 1 条经历描述补上了材料：' + fname + '。');
   };
   A.evidenceFromRepo = (claimId, fileId) => act(3, s => {
-    const x = L.claim(claimId), e = x.e, f = JP.by(e.repo.more, fileId); if (!f) return;
+    const x = L.claim(claimId), e = x?.e, f = JP.by(e?.repo?.more || [], fileId);
+    if (!f || x.c.ev !== 'self') return;
+    const lines = f.secs.flatMap(sec => sec.p.map(q => ({ f: f.id, loc: sec.h, q })));
+    const results = lines.filter(l => /P99\s*\d+(?:\.\d+)?\s*ms/i.test(l.q));
+    const range = /(从\s*)(\d+(?:\.\d+)?)(\s*毫秒降到\s*)(\d+(?:\.\d+)?)(\s*毫秒)/;
+    const before = results.find(l => /优化前/.test(l.q)), after = results.find(l => /优化后/.test(l.q));
+    let source = lines.find(l => l.q.trim().includes(x.c.text.trim().replace(/[。.]$/, '')));
+    if (before && after && /P99/i.test(x.c.text) && range.test(x.c.text)) {
+      const [a, b] = [before, after].map(l => Number(l.q.match(/P99\s*(\d+(?:\.\d+)?)/i)[1]));
+      source = after;
+      const text = x.c.text.replace(range, (_, from, oldA, to, oldB, unit) => from + Math.round(a) + to + Math.round(b) + unit);
+      if (text !== x.c.text) x.c.fix = { text, why: `材料中的 P99 延迟从 ${a} 毫秒降到 ${b} 毫秒，建议按实测值取整。` };
+    }
+    if (!source) return;
     e.repo.more = e.repo.more.filter(y => y.id !== fileId); e.files.push(f);
-    x.c.ev = 'ok'; x.c.src = { f: f.id, loc: '结果', q: '优化后（提交 a41c9e2）　P50 24.1ms　P99 131.2ms　QPS 33,905' }; delete x.c.from;
-    x.c.fix = { text: '通过连接复用和批量写日志，把下单接口的 P99 延迟从 213 毫秒降到 131 毫秒。', why: '压测记录里是 212.7 毫秒降到 131.2 毫秒，和你写的 210、130 差一点。按材料写更稳妥。' };
+    x.c.ev = 'ok'; x.c.src = source; delete x.c.from;
     afterEvidence(s, x, f.name);
   });
   A.claimFix = (id, yes) => act(1, () => { const x = L.claim(id); if (!x || !x.c.fix) return; if (yes) x.c.text = x.c.fix.text; delete x.c.fix; });
@@ -89,13 +101,31 @@
     afterEvidence(s, x, f.name);
   });
 
-  /* 整理已上传的材料：拆成几段项目经历，经历描述都先标成待确认 */
-  A.organize = (bid, split) => act(4, s => {
-    const b = JP.by(s.inbox, bid), plan = s.inboxPlan[bid]; if (!b || !plan || b.st === 'done') return;
-    const mk = p => { const e = JP.clone(p); delete e.g; e.claims.forEach(c => { c.at = JP.stamp(); }); return e; };
-    let made;
-    if (split || plan.length === 1) made = plan.map(mk);
-    else { const e = mk(plan[0]); e.name = b.name; e.type = '课程项目'; e.sum = '两门课程的实验和课程设计。'; plan.slice(1).forEach(p => { const q = mk(p); e.files = e.files.concat(q.files); e.claims = e.claims.concat(q.claims); }); made = [e]; }
+  /* 按用户确认的分组整理已上传的材料，经历描述先标成待确认 */
+  // 在局部草稿中调整分组。演示批次中只有部分文件附带文字证据，其余也保留文件名和大小。
+  A.importDraft = bid => {
+    const b = JP.by(S().inbox, bid), plan = S().inboxPlan[bid];
+    if (!b || !plan?.length) return [];
+    return JP.clone(plan).map(p => {
+      const remaining = p.files.slice();
+      const files = b.files.filter(f => f.g === p.g).map(f => {
+        const i = remaining.findIndex(x => x.name === f.name || f.name.endsWith('/' + x.name));
+        return i >= 0 ? remaining.splice(i, 1)[0] : { id: JP.uid('f'), name: f.name, type: f.type,
+          size: f.size, from: '你上传的', secs: [] };
+      });
+      return { ...p, files: files.concat(remaining) };
+    });
+  };
+  A.organize = (bid, draft) => act(4, s => {
+    const b = JP.by(s.inbox, bid);
+    if (!b || b.st !== 'new' || !Array.isArray(draft) || !draft.length) return;
+    if (draft.some(p => !p.name.trim() || !p.files.length)) return;
+    const made = JP.clone(draft).map(e => {
+      delete e.g;
+      e.name = e.name.trim();
+      e.claims.forEach(c => { c.at = JP.stamp(); });
+      return e;
+    });
     made.forEach(e => s.exps.push(e));
     b.st = 'done'; b.into = made.map(e => e.id); b.doneAt = JP.stamp();
     log('把「' + b.name + '」的 ' + b.files.length + ' 个文件整理成了 ' + made.length + ' 段项目经历，共 ' + JP.sum(made, e => e.claims.length) + ' 条经历描述，等你确认。', { k: 'you', go: '/s/resume/exp/' + made[0].id });
@@ -185,14 +215,22 @@
 
   /* ── 简历 ───────────────────────────────────────────── */
   const touch = r => { r.at = JP.stamp(); };
-  const applyChange = (r, p) => {
+  const applyChange = (r, p, newId = () => JP.uid('b')) => {
     const find = bid => { for (const it of r.items) { const i = it.bullets.findIndex(b => b.id === bid); if (i >= 0) return { it, i }; } return null; };
     if (p.kind === 'edit') { const f = find(p.bid); if (f) { const b = f.it.bullets[f.i]; if (p.c && L.claim(p.c)) { b.c = p.c; b.t = ''; } else b.t = p.after; } }
-    if (p.kind === 'add') { const it = r.items.find(x => x.exp === p.exp); if (it) it.bullets.push({ id: JP.uid('b'), c: p.c || null, t: p.c ? '' : p.after }); }
+    if (p.kind === 'add') { const it = r.items.find(x => x.exp === p.exp); if (it) it.bullets.push({ id: newId(), c: p.c || null, t: p.c ? '' : p.after }); }
     if (p.kind === 'del') { const f = find(p.bid); if (f) f.it.bullets.splice(f.i, 1); }
     if (p.kind === 'move') { const i = r.items.findIndex(x => x.exp === p.exp); if (i >= 0) { const it = r.items.splice(i, 1)[0]; r.items.splice(Math.min(p.to, r.items.length), 0, it); } }
     if (p.kind === 'drop') r.items = r.items.filter(x => x.exp !== p.exp);
-    if (p.kind === 'addItem') r.items.push({ exp: p.exp, bullets: p.bullets.map(c => ({ id: JP.uid('b'), c, t: '' })) });
+    if (p.kind === 'addItem') r.items.push({ exp: p.exp, bullets: p.bullets.map(c => ({ id: newId(), c, t: '' })) });
+  };
+  // 在副本上按最终采纳顺序预览，编辑过的来源、删减和排序也与定稿一致。
+  A.resumePreview = r => {
+    if (!r || r.locked || !r.pending.length) return r;
+    const copy = JP.clone(r);
+    let n = 0;
+    copy.pending.forEach(p => applyChange(copy, p, () => 'preview-' + (++n)));
+    return copy;
   };
   A.rAccept = (rid, pid) => act(1, () => { const r = L.resume(rid), p = JP.by(r.pending, pid); if (!p) return; applyChange(r, p); r.pending = r.pending.filter(x => x.id !== pid); touch(r); });
   A.rReject = (rid, pid) => act(0, () => { const r = L.resume(rid); r.pending = r.pending.filter(x => x.id !== pid); touch(r); });

@@ -9,7 +9,7 @@
     useEffect(() => { const el = ref.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); el.style.height = el.scrollHeight + 'px'; } }, []);
     return html`<textarea ref=${ref} rows="1" value=${t} onInput=${e => { setT(e.target.value); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }} onBlur=${() => on(t)} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); on(t); } if (e.key === 'Escape') off(); }}></textarea>`; };
   const Chg = ({ p, rid, children, label, onSelf }) => html`<div class="chg"><small><${Ic} n="sparkle" c="s" />${label}</small>${children}${p.why ? html`<p class="why-t">${p.why}</p>` : null}
-    <div class="row"><${Btn} s="xs" k="p" on=${() => A.rAccept(rid, p.id)}>采纳<//><${Btn} s="xs" on=${() => A.rReject(rid, p.id)}>拒绝<//>${onSelf ? html`<${Btn} s="xs" on=${onSelf}>自己改<//>` : null}</div></div>`;
+    <div class="row"><${Btn} s="xs" k="p" on=${() => A.rAccept(rid, p.id)}>采纳<//><${Btn} s="xs" on=${() => A.rReject(rid, p.id)}>拒绝<//>${onSelf ? html`<${Btn} s="xs" on=${onSelf}>手动编辑<//>` : null}</div></div>`;
 
   /* 简历抬头：联系方式、求职意向，加上作品集里填的链接 */
   const Meta = ({ p }) => html`<p class="rs-meta"><span>${p.phone}</span><span>${p.mail}</span><span>现居${p.city}</span><span>求职意向：${p.want.dir}</span>${(JP.S.links || []).map(x => html`<span>${x.t}：${x.u}</span>`)}</p>`;
@@ -53,7 +53,7 @@
           ${!ro ? html`<span class="it-tools"><button type="button" class="ibtn tip" data-tip="上移" aria-label="上移" onClick=${() => A.rMove(rid, it.exp, i - 1)}><${Ic} n="arrow-up" c="s" /></button><button type="button" class="ibtn tip" data-tip="下移" aria-label="下移" onClick=${() => A.rMove(rid, it.exp, i + 1)}><${Ic} n="arrow-down" c="s" /></button><button type="button" class="ibtn tip" data-tip="去掉这段经历" aria-label="去掉这段经历" onClick=${() => A.rItemDel(rid, it.exp)}><${Ic} n="x" c="s" /></button></span>` : null}</div>
         <ul class="rs-b">${it.bullets.map(b => Bullet({ b, it }))}
           ${adds.map(a => { const nc = a.c ? L.claim(a.c) : null; return html`<li class="chg-li"><${Chg} p=${a} rid=${rid} label="助手建议加一句"><p><ins>${nc ? nc.c.text : a.after}</ins>${nc ? html`<${Ev} s=${nc.c.ev} on=${() => JP.showSrc(nc.c.id)} />` : null}</p><//></li>`; })}</ul>
-        ${!ro ? html`<button type="button" class="addline" onClick=${ev => addMenu(ev, it)}><${Ic} n="plus" c="s" />加一句</button>` : null}</div>`; };
+        ${!ro ? html`<button type="button" class="addline" onClick=${ev => addMenu(ev, it)}><${Ic} n="plus" c="s" />添加描述</button>` : null}</div>`; };
     const Sec = ({ kind, t }) => { const xs = sec(kind), newItems = pend(q => q.kind === 'addItem' && ((L.exp(q.exp) || {}).kind === 'intern') === (kind === 'intern'));
       if (!xs.length && !newItems.length && ro) return null;
       return html`<section class="rs-sec"><h3>${t}${!ro && kind !== 'intern' ? html`<span class="r"><button type="button" class="addline" style="margin:0" onClick=${expMenu}><${Ic} n="plus" c="s" />添加经历</button></span>` : null}</h3>
@@ -66,7 +66,7 @@
         <span class="sp"></span>
         ${r.pending.length ? html`<span class="b nw">${r.pending.length} 处修改等你确认</span><${Btn} s="s" on=${() => A.rAcceptAll(rid)}>全部采纳<//><span class="vsep"></span>` : null}
         <${Btn} s="s" k="f" ic="clock-counter-clockwise" on=${() => JP.drawer(VersDrawer, { rid, pick })}>版本记录<//><${Btn} s="s" k="f" ic="download-simple" on=${() => JP.printResume(rid)}>导出 PDF<//>
-        ${ro ? html`<${Btn} s="s" ic="copy" on=${() => { const id = A.rNew(rid); pick(id); JP.toast('已复制出第 ' + L.resume(id).n + ' 版，可以继续改'); }}>另出一版<//>` : html`<${Btn} s="s" k="p" ic="seal-check" on=${lock}>定稿<//>`}</div>
+        ${ro ? html`<${Btn} s="s" ic="copy" on=${() => { const id = A.rNew(rid); pick(id); JP.toast('已复制出第 ' + L.resume(id).n + ' 版，可以继续改'); }}>创建新版本<//>` : html`<${Btn} s="s" k="p" ic="seal-check" on=${lock}>定稿<//>`}</div>
       <div class="desk"><article class=${cls('paper', ro && 'view')}>
         <h2 class="rs-name">${p.name}</h2><${Meta} p=${p} />
         <section class="rs-sec"><h3>教育经历</h3>${p.edu.map(e => html`<div class="rs-item"><div class="rs-it"><b>${e.school}</b><span>${e.major} · ${e.deg}</span><span class="r">${e.time}</span></div><p class="ink2" style="padding-left:0">${e.note}</p></div>`)}</section>
@@ -99,7 +99,7 @@
         return vague ? { kind: 'edit', bid: vague.id, c: c.id, before: vague.t, after: c.text, why: '原来这句比较笼统，换成了项目经历里有具体内容的那条。' } : { kind: 'add', exp: c.exp, c: c.id, why: '项目经历里有这条，和「' + JP.SK[k] + '」直接相关。' }; });
       A.rPropose(ctx.rid, list);
       const self = cand.slice(0, 2).filter(c => c.ev === 'self');
-      return { text: '加了 ' + list.length + ' 处和「' + JP.SK[k] + '」相关的修改，标在简历上了。' + (self.length ? '其中 ' + self.length + ' 条目前只有本人描述，面试时可能被追问。' : ''), acts: self.length ? [{ t: '帮我找找材料', run: 'send', arg: '帮我找这句话的材料' }] : [] };
+      return { text: '加了 ' + list.length + ' 处和「' + JP.SK[k] + '」相关的修改，标在简历上了。' + (self.length ? '其中 ' + self.length + ' 条目前只有本人描述，面试时可能被追问。' : ''), acts: self.length ? [{ t: '查找材料', run: 'send', arg: '帮我找这句话的材料' }] : [] };
     } }; } });
   JP.skill({ id: 'r.short', side: 's', when: inResume, m: /压缩|精简|一页|太长|删/, run: ctx => { const r = L.resume(ctx.rid), job = ctx.jobId && L.job(ctx.jobId);
     return { steps: ['统计这版简历的长度', job ? '找出和任职要求关系不大的句子' : '找出重复或笼统的句子'], done: () => {
@@ -134,10 +134,11 @@
       if (!xs.length) return { text: '这里的句子都有材料了。' };
       if (!hit) return { text: '有 ' + xs.length + ' 句只有本人描述，代码仓库里没找到对应的文件。如果你手上有材料，可以上传；公司内部的数据带不出来的，面试时讲清楚就行。', acts: [{ t: '上传材料', run: 'addEvidence', arg: xs[0].c.id }] };
       const f = hit.e.repo.more[0];
-      return { text: '「' + JP.cut(hit.c.text, 26) + '」这句，仓库的 ' + f.name + ' 没有导入过，里面有一份压测输出：' + f.secs[1].p[1].replace(/　/g, '，') + '。要用它作为这条经历的材料吗？', acts: [{ t: '用这份材料', run: 'repoEvidence', arg: { claim: hit.c.id, file: f.id }, pri: true, once: true }, { t: '不用', run: 'noop', once: true }] };
+      return { text: '「' + JP.cut(hit.c.text, 26) + '」这句，仓库的 ' + f.name + ' 尚未导入。要将这份材料关联到该描述吗？', acts: [{ t: '关联材料', run: 'repoEvidence', arg: { claim: hit.c.id, file: f.id }, pri: true, once: true }, { t: '取消', run: 'noop', once: true }] };
     } }; } });
   JP.RUN.addEvidence = id => JP.UI.addEvidence(id);
   JP.RUN.repoEvidence = (arg, ctx) => { A.evidenceFromRepo(arg.claim, arg.file); const x = L.claim(arg.claim), key = JP.me.id + '|' + ctx.key;
-    JP.aiSay(key, { text: '已经关联上了，这句现在是有材料证明。' + (x.c.fix ? x.c.fix.why + '要按材料改吗？' : ''), acts: x.c.fix ? [{ t: '按材料改', run: 'claimFix', arg: { id: arg.claim, yes: true }, pri: true, once: true }, { t: '保持原样', run: 'claimFix', arg: { id: arg.claim, yes: false }, once: true }] : null }); };
+    if (x?.c.src?.f !== arg.file) return JP.aiSay(key, { text: '未匹配到这条描述，请核对材料或选择其他文件。' });
+    JP.aiSay(key, { text: '已关联材料。' + (x.c.fix ? x.c.fix.why + '要按材料改吗？' : ''), acts: x.c.fix ? [{ t: '采纳修改', run: 'claimFix', arg: { id: arg.claim, yes: true }, pri: true, once: true }, { t: '保持原样', run: 'claimFix', arg: { id: arg.claim, yes: false }, once: true }] : null }); };
   JP.RUN.claimFix = arg => { A.claimFix(arg.id, arg.yes); JP.toast(arg.yes ? '已按材料修改，用到这句的简历会一起更新' : '保持原样'); };
 })();

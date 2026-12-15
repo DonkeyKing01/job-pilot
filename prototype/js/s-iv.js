@@ -20,10 +20,10 @@
       <${PageHead} title="面试" sub=${'接下来有 ' + up.filter(e => e.kind === 'iv').length + ' 场面试，' + up.filter(e => e.kind === 'dl').length + ' 个截止时间。练过 ' + mocks.length + ' 次模拟面试。'} />
       <${Tabs} v=${tab} on=${k => JP.go('/s/iv?tab=' + k, true)} items=${[{ k: 'cal', t: '日程', n: invites.length }, { k: 'mock', t: '模拟面试', n: mocks.length, q: 1 }, { k: 'notes', t: '面经', n: JP.NOTES.length, q: 1 }]} />
       ${tab === 'cal' ? html`<div class="cols mt16"><div>
-          ${clashes.map(c => { const a = L.app(c.b.appId), mail = clashMailOf(c); return html`<div class="banner coral mb12"><${Ic} n="warning" /><div class="grow"><b>${JP.fmt.day(c.a.at)}两场面试只隔 ${c.gap} 分钟</b><span class="sm" style="margin-left:8px">${c.a.t}（${JP.fmt.hm(c.a.at)}）与 ${c.b.t}（${JP.fmt.hm(c.b.at)}）</span></div><${Btn} s="s" k="p" on=${() => { A.clashSend(a.id, mail); JP.toast('改期邮件已发出'); }}>发改期邮件<//><${Btn} s="s" on=${() => openClashModal(c)}>改邮件<//></div>`; })}
+          ${clashes.map(c => { const a = L.app(c.b.appId), mail = clashMailOf(c); return html`<div class="banner coral mb12"><${Ic} n="warning" /><div class="grow"><b>${JP.fmt.day(c.a.at)}两场面试只隔 ${c.gap} 分钟</b><span class="sm" style="margin-left:8px">${c.a.t}（${JP.fmt.hm(c.a.at)}）与 ${c.b.t}（${JP.fmt.hm(c.b.at)}）</span></div><${Btn} s="s" k="p" on=${() => { A.clashSend(a.id, mail); JP.toast('改期邮件已发出'); }}>发改期邮件<//><${Btn} s="s" on=${() => openClashModal(c)}>编辑邮件<//></div>`; })}
           ${invites.map(a => { const inv = a.invite, co = L.co(a.co).name; return html`<div class="card pad" style="background:var(--lemon-2)"><div class="row"><${Logo} co=${a.co} /><div class="grow"><b style="font-size:15.5px">${co} · ${inv.kind === 'ai' ? 'AI 面试邀请' : inv.round + '待选时间'}</b><p class="ink2 sm">${inv.kind === 'ai' ? '共 ' + inv.n + ' 道题，' + JP.fmt.mdw(inv.dl) + '前完成。正式面试，结果对企业可见。' : '有 ' + inv.slots.length + ' 个时间可选。'}</p></div><${Btn} k="p" on=${() => JP.go(inv.kind === 'ai' ? '/s/iv/formal/' + a.id : '/s/apps/' + a.id + '/prep')}>${inv.kind === 'ai' ? '开始面试' : '去选时间'}<//></div></div>`; })}
           ${Object.keys(days).length ? Object.keys(days).map(d => html`<${Hd} t=${JP.fmt.day(d)} sub=${JP.fmt.mdw(d)} />${days[d].map(e => { const c = clash[e.id]; return html`<div class="card pad-s row"><time class="mono b" style="width:52px">${JP.fmt.hm(e.at)}</time><div class="grow"><b>${e.t}</b><p class="sm mut">${e.kind === 'dl' ? '截止时间' : e.where + '，约 ' + e.dur + ' 分钟'}${e.moving ? '　已申请改期，等对方回复' : ''}</p>${c ? html`<p class="sm" style="color:var(--coral-ink)">和同一天另一场只隔 ${c.gap} 分钟。<a class="srcl" onClick=${() => openClashModal(c)}>申请改期</a></p>` : null}</div>
-            ${e.kind === 'iv' ? html`<${Btn} s="s" on=${() => JP.RUN.mockStart(e.appId)}>练一次<//>` : null}<${Btn} s="s" on=${() => JP.go('/s/apps/' + e.appId + (e.kind === 'iv' ? '/prep' : ''))}>${e.kind === 'iv' ? '面试准备' : '打开'}<//></div>`; })}`) : html`<div class="card"><${Empty} ic="calendar-dots" t="接下来没有面试和截止时间" /></div>`}
+            ${e.kind === 'iv' ? html`<${Btn} s="s" on=${() => JP.RUN.mockStart(e.appId)}>模拟练习<//>` : null}<${Btn} s="s" on=${() => JP.go('/s/apps/' + e.appId + (e.kind === 'iv' ? '/prep' : ''))}>${e.kind === 'iv' ? '面试准备' : '打开'}<//></div>`; })}`) : html`<div class="card"><${Empty} ic="calendar-dots" t="接下来没有面试和截止时间" /></div>`}
         </div><aside><${Hd} t="这一周" sub=${JP.fmt.md(L.week(0)[0]) + '到 ' + JP.fmt.md(L.week(0)[6])} /><div class="card pad-s"><${JP.UI.WeekGrid} /></div>
           <${Note} c="plain"><p>面试和截止时间来自投递进度；${s.conns.cal.on ? '个人日程来自你连接的日历。' : '连接日历后能看到个人日程，方便发现冲突。'}</p><//></aside></div>` : null}
       ${tab === 'mock' ? html`<div class="cols mt16"><div>
@@ -41,34 +41,82 @@
   /* 企业正式面试的作答界面 */
   const FormalSession = ({ id }) => {
     const m = IV.mock(id), [t, setT] = useState(''), [typing, setTyping] = useState(true), [hint, setHint] = useState(false), [rec, setRec] = useState(false), box = useRef(), body = useRef();
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = useRef(null), [voiceError, setVoiceError] = useState('');
     const sig = m ? m.cur + ':' + m.fo + ':' + JP.sum(m.qs, q => q.turns.length) : '';
+    useEffect(() => {
+      setRec(false);
+      setVoiceError('');
+      return () => {
+        const active = recognition.current;
+        recognition.current = null;
+        if (active) active.abort();
+      };
+    }, [id, sig, m?.done]);
     useEffect(() => { setTyping(true); setHint(false); const x = setTimeout(() => { setTyping(false); if (box.current) box.current.focus(); }, 750); return () => clearTimeout(x); }, [sig]);
     useEffect(() => { const el = body.current; if (el) el.scrollTop = el.scrollHeight; }, [sig, typing]);
     useEffect(() => { if (m && m.done) JP.go(m.kind === 'formal' ? '/s/iv/formal/' + m.appId : '/s/iv/report/' + m.id, true); }, [m && m.done]);
     if (!m) return html`<${Page}><${Empty} ic="chats-circle" t="没有这场面试"><${Btn} on=${() => JP.go('/s/iv')}>回面试<//><//><//>`;
     const a = L.app(m.appId), formal = m.kind === 'formal', co = L.co(a.co).name, q = m.qs[m.cur];
-    const send = () => { if (!t.trim() || typing) return; IV.answer(id, t); setT(''); };
-    /* 语音回答：说完转成文字，放进输入框，发出前还能改 */
-    const speak = () => { if (rec || typing || t || !q) return; setRec(true); setTimeout(() => { const cur = IV.mock(id); setRec(false); if (cur && !cur.done) { setT(IV.prepared(cur)); if (box.current) box.current.focus(); } }, 1300); };
+    const send = () => { if (!t.trim() || typing || recognition.current || !q) return; IV.answer(id, t); setT(''); };
+    /* 浏览器只负责将用户的语音转成草稿，发送仍由本人确认。 */
+    const speak = () => {
+      if (!Recognition || typing || !q) return;
+      setVoiceError('');
+      try {
+        if (recognition.current) { recognition.current.stop(); return; }
+        const r = new Recognition();
+        r.lang = 'zh-CN';
+        r.interimResults = true;
+        recognition.current = r;
+        const done = () => {
+          if (recognition.current !== r) return;
+          recognition.current = null;
+          setRec(false);
+          box.current?.focus();
+        };
+        r.onresult = e => {
+          if (recognition.current !== r) return;
+          const transcript = Array.from(e.results, result => result[0].transcript).join('').trim();
+          if (transcript) setT([t, transcript].filter(Boolean).join('\n'));
+        };
+        r.onerror = e => {
+          if (recognition.current !== r) return;
+          setVoiceError(e.error === 'no-speech' ? '没有听到回答，可以重试或打字。' : '语音转写暂不可用，请打字作答。');
+          done();
+        };
+        r.onend = done;
+        setRec(true);
+        r.start();
+      } catch {
+        const active = recognition.current;
+        recognition.current = null;
+        setRec(false);
+        setVoiceError('语音转写暂不可用，请打字作答。');
+        box.current?.focus();
+        if (active) active.abort();
+      }
+    };
+    const voiceHint = voiceError || (rec ? '正在转写，结束后可以编辑。' : Recognition ? '浏览器语音转写可能使用在线服务。' : '当前浏览器不支持语音转写，请打字作答。');
     const hints = q ? L.myClaims().filter(c => c.tags.some(x => L.keysOf(q.key).includes(x))).slice(0, 3) : [];
     const quit = () => JP.confirm({ title: formal ? '现在提交' : '结束这次练习', body: formal ? '还有 ' + (m.qs.length - m.cur) + ' 道题没答。现在提交的话，没答的题会记为未作答，企业看得到。' : '已经答过的题会出报告，没答的不算。', ok: formal ? '提交' : '结束', k: formal ? 'd' : 'p', out: formal ? true : undefined, on: () => IV.finish(id) });
     return html`<div class="iv"><div class="iv-main">
       <div class="iv-top"><a class="ibtn" aria-label="返回" onClick=${() => JP.back('/s/iv?tab=mock', '/s/iv/mock')}><${Ic} n="arrow-left" /></a><b>${formal ? co + '的 AI 面试' : '模拟面试'}</b><span class="sm mut nw">${formal ? '' : co + ' · ' + m.round}</span>
         <${Tag} c=${formal ? 'coral' : 'plain'}>${formal ? '正式 · 结果对' + co + '可见' : '练习 · 仅自己可见'}<//><span class="sp"></span>
-        <span class="iv-prog">${m.qs.map((x, i) => html`<i class=${i < m.cur ? 'd' : i === m.cur ? 'c' : ''}></i>`)}</span><span class="sm mut nw">第 ${Math.min(m.cur + 1, m.qs.length)} / ${m.qs.length} 题</span><${Btn} s="s" on=${quit}>${formal ? '提交' : '结束'}<//></div>
+        <span class="iv-prog">${m.qs.map((x, i) => html`<i class=${i < m.cur ? 'd' : i === m.cur ? 'c' : ''}></i>`)}</span><span class="sm mut nw">第 ${Math.min(m.cur + 1, m.qs.length)} / ${m.qs.length} 题</span><${Btn} s="s" dis=${rec} on=${quit}>${formal ? '提交' : '结束'}<//></div>
       <div class="iv-b" ref=${body}>
         ${m.qs.map((x, i) => (i > m.cur ? null : html`${x.turns.map((tn, k) => html`<div class="iv-q"><${Ava} ch="面" /><div><small>${k ? '追问' : '第 ' + (i + 1) + ' 题 · ' + JP.SK[x.key]}</small>${tn.q}</div></div>${tn.a ? html`<div class="iv-a">${tn.a}</div>` : html`<div class="iv-a mut">跳过了</div>`}`)}`))}
         ${q ? html`<div class="iv-q"><${Ava} ch="面" /><div><small>${m.fo ? '追问' : '第 ' + (m.cur + 1) + ' 题 · ' + JP.SK[q.key]}</small>${typing ? html`<span class="typing"><i></i><i></i><i></i></span>` : m.ask}</div></div>` : null}
       </div>
-      <div class="iv-f"><div class="ask"><textarea ref=${box} rows="3" placeholder=${typing ? '' : rec ? '正在听，说完会转成文字' : '输入你的回答，或者点话筒用语音回答。尽量具体：当时的情况、你做了什么、结果怎样。'} value=${t} disabled=${!q || rec} onInput=${e => setT(e.target.value)} onKeyDown=${e => { if (e.key === 'Tab' && !t && q && !typing) { e.preventDefault(); setT(IV.prepared(m)); } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } }}></textarea>
-        <button type="button" class=${cls('mic tip', rec && 'on')} data-tip=${rec ? '正在听' : '语音回答'} aria-label="语音回答" disabled=${!q || typing || !!t} onClick=${speak}><${Ic} n="microphone" c="m" /></button>
-        <button type="button" class="send" aria-label="发送" disabled=${!t.trim() || typing} onClick=${send}><${Ic} n="arrow-up" c="m" /></button></div>
-        <p class="row sm mut mt8">Enter 发送，Shift + Enter 换行。语音转出的文字发出前可以改。<span class="sp"></span><${Lnk} on=${() => { if (!typing && q) { IV.answer(id, ''); setT(''); } }}>跳过这道题<//></p></div>
+      <div class="iv-f"><div class="ask"><textarea ref=${box} rows="3" placeholder=${typing ? '' : rec ? '正在转写…' : '输入你的回答'} value=${t} disabled=${!q} readOnly=${rec} onInput=${e => setT(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } }}></textarea>
+        <button type="button" class=${cls('mic tip', rec && 'on')} data-tip=${rec ? '结束转写' : '语音回答'} aria-label=${rec ? '结束转写' : '语音回答'} disabled=${!q || typing || !Recognition} onClick=${speak}><${Ic} n="microphone" c="m" /></button>
+        <button type="button" class="send" aria-label="发送" disabled=${!q || !t.trim() || typing || rec} onClick=${send}><${Ic} n="arrow-up" c="m" /></button></div>
+        <p class="row sm mut mt8">Enter 发送，Shift + Enter 换行。<span role="status">${voiceHint}</span><span class="sp"></span><${Lnk} on=${() => { if (!typing && q && !recognition.current) { IV.answer(id, ''); setT(''); } }}>跳过这道题<//></p></div>
     </div>
     <aside class="iv-side">
       <h4 class="b">本场题目</h4><ol class="mt8">${m.qs.map((x, i) => html`<li class="todo-li"><span class="mono mut" style="width:16px">${i + 1}</span><span class="grow">${JP.SK[x.key]}</span>${i < m.cur ? html`<${Tag} c="plain">答过了<//>` : i === m.cur ? html`<${Tag} c="lemon">正在答<//>` : null}</li>`)}</ol>
       ${formal ? html`<${Note} c="coral" title="这是正式面试"><p>题目由${co}的面试官确认过。你的回答会原样交给对方，由面试官复核后给出结论。</p><p class="mt8">这里不提供提示。</p><//>`
-        : html`<h4 class="b mt24">想不起来的时候</h4>${hint ? html`<div class="card pad-s mt8">${hints.length ? html`<p class="sm mut">这道题可以用的经历：</p>${hints.map(c => html`<p class="sm mt8">${c.text}<br /><span class="mut">${c.expName}　${JP.EV[c.ev].t}</span></p>`)}` : html`<p class="sm mut">项目经历里没有直接相关的内容，可以讲一段相近的经历。</p>`}</div>` : html`<p class="mt8"><${Btn} s="s" ic="lightbulb" dis=${!q || typing} on=${() => setHint(true)}>看提示<//></p>`}
+        : html`<h4 class="b mt24">想不起来的时候</h4>${hint ? html`<div class="card pad-s mt8">${hints.length ? html`<p class="sm mut">这道题可以用的经历：</p>${hints.map(c => html`<p class="sm mt8">${c.text}<br /><span class="mut">${c.expName}　${JP.EV[c.ev].t}</span></p>`)}` : html`<p class="sm mut">项目经历里没有直接相关的内容，可以讲一段相近的经历。</p>`}</div>` : html`<p class="mt8"><${Btn} s="s" ic="lightbulb" dis=${!q || typing} on=${() => setHint(true)}>查看提示<//></p>`}
           <${Note} c="plain"><p>这是练习，记录只有你自己能看到，不会给任何企业。</p><//>`}
     </aside></div>`;
   };
@@ -296,7 +344,7 @@
       <div class="practice-feedback sm" role="status">${mediaMessage || (listening ? '正在转写，说完后可以编辑文字。' : '')}</div>
       ${!joined ? html`<section class="practice-lobby card pad">
         <div class="grow"><h2>准备好就开始</h2><p class="ink2">${skillQuestions.length} 道岗位题，每题最多追问两次。可以直接打字，也可以在浏览器支持时用语音作答。</p></div>
-        <${Lnk} go=${prep}>看岗位备考<//><${Btn} k="p" ic="play" on=${() => { setJoined(true); setMediaMessage(''); }}>进入面试<//>
+        <${Lnk} go=${prep}>查看备考资料<//><${Btn} k="p" ic="play" on=${() => { setJoined(true); setMediaMessage(''); }}>进入面试<//>
       </section>` : html`<section class="practice-answer card pad">
         <div class="practice-question-head">
           <p class="practice-eyebrow">${IV.isWarmup(q) ? topic : '第 ' + (skillIndex + 1) + ' / ' + skillQuestions.length + ' 题 · ' + topic}</p>
@@ -343,12 +391,12 @@
     }) : [];
     return html`<${Page}>
       <${PageHead} back=${() => JP.back('/s/iv?tab=mock')} crumb=${[['面试', '/s/iv?tab=mock'], [formal ? 'AI 面试作答记录' : '模拟面试报告']]} title=${formal ? 'AI 面试作答记录' : '模拟面试报告'} sub=${jobOf(m) + '　' + m.round + '　' + JP.fmt.mdw(m.at) + ' ' + JP.fmt.hm(m.at) + '　约 ' + m.dur + ' 分钟'}>
-        <${Stamp} out=${formal} /><${Btn} on=${() => JP.go('/s/apps/' + a.id + '/prep')}>回面试准备<//>${formal ? null : html`<${Btn} k="p" ic="play" on=${() => JP.RUN.mockStart(a.id, { n: m.qs.filter(q => !IV.isWarmup(q)).length || 5 })}>再练一次<//>`}<//>
+        <${Stamp} out=${formal} /><${Btn} on=${() => JP.go('/s/apps/' + a.id + '/prep')}>回面试准备<//>${formal ? null : html`<${Btn} k="p" ic="play" on=${() => JP.RUN.mockStart(a.id, { n: m.qs.filter(q => !IV.isWarmup(q)).length || 5 })}>重新练习<//>`}<//>
       ${formal ? html`<div class="banner plain"><${Ic} n="info" />这是你在正式面试里的回答。结论由${L.co(a.co).name}的面试官复核后给出，结果会同步到投递进度。</div>` : html`<div class="cols">
         <div><div class="practice-score"><div style="background:var(--mint-2)"><b>${sum.good}</b><small>讲清楚了</small></div><div style="background:var(--lemon-2)"><b>${sum.weak}</b><small>不够具体</small></div><div style="background:var(--coral-2)"><b>${sum.miss}</b><small>没答到点上</small></div><div class="card"><b>${sum.unanswered}</b><small>未作答</small></div></div>
           ${cmp.length ? html`<div class="card pad-s mt12"><p class="b">同岗位上一次练习<span class="sm mut" style="font-weight:400;margin-left:8px">${JP.fmt.md(prev.at)}那次</span></p><div class="chips mt8">${cmp.map(c => html`<span class=${cls('tag', c.now === c.was ? 'plain' : ({ good: 2, weak: 1, miss: 0 })[c.now] > ({ good: 2, weak: 1, miss: 0 })[c.was] ? 'mint' : 'coral')}>${JP.SK[c.key]}：${JP.GRADE[c.was].t} → ${JP.GRADE[c.now].t}</span>`)}</div></div>` : null}</div>
         <div><div class="card pad-s"><p class="b">改进建议</p>${m.tips.length ? m.tips.map(tp => { const tk = tp.task && JP.by(JP.S.tasks, tp.task); return html`<div class="todo-li"><${Ic} n=${tp.kind === 'evidence' ? 'upload-simple' : 'repeat'} /><div class="grow"><p>${tp.t}</p><small>${tp.why}</small></div>
-            ${tp.kind === 'evidence' && tp.claim && L.claim(tp.claim) && L.claim(tp.claim).c.ev === 'self' ? html`<${Btn} s="xs" on=${() => JP.UI.addEvidence(tp.claim)}>去补<//>` : null}${tk ? html`<${Tag} c="plain">${tk.done ? '已做完' : '已在计划里'}<//>` : html`<${Btn} s="xs" k="p" on=${() => { IV.tipToTask(m.id, tp.id); JP.toast('已加入提升计划'); }}>加入计划<//>`}</div>`; }) : html`<p class="sm mut mt8">${sum.good + sum.weak + sum.miss ? '本场没有新的改进任务。' : '答过岗位题后，这里会给出改进建议。'}</p>`}</div></div></div>`}
+            ${tp.kind === 'evidence' && tp.claim && L.claim(tp.claim) && L.claim(tp.claim).c.ev === 'self' ? html`<${Btn} s="xs" on=${() => JP.UI.addEvidence(tp.claim)}>补充材料<//>` : null}${tk ? html`<${Tag} c="plain">${tk.done ? '已做完' : '已在计划里'}<//>` : html`<${Btn} s="xs" k="p" on=${() => { IV.tipToTask(m.id, tp.id); JP.toast('已加入提升计划'); }}>加入计划<//>`}</div>`; }) : html`<p class="sm mut mt8">${sum.good + sum.weak + sum.miss ? '本场没有新的改进任务。' : '答过岗位题后，这里会给出改进建议。'}</p>`}</div></div></div>`}
       <${Hd} t="逐题" sub=${formal ? '' : '每条评价都指到你的原话'} />
       ${m.qs.map((q, i) => {
         const g = formal ? IV.qGrade(q) : IV.practiceGrade(q), warmup = IV.isWarmup(q), answered = IV.answered(q);
@@ -377,19 +425,19 @@
     if (!a) return html`<${Page}><${Empty} t="没有这条投递" /><//>`;
     const co = L.co(a.co).name, job = L.job(a.jobId), inv = a.invite, done = JP.S.mocks.find(m => m.appId === appId && m.kind === 'formal' && m.done), live = JP.S.mocks.find(m => m.appId === appId && m.kind === 'formal' && !m.done);
     if (done) return html`<${Page} narrow=${true}><div class="card pad" style="margin-top:40px"><div class="empty"><i style="border-style:solid;border-color:var(--ink);background:var(--mint);color:var(--ink)"><${Ic} n="check" c="l" /></i><b style="font-size:18px">作答记录已提交给${co}</b><span>面试官复核之后，结果会同步到投递进度，也会出现在首页的待办里。</span>
-      <div class="row mt12"><${Btn} k="p" on=${() => JP.go('/s/apps/' + appId)}>回岗位工作区<//><${Btn} on=${() => JP.go('/s/iv/report/' + done.id)}>看我的作答记录<//></div></div></div><//>`;
-    if (!inv || inv.kind !== 'ai') return html`<${Page} narrow=${true}><div class="card"><${Empty} ic="microphone-stage" t=${co + '还没有发来 AI 面试邀请'} sub="收到邀请后会出现在首页的待办里。"><${Btn} on=${() => JP.go('/s/apps/' + appId + '/prep')}>去面试准备<//><//></div><//>`;
+      <div class="row mt12"><${Btn} k="p" on=${() => JP.go('/s/apps/' + appId)}>回岗位工作区<//><${Btn} on=${() => JP.go('/s/iv/report/' + done.id)}>查看作答记录<//></div></div></div><//>`;
+    if (!inv || inv.kind !== 'ai') return html`<${Page} narrow=${true}><div class="card"><${Empty} ic="microphone-stage" t=${co + '还没有发来 AI 面试邀请'} sub="收到邀请后会出现在首页的待办里。"><${Btn} on=${() => JP.go('/s/apps/' + appId + '/prep')}>面试准备<//><//></div><//>`;
     return html`<${Page} narrow=${true}>
       <${PageHead} crumb=${[['面试', '/s/iv'], [co]]} title=${co + '的 AI 面试'} sub=${job.short || job.title}><${Stamp} out=${true} /><//>
       <div class="card pad"><${JP.UI.Kv} rows=${[['题量', inv.n + ' 道题，每道可能追问一到两次'], ['时长', '约 ' + (inv.min || 30) + ' 分钟，开始后请一次做完'], ['截止', JP.fmt.mdw(inv.dl) + ' ' + JP.fmt.hm(inv.dl)], ['题目', '由' + co + '的面试官确认，围绕你投递时的简历']]} />
         <hr class="hr" /><${Note} c="coral" title="谁能看到"><p>这是正式面试。你的作答记录和整理出的报告，对${co}这个职位的招聘团队可见：HR、用人经理、被安排的面试官。报告只整理你的回答，是否通过由面试官和用人经理决定。</p><p class="mt8">你之前的模拟面试记录对方看不到。</p><//>
         <p class="mt16"><${Chk} on=${ok} set=${setOk}>我知道这场面试的作答记录对${co}可见<//></p>
-        <div class="row mt16"><${Btn} k="p" ic="play" dis=${!ok && !live} on=${() => { const id = live ? live.id : IV.start(appId, { formal: true }); JP.go('/s/iv/mock/' + id); }}>${live ? '接着答' : '开始面试'}<//><${Btn} on=${() => JP.RUN.mockStart(appId)}>先练一次<//><span class="sp"></span><${Lnk} go=${'/s/apps/' + appId + '/prep'}>看面试准备<//></div></div>
+        <div class="row mt16"><${Btn} k="p" ic="play" dis=${!ok && !live} on=${() => { const id = live ? live.id : IV.start(appId, { formal: true }); JP.go('/s/iv/mock/' + id); }}>${live ? '接着答' : '开始面试'}<//><${Btn} on=${() => JP.RUN.mockStart(appId)}>模拟练习<//><span class="sp"></span><${Lnk} go=${'/s/apps/' + appId + '/prep'}>面试准备<//></div></div>
     <//>`;
   };
 
   JP.page('s/iv/mock/:id', Session, { asst: false, ctx: () => ({ key: 'iv', label: '' }) });
-  JP.page('s/iv/report/:id', Report, { ctx: p => { const m = IV.mock(p.id); return { key: m ? 'app:' + m.appId : 'iv', appId: m && m.appId, jobId: m && L.app(m.appId).jobId, label: m ? jobOf(m) : '', sug: ['帮我找这句话的材料', '下一步该做什么'] }; } });
+  JP.page('s/iv/report/:id', Report, { ctx: p => { const m = IV.mock(p.id); return { key: m ? 'app:' + m.appId : 'iv', appId: m && m.appId, jobId: m && L.app(m.appId).jobId, label: m ? jobOf(m) : '', sug: ['查找经历材料', '下一步该做什么'] }; } });
   JP.page('s/iv/formal/:appId', Formal, { ctx: p => ({ key: 'app:' + p.appId, appId: p.appId, label: '' }) });
-  JP.page('s/iv', Hub, { ctx: () => ({ key: 'iv', label: '', sug: ['这周有什么安排', '帮我准备屿山网络的面试'] }) });
+  JP.page('s/iv', Hub, { ctx: () => ({ key: 'iv', label: '', sug: ['查看本周日程', '准备下一场面试'] }) });
 })();

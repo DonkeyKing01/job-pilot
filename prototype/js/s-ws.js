@@ -66,7 +66,7 @@
       <div class="flow-wrap"><div class="flow">
         <${Wires} edges=${edges} dep=${JP.rev + a.id} />
         <${Node} n="jd" col="1" row="1" src=${true} ic="briefcase" t="职位 JD" foot=${html`<${Btn} on=${() => JP.drawer(JdDrawer, { id: job.id })}>查看<//>`}><span class="big">${job.reqs.length}<small>条任职要求</small></span><p>${job.srcName}${job.ver ? '，第 ' + job.ver + ' 版' : ''}。${JP.fmt.md(job.dl)}截止。</p><//>
-        <${Node} n="match" col="2" row="1" st=${st.match.st} ic="list-checks" t="匹配分析" go=${base + 'match'} foot=${st.match.st === 'warn' ? html`<${Btn} k="p" on=${() => JP.go(base + 'match')}>看变化<//>` : null}>
+        <${Node} n="match" col="2" row="1" st=${st.match.st} ic="list-checks" t="匹配分析" go=${base + 'match'} foot=${st.match.st === 'warn' ? html`<${Btn} k="p" on=${() => JP.go(base + 'match')}>查看变化<//>` : null}>
           <span class="big">${sum.ok}<small>/ ${sum.n} 条有材料证明</small></span><ul class="mini">${sum.self ? html`<li><${Ic} n="quotes" />${sum.self} 条仅本人描述</li>` : null}${sum.check ? html`<li><${Ic} n="question" />${sum.check} 条待面试核实</li>` : null}${sum.none ? html`<li><${Ic} n="minus" />${sum.none} 条暂无相关经历</li>` : null}</ul>
           ${st.match.st === 'warn' ? html`<p class="warnline">项目经历有更新，结果变了。看看简历要不要跟着改。</p>` : null}<//>
         <${Node} n="resume" col="3" row="1" st=${st.resume.st} ic="file-text" t="定制简历" go=${base + 'resume'}>
@@ -77,7 +77,7 @@
           <span class="big">${s.exps.length}<small>段经历，${mine.length} 条描述已确认</small></span>${todoC ? html`<p class="youline">还有 ${todoC} 条新整理出的描述等你确认。</p>` : html`<p>每条都标了有没有材料证明。</p>`}<//>
         <${Node} n="review" col="2" row="2" st=${st.review.st} ic="arrows-clockwise" t="复盘" go=${base + 'review'}>
           <span class="big">${st.review.out}</span><p>${fb ? '收到 ' + fb + ' 条企业反馈。' : ''}${tasks ? '提升计划里还有 ' + tasks + ' 件没做完。' : '面试后在这里记下问了什么、哪里没答好。'}</p><//>
-        <${Node} n="prep" col="3" row="2" st=${st.prep.st} ic="chats-circle" t="面试准备" go=${base + 'prep'} foot=${a.st !== 'end' ? html`<${Btn} k=${st.prep.st === 'you' ? 'p' : ''} on=${() => JP.RUN.mockStart(a.id)}>练一次<//>` : null}>
+        <${Node} n="prep" col="3" row="2" st=${st.prep.st} ic="chats-circle" t="面试准备" go=${base + 'prep'} foot=${a.st !== 'end' ? html`<${Btn} k=${st.prep.st === 'you' ? 'p' : ''} on=${() => JP.RUN.mockStart(a.id)}>模拟面试<//>` : null}>
           <span class="big">${st.prep.out}</span><p>${st.prep.sub ? st.prep.sub + '。' : ''}${a.st !== 'end' && a.st !== 'offer' && JP.IV.focus(a).length ? '有 ' + JP.IV.focus(a).length + ' 个点最可能被追问。' : ''}</p><//>
         <${Node} n="ext" col="4" row="2" ext=${true} ic="buildings" t=${L.co(a.co).name + '的进度'}>
           ${sent ? html`<span class="big" style="color:var(--ink)">${i.label}</span><div class="mt8"><${Beads} v=${i.beads} /></div><p class="mt8">${a.flow.join(' → ')}</p><p class="sm mut mt4">进度来源：${JP.SRC[a.src]}，${JP.fmt.agoX(a.upd)}更新</p>` : html`<p>投递后，对方的处理进度会显示在这里：${a.flow.slice(1).join(' → ')}。</p>`}<//>
@@ -92,13 +92,13 @@
     const tip = r => (r.st === 'ok' ? '' : r.st === 'self' ? '只有你自己的描述。补一份材料就能变成有材料证明；补不了的，面试时准备好讲清数据和做法。' : r.st === 'check' ? '这条企业要在面试里核实。准备一件具体的事，说清分歧、你做了什么、结果怎样。' : '项目经历里没有相关内容。做过的话，先去项目经历里补上；没做过的不用硬写，面试被问到时照实说。');
     const seen = () => A.wsRefresh(a.id);
     return html`<div class="ws-b"><div class="ws-scroll"><div class="ws-in">
-      ${stale ? html`<div class="banner coral"><${Ic} n="warning" /><span>项目经历有更新，下面是按最新经历算的结果。定制简历是按之前的结果写的，看看要不要跟着改。</span><span class="sp"></span><${Btn} s="s" k="p" on=${() => { seen(); JP.go('/s/apps/' + a.id + '/resume'); }}>去改简历<//><${Btn} s="s" on=${seen}>知道了<//></div>` : null}
+      ${stale ? html`<div class="banner coral"><${Ic} n="warning" /><span>项目经历有更新，下面是按最新经历算的结果。定制简历是按之前的结果写的，看看要不要跟着改。</span><span class="sp"></span><${Btn} s="s" k="p" on=${() => { seen(); JP.go('/s/apps/' + a.id + '/resume'); }}>核对简历<//><${Btn} s="s" on=${seen}>标记已读<//></div>` : null}
       <div class="cols w3 mt16"><div>
         <div class="card"><div class="card-h"><h3>任职要求逐条对照</h3><span>${job.reqs.length} 条。企业看你的材料时，用的是同一份对照。</span></div><div class="card-b"><ol class="match">${rows.map((r, i) => html`<li>
           <span class="no">${i + 1}</span><h4>${r.req.text}<small>${r.req.w === 3 ? '重点 · ' : ''}${VF_T[r.req.vf] || VF_T.doc}</small></h4><${Ev} s=${r.st} />
-          <div class="evd">${r.hit.slice(0, 2).map(h => html`<p>${h.text}<br /><span class="from">${h.expName}　${JP.EV[h.ev].t}</span> ${h.src ? html`<a class="srcl" onClick=${() => JP.showSrc(h.id)}><${Ic} n="file-text" />看材料</a>` : html`<a class="srcl" onClick=${() => JP.UI.addEvidence(h.id)}><${Ic} n="upload-simple" />补材料</a>`}</p>`)}
+          <div class="evd">${r.hit.slice(0, 2).map(h => html`<p>${h.text}<br /><span class="from">${h.expName}　${JP.EV[h.ev].t}</span> ${h.src ? html`<a class="srcl" onClick=${() => JP.showSrc(h.id)}><${Ic} n="file-text" />查看材料</a>` : html`<a class="srcl" onClick=${() => JP.UI.addEvidence(h.id)}><${Ic} n="upload-simple" />补充材料</a>`}</p>`)}
             ${r.hit.length > 2 ? html`<p class="from">还有 ${r.hit.length - 2} 条相关经历</p>` : null}${tip(r) ? html`<p class="from">${tip(r)}</p>` : null}</div></li>`)}</ol></div></div>
-        <p class="row mt20"><span class="sp"></span>${sent ? null : html`<${Btn} k="p" icr="arrow-right" on=${() => JP.go('/s/apps/' + a.id + '/resume')}>去改定制简历<//>`}</p>
+        <p class="row mt20"><span class="sp"></span>${sent ? null : html`<${Btn} k="p" icr="arrow-right" on=${() => JP.go('/s/apps/' + a.id + '/resume')}>核对定制简历<//>`}</p>
       </div><aside class="side">
         <div class="card pad-s"><${JP.UI.Tri} sum=${sum} /><p class="sm mut mt12">${a.ws.matchAt ? '上次分析：' + JP.fmt.ago(a.ws.matchAt) : ''}</p></div>
         <div class="card pad-s"><h4 class="b">硬性条件</h4><${JP.UI.HardList} rows=${hard.map(x => Object.assign({}, x, { have: x.ask ? '待确认' : x.pass ? '' : x.have }))} /></div>
@@ -126,7 +126,7 @@
     const cov = r ? L.matchSum(L.resumeCover(r, job)) : null, closed = JP.D(job.dl) < JP.now();
     const logs = JP.S.vis.log.filter(x => x.co === co).slice(0, 5), c = L.candOfApp(a.id);
     if (sent) return html`<div class="ws-b"><div class="ws-scroll"><div class="ws-in" style="max-width:820px">
-      <div class="banner mint"><${Ic} n="check-circle" />${JP.fmt.mdw(a.sentAt || a.tl[0].at)}已投递，现在是「${L.appInfo(a).label}」。<${Btn} s="s" on=${() => JP.go('/s/apps/' + a.id + '/prep')}>去面试准备<//></div>
+      <div class="banner mint"><${Ic} n="check-circle" />${JP.fmt.mdw(a.sentAt || a.tl[0].at)}已投递，现在是「${L.appInfo(a).label}」。<${Btn} s="s" on=${() => JP.go('/s/apps/' + a.id + '/prep')}>面试准备<//></div>
       <div class="card pad mt16"><h3 class="b" style="font-size:15px">投递记录</h3><div class="mt12"><${Kv} wide=${true} rows=${[['投递时间', JP.fmt.mdw(a.sentAt || a.tl[0].at) + ' ' + JP.fmt.hm(a.sentAt || a.tl[0].at)], ['用的简历', html`<a class="srcl" onClick=${() => JP.go('/s/apps/' + a.id + '/resume')}>${r ? L.resumeLabel(r) : ''}</a>`], a.share ? ['附上的材料', a.share.full.length ? a.share.full.map(x => L.exp(x).name).join('、') : '没有附材料，对方只能看到文字和标记'] : null, ['进度来源', JP.SRC[a.src]], (a.supp || []).some(x => x.sent) ? ['投递后补充', a.supp.filter(x => x.sent).map(x => x.name + '（' + JP.fmt.ago(x.sent) + '）').join('、')] : null]} /></div></div>
       ${c ? html`<div class="card pad"><h3 class="b" style="font-size:15px">对方的查看记录</h3>${logs.length ? html`<ul class="tl mt12">${logs.map(x => html`<li class="d"><time>${JP.fmt.ago(x.at)}</time>${x.what}</li>`)}</ul>` : html`<p class="sm mut mt8">对方还没有打开过你的材料。</p>`}</div>` : null}
       <div class="card pad"><h3 class="b" style="font-size:15px">时间线</h3><ul class="tl mt12">${a.tl.slice().reverse().map(x => html`<li class="d"><time>${JP.fmt.ago(x.at)} · ${JP.SRC[x.src] || ''}</time>${x.t}</li>`)}</ul></div>
@@ -137,15 +137,15 @@
       ${closed ? html`<div class="banner coral"><${Ic} n="warning" />这个职位已经过了截止时间。</div>` : null}
       <div class="card pad"><div class="row"><span class="num">1</span><h3 class="b grow" style="font-size:15.5px">硬性条件</h3><${Tag} c=${pass ? 'mint' : 'coral'}>${pass ? (hard.some(x => x.ask) ? '符合，有 1 项待确认' : '全部符合') : '有不符合的'}<//></div><${JP.UI.HardList} rows=${hard} you=${true} /></div>
       <div class="card pad"><div class="row"><span class="num">2</span><h3 class="b grow" style="font-size:15.5px">简历</h3>${r && r.locked ? html`<${Tag} c="mint">已定稿<//>` : html`<${Tag} c="lemon">未定稿<//>`}</div>
-        ${r && r.locked ? html`<p class="ink2 mt12">用${L.resumeLabel(r).replace(/^.*第/, '定制简历第')}，${r.items.length} 段经历，${L.resumeCount(r)} 句。${cov.n} 条任职要求里写到了 ${cov.n - cov.none} 条。</p><p class="mt8"><${Lnk} go=${'/s/apps/' + a.id + '/resume'}>再看一眼简历<//></p>` : html`<p class="ink2 mt12">${r && r.pending.length ? '简历里还有 ' + r.pending.length + ' 处修改没确认。' : ''}定稿之后才能投，定稿的版本不能再改。</p><p class="mt12"><${Btn} k="p" on=${() => JP.go('/s/apps/' + a.id + '/resume')}>去定稿<//></p>`}</div>
+        ${r && r.locked ? html`<p class="ink2 mt12">用${L.resumeLabel(r).replace(/^.*第/, '定制简历第')}，${r.items.length} 段经历，${L.resumeCount(r)} 句。${cov.n} 条任职要求里写到了 ${cov.n - cov.none} 条。</p><p class="mt8"><${Lnk} go=${'/s/apps/' + a.id + '/resume'}>查看简历<//></p>` : html`<p class="ink2 mt12">${r && r.pending.length ? '简历里还有 ' + r.pending.length + ' 处修改没确认。' : ''}定稿之后才能投，定稿的版本不能再改。</p><p class="mt12"><${Btn} k="p" on=${() => JP.go('/s/apps/' + a.id + '/resume')}>核对简历<//></p>`}</div>
       ${inSite ? html`<div class="card pad"><div class="row"><span class="num">3</span><h3 class="b grow" style="font-size:15.5px">附上哪些经历的材料</h3><${Stamp} out=${true} /></div>
         <p class="ink2 mt12">附上之后，对方点开一句话就能看到它出自哪份材料的哪一段。不附的话，对方只能看到文字和「有材料证明」的标记。附上的材料只有这个职位的招聘团队能看。</p>
         <div class="col g8 mt12">${r ? r.items.map(it => { const e = L.exp(it.exp), can = withFiles.includes(it.exp), n = it.bullets.filter(b => { const v = L.bullet(r, b); return v.claim && v.claim.src; }).length; return html`<div class="box row"><${Chk} on=${can && full.includes(it.exp)} dis=${!can} set=${v => setFull(v ? full.concat(it.exp) : full.filter(x => x !== it.exp))}><b>${e.name}</b><//><span class="sm mut grow">${can ? n + ' 句有出处，来自 ' + e.files.length + ' 份材料' : '这段经历没有可以附的材料'}</span></div>`; }) : null}</div>
-        <p class="mt12"><${Btn} ic="eye" dis=${!r || !r.locked} on=${() => JP.modal(PreviewModal, { appId: a.id, share })}>预览对方看到的样子<//></p></div>
+        <p class="mt12"><${Btn} ic="eye" dis=${!r || !r.locked} on=${() => JP.modal(PreviewModal, { appId: a.id, share })}>预览企业视角<//></p></div>
         <div class="row mt20"><${Btn} k="p" ic="paper-plane-tilt" dis=${!r || !r.locked || !pass || closed} on=${doSubmit}>确认投递<//><span class="sm mut">${!pass ? '硬性条件不符合，投不了。' : !r || !r.locked ? '先把简历定稿。' : '投出后对方马上能收到。'}</span></div>`
       : html`<div class="card pad"><div class="row"><span class="num">3</span><h3 class="b grow" style="font-size:15.5px">去官网投递</h3></div>
-        <p class="ink2 mt12">这个职位是从${co}官网收录的，要去官网填表。先导出简历 PDF，表单里常见的字段也整理好了，填完回来点「我已投递」。</p>
-        <div class="row mt12 wrap"><${Btn} ic="download-simple" dis=${!r || !r.locked} on=${() => JP.printResume(a.resume)}>导出简历 PDF<//><${Btn} ic="clipboard-text" dis=${!r} on=${() => JP.modal(FillModal, { appId: a.id })}>网申常用信息<//><${Btn} k="p" ic="check" dis=${!r || !r.locked || !pass} on=${() => { A.submit(a.id, { full: [] }); JP.toast('已记为已投递，用的是这版简历'); }}>我已投递<//></div></div>`}
+        <p class="ink2 mt12">这个职位是从${co}官网收录的，要去官网填表。先导出简历 PDF，表单里常见的字段也整理好了，提交后请在这里点击「标记已投递」。</p>
+        <div class="row mt12 wrap"><${Btn} ic="download-simple" dis=${!r || !r.locked} on=${() => JP.printResume(a.resume)}>导出简历 PDF<//><${Btn} ic="clipboard-text" dis=${!r} on=${() => JP.modal(FillModal, { appId: a.id })}>网申常用信息<//><${Btn} k="p" ic="check" dis=${!r || !r.locked || !pass} on=${() => { A.submit(a.id, { full: [] }); JP.toast('已记为已投递，用的是这版简历'); }}>标记已投递<//></div></div>`}
     </div></div></div>`;
   };
 
@@ -163,14 +163,14 @@
       <nav class="stepper"><a class=${cls('ov', !step && 'on')} onClick=${() => JP.go(base)}><${Ic} n="flow-arrow" c="m" />总览</a>
         ${steps.map((s, n) => html`${n ? html`<span class="sep"></span>` : null}<a class=${cls(s.st, step === s.k && 'on')} onClick=${() => JP.go(base + '/' + s.k)}><i>${s.st === 'done' ? html`<${Ic} n="check" c="s" />` : n + 1}</i>${s.t}</a>`)}</nav>
     </header>
-    ${a.st === 'check' && a.mail ? html`<div class="ws-alert"><${Tag} c="lemon">结果邮件待核实<//><span class="sm grow">发件地址 <b class="mono">${a.mail.from}</b>（历史来自 ${a.mail.usual}）：${a.mail.sub}</span><${Btn} s="xs" k="p" on=${() => { A.verifyMail(a.id, true); JP.toast('已记为未通过'); }}>记为未通过<//><${Btn} s="xs" on=${() => { A.verifyMail(a.id, false); JP.toast('已忽略继续等'); }}>忽略继续等<//></div>` : null}
-    ${pendSupp.length ? html`<div class="ws-alert"><${Tag} c="mint">补充材料<//><span class="sm grow">新补了 ${pendSupp.length} 条材料（${pendSupp.map(x => x.name).join('、')}），是否同步给${L.co(a.co).name}？</span><${Btn} s="xs" k="p" on=${() => { A.suppSend(a.id, true); JP.toast('已同步'); }}>同步给对方<//><${Btn} s="xs" on=${() => A.suppSend(a.id, false)}>不用<//></div>` : null}
+    ${a.st === 'check' && a.mail ? html`<div class="ws-alert"><${Tag} c="lemon">结果邮件待核实<//><span class="sm grow">发件地址 <b class="mono">${a.mail.from}</b>（历史来自 ${a.mail.usual}）：${a.mail.sub}</span><${Btn} s="xs" k="p" on=${() => { A.verifyMail(a.id, true); JP.toast('已记为未通过'); }}>记为未通过<//><${Btn} s="xs" on=${() => { A.verifyMail(a.id, false); JP.toast('已忽略继续等'); }}>继续等待<//></div>` : null}
+    ${pendSupp.length ? html`<div class="ws-alert"><${Tag} c="mint">补充材料<//><span class="sm grow">新补了 ${pendSupp.length} 条材料（${pendSupp.map(x => x.name).join('、')}），是否同步给${L.co(a.co).name}？</span><${Btn} s="xs" k="p" on=${() => { A.suppSend(a.id, true); JP.toast('已同步'); }}>同步给对方<//><${Btn} s="xs" on=${() => A.suppSend(a.id, false)}>取消同步<//></div>` : null}
     ${step === 'resume' ? html`<${JP.UI.ResumeEditor} key=${rid} rid=${rid} appId=${id} pick=${v => JP.go(base + '/resume?v=' + v, true)} onLocked=${() => JP.go(base + '/submit')} />` : C ? html`<${C} a=${a} />` : html`<${Empty} t="没有这一步" />`}`;
   };
   JP.UI.ApplicationDetail = Ws;
   JP.UI.ApplicationMatch = Match;
   JP.UI.ApplicationSubmit = Submit;
-  const SUG = { '': ['下一步该做什么', '帮我准备这家的面试'], match: ['哪条最该补', '帮我找这句话的材料'], resume: ['按 JD 调整项目顺序', '突出性能优化', '检查一下还差什么', '帮我找这句话的材料'], submit: ['检查一下还差什么'], prep: ['出几道题练练', '写一段自我介绍'], review: ['下一步该做什么'] };
+  const SUG = { '': ['下一步该做什么', '帮我准备这家的面试'], match: ['哪条最该补', '帮我找这句话的材料'], resume: ['按 JD 调整项目顺序', '选择要突出的能力', '检查一下还差什么', '帮我找这句话的材料'], submit: ['检查一下还差什么'], prep: ['出几道题练练', '写一段自我介绍'], review: ['下一步该做什么'] };
   const ctxOf = (p, q) => { const a = L.app(p.id); if (!a) return { key: 'apps' }; const job = L.job(a.jobId), step = p.step || ''; return { key: 'app:' + p.id, appId: p.id, jobId: a.jobId, step, rid: step === 'resume' && q.v && L.resume(q.v) ? q.v : a.resume, label: L.co(a.co).name + ' · ' + (job.short || job.title), sug: SUG[step] || SUG[''], hello: '关于这个岗位，有什么要我做的' }; };
   JP.page('s/apps/:id/:step', JP.UI.ApplicationDesk, { asst: true, ctx: ctxOf });
   JP.page('s/apps/:id', JP.UI.ApplicationDesk, { asst: false, ctx: ctxOf });
@@ -180,5 +180,5 @@
   JP.skill({ id: 'ws.gap', side: 's', when: c => !!c.appId, m: /最该补|先补|差什么|短板|哪条/, run: ctx => ({ steps: ['读取匹配分析', '按任职要求的重要程度排'], done: () => { const a = L.app(ctx.appId), rows = L.matchOf(L.job(a.jobId), L.myClaims()).filter(r => r.st !== 'ok').sort((x, y) => y.req.w - x.req.w || ({ self: 0, none: 1, check: 2 })[x.st] - ({ self: 0, none: 1, check: 2 })[y.st]);
     if (!rows.length) return { text: '每条任职要求都有材料证明，没有要补的。' };
     const r = rows[0], h = r.hit[0];
-    return { text: '最该先处理的是第 ' + (r.i + 1) + ' 条「' + r.req.text + '」，现在是' + JP.EV[r.st].t + '。' + (r.st === 'self' ? '你写的是「' + JP.cut(h.text, 24) + '」，补一份材料就能变成有材料证明。' : r.st === 'check' ? '这条靠面试核实，建议先练一次。' : '项目经历里没有相关内容。'), acts: r.st === 'self' ? [{ t: '帮我找找材料', run: 'send', arg: '帮我找这句话的材料', pri: true }] : r.st === 'check' ? [{ t: '练一次', run: 'mockStart', arg: a.id, pri: true }] : [{ t: '去项目经历', go: '/s/resume?tab=exp' }] }; } }) });
+    return { text: '最该先处理的是第 ' + (r.i + 1) + ' 条「' + r.req.text + '」，现在是' + JP.EV[r.st].t + '。' + (r.st === 'self' ? '你写的是「' + JP.cut(h.text, 24) + '」，补一份材料就能变成有材料证明。' : r.st === 'check' ? '这条靠面试核实，建议先练一次。' : '项目经历里没有相关内容。'), acts: r.st === 'self' ? [{ t: '查找材料', run: 'send', arg: '帮我找这句话的材料', pri: true }] : r.st === 'check' ? [{ t: '模拟面试', run: 'mockStart', arg: a.id, pri: true }] : [{ t: '去项目经历', go: '/s/resume?tab=exp' }] }; } }) });
 })();
