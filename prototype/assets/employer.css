@@ -1,29 +1,5 @@
 /* 招聘端沿用 seeker.css 的基础组件。首页按工作队列与面试日程排版。 */
 @media screen {
-  #app > .shell.ent .seeker-bar {
-    grid-template-columns:minmax(155px,1fr) auto minmax(396px,1fr);
-    & .jp-brand {font-family:var(--dsp);font-weight:400}
-    & .employer-role {
-      padding-left:14px;border-left:1px solid var(--hair);font-size:13px;
-      color:var(--ink-2);font-weight:600;line-height:22px;white-space:nowrap;
-    }
-    @media (max-width:1360px) {
-      grid-template-columns:minmax(155px,1fr) auto minmax(378px,1fr);
-    }
-  }
-  @media (max-width:1080px) {
-    #app > .shell.ent .seeker-bar {
-      grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding-inline:18px;
-      & .seeker-nav {gap:2px}
-      & .seeker-nav button {padding-inline:11px}
-      & .employer-role {padding-left:9px}
-    }
-  }
-  @container (min-width:900px) and (max-width:1000px) {
-    .ent .wb .wm-stage .wm-symbol {display:flex}
-    .ent .wb .wm-stage .wm-name {text-align:left}
-    .ent .wb .wm-stage .wm-name b {font-size:12px}
-  }
   .ent .wb .wb-reply {white-space:pre-line}
   .ent .wb-recruit-update {
     display:flex;align-items:center;justify-content:space-between;gap:12px;

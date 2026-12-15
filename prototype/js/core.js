@@ -96,11 +96,14 @@
   try { view = sessionStorage.getItem(VIEW_KEY) || 'agent'; } catch (e) { view = 'agent'; }
   if (view !== 'agent' && view !== 'classic') view = 'agent';
   Object.defineProperty(JP, 'view', { get: () => view });
-  JP.setView = (v, path) => {
-    if (v !== 'agent' && v !== 'classic') return;
+  const selectView = v => {
     view = v;
     try { sessionStorage.setItem(VIEW_KEY, v); } catch (e) { /* 忽略 */ }
     JP.U.menu = null; JP.U.modal = null; JP.U.drawer = null;
+  };
+  JP.setView = (v, path) => {
+    if (v !== 'agent' && v !== 'classic') return;
+    selectView(v);
     if (path && path !== curFull) JP.go(path); else emit();
   };
 
@@ -142,9 +145,7 @@
     JP.go(fallback || ('/' + JP.me.side + '/home'));
   };
 
-  JP.setMe = (id, path) => {
-    id = currentRole(id);
-    if (!JP.ROLES[id]) return;
+  const selectRole = id => {
     if (me !== id) {
       delete JP.U.workPage;
       delete JP.U.resumeDesk;
@@ -155,6 +156,11 @@
     try { sessionStorage.setItem(ME_KEY, id); } catch (e) { /* 忽略 */ }
     JP.clearHist();
     JP.U.menu = null; JP.U.modal = null; JP.U.drawer = null;
+  };
+  JP.setMe = (id, path) => {
+    id = currentRole(id);
+    if (!JP.ROLES[id]) return;
+    selectRole(id);
     const to = path || (JP.ROLES[id].side === 's' ? '/s/home' : '/e/home');
     if (to !== curFull) JP.go(to); else emit();
   };
@@ -169,13 +175,25 @@
     if (i >= 0) new URLSearchParams(raw.slice(i + 1)).forEach((v, k) => { q[k] = v; });
     return { seg, path: '/' + seg.join('/'), q };
   };
-  JP.route = parse();
-  curFull = fullOf(JP.route);
+  // 先统一目标身份和视图，再渲染页面，避免跳转中间出现空帧。
+  const readRoute = () => {
+    const route = parse(), {seg, q} = route;
+    const role = seg[0] === 'e' && ['hr','mgr'].includes(q.role) ? q.role : null;
+    const target = role || (seg[0] === 's' ? 'seeker' : seg[0] === 'e' && JP.me.side !== 'e' ? 'hr' : me);
+    const mode = ['agent','classic'].includes(q.view) ? q.view : null;
+    if (target !== me) selectRole(target);
+    if (mode && mode !== view) selectView(mode);
+    if (role) delete q.role;
+    if (mode) delete q.view;
+    JP.route = route;
+    curFull = fullOf(route);
+    if (role || mode) history.replaceState(history.state, '', '#' + curFull);
+  };
+  readRoute();
   JP.go = (path, replace) => { if (replace) location.replace('#' + path); else location.hash = path; };
   window.addEventListener('hashchange', () => {
     const prev = JP.route.path, prevFull = curFull;
-    JP.route = parse();
-    curFull = fullOf(JP.route);
+    readRoute();
     if (backing) { backing = false; }
     else if (prev && prev !== '/' && JP.route.path !== prev) {
       if (hist[hist.length - 1] !== prevFull) { hist.push(prevFull); if (hist.length > 30) hist.shift(); }

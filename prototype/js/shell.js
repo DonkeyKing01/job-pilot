@@ -62,9 +62,12 @@
       }
     };
     return html`<header class="jp-bar seeker-bar">
-      <button type="button" class="jp-bar-l jp-brand-link" onClick=${onBrand} aria-label=${classic ? 'JobPilot 首页' : 'JobPilot 新对话'}>
-        <span class="rail-logo jp-logo"><${Ic} n="paper-plane-tilt" /></span><b class="dsp jp-brand">JobPilot</b>
-      </button>
+      <div class="jp-bar-l">
+        <button type="button" class="jp-brand-link" onClick=${onBrand} aria-label=${classic ? 'JobPilot 首页' : 'JobPilot 新对话'}>
+          <span class="rail-logo jp-logo"><${Ic} n="paper-plane-tilt" /></span><b class="dsp jp-brand">JobPilot</b>
+        </button>
+        ${employer && html`<span class="employer-role">${JP.me.role}</span>`}
+      </div>
       <nav class="seeker-nav" aria-label="主导航">
         ${NAV[side].map(([key, label]) => {
           const active = classic && cur === key;
@@ -73,12 +76,11 @@
         })}
       </nav>
       <div class="jp-bar-r">
-        <button type="button" class="seeker-mode" onClick=${changeMode}><${Ic} n=${classic ? 'sparkle' : 'house'} />${classic ? 'AI 工作台' : '传统视图'}</button>
         ${classic && !localDesk() && html`<button type="button" class=${cls('jp-util tip tb', open && 'on')} aria-label="本页助手" aria-pressed=${!!open}
           data-tip=${open ? '收起本页助手' : '打开本页助手（Ctrl K）'} onClick=${toggle}><${Ic} n=${JP.U.busy ? 'circle-notch' : 'chats-circle'} /></button>`}
+        <button type="button" class="seeker-mode" onClick=${changeMode}><${Ic} n=${classic ? 'sparkle' : 'house'} />${classic ? 'AI 工作台' : '传统视图'}</button>
         <button type="button" class=${cls('jp-util tip tb', cur === 'msg' && 'on')} data-tip="消息" aria-label="消息" onClick=${onMsg || (() => JP.go('/' + side + '/msg'))}><${Ic} n="bell" />${unread ? html`<em>${unread}</em>` : null}</button>
         <button type="button" class=${cls('jp-util tip tb', cur === 'set' && 'on')} data-tip="设置" aria-label="设置" onClick=${onSet || (() => JP.go('/' + side + '/set'))}><${Ic} n="gear-six" /></button>
-        ${employer && html`<span class="employer-role">${JP.me.role}</span>`}
         <button type="button" class="who hn-who tip tb" data-tip=${JP.me.name + ' · 切换账号'} aria-label="切换账号" onClick=${e => JP.menu(e, AccountMenu, {side:'bottom'})}>${JP.me.ch}</button>
       </div>
     </header>`;
@@ -112,20 +114,6 @@
     const seg = JP.route.seg;
     if (!seg.length) { JP.route.pat = ''; return html`<${Entry} /><${Layers} />`; }
     const side = seg[0] === 'e' ? 'e' : 's';
-    const requestedRole = side === 'e' && ['hr','mgr'].includes(JP.route.q.role) && JP.route.q.role;
-    if (requestedRole && requestedRole !== JP.me.id) {
-      const current = location.hash.slice(1);
-      setTimeout(() => JP.setMe(requestedRole, current), 0);
-      return null;
-    }
-    if ((JP.me.side === 's') !== (side === 's')) { setTimeout(() => JP.setMe(side === 's' ? 'seeker' : 'hr', location.hash.slice(1)), 0); return null; }
-    if (requestedRole || JP.route.q.view === 'classic' || JP.route.q.view === 'agent') {
-      const targetV = JP.route.q.view;
-      const qClean = Object.assign({}, JP.route.q); delete qClean.view; delete qClean.role;
-      const qsClean = Object.keys(qClean).length ? '?' + new URLSearchParams(qClean).toString() : '';
-      const cleanPath = JP.route.path + qsClean;
-      setTimeout(() => { JP.go(cleanPath, true); if (targetV && JP.view !== targetV) JP.setView(targetV); }, 0);
-    }
     const m = match(seg), o = m ? m.r.opts : {}, pat = m ? m.r.pat : '';
     JP.route.pat = pat;
     JP.matchRoute = pathStr => {
@@ -169,7 +157,6 @@
   JP.start = () => {
     if (window.JP_SPRITE) document.body.insertAdjacentHTML('afterbegin', window.JP_SPRITE);
     JP.boot(); JP.fixThreads();
-    if (JP.route.q.view) JP.setView(JP.route.q.view);
     JP.render(html`<${App} />`, document.getElementById('app'));
   };
 })();

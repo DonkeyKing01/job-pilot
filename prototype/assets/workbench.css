@@ -8,7 +8,7 @@
   .wb .wb-workspace .wb-panel.wide{max-width:60%}
   .wb .wb-workspace .wb-panel .wb-chat-head{padding-inline:14px}
   .wb .wb-workspace .wb-panel .wb-chat-head>b{max-width:70%}
-  .wb .wm-board {flex:none;display:flex;flex-direction:column;height:clamp(225px,30vh,340px);background:white}
+  .wb .wm-board {flex:none;display:flex;flex-direction:column;height:clamp(254px,32vh,328px);background:white}
   .wb .wm-board.wm-closed {height:46px}
   .wb .wm-board.wm-overview {position:absolute;z-index:7;inset:12px clamp(20px,3.6vw,66px) 20px;width:auto;height:auto}
   .wb .wm-head,.wb-chat-head {display:flex;align-items:center;gap:10px;background:white;padding:0 18px 0 22px;min-height:46px;border-bottom:1px solid var(--line);flex:none}
@@ -49,7 +49,6 @@
   .wb .wm-running .wm-symbol {background:var(--lemon)}
   .wb .wm-error,.wb .wm-paused {background:var(--coral-2);border-color:#ba9285}
   .wb .wm-node:enabled:hover,.wb .wm-selected {box-shadow:0 0 0 2px var(--ink);border-color:var(--ink)}
-  .wb .wm-board.wm-has-task:not(.wm-closed):not(.wm-overview){height:clamp(254px,32vh,328px)}
   .wb .wm-journey{container-type:inline-size;flex:1;min-height:0;display:flex;align-items:center;padding:12px 2%;
     background:radial-gradient(#d9e0d9 .85px,transparent 1px) 0 0/17px 17px,#fcfdfb}
   .wb .wm-overview .wm-journey{flex:0 0 clamp(146px,19vh,210px);border-bottom:1px solid var(--line)}
@@ -90,15 +89,18 @@
   @media(max-height:800px){
     .wb .wm-plane .wm-stage{height:45px}.wb .wm-journey{padding-block:9px}
     .wb .wm-strip{padding-block:6px}.wb .wm-strip .wm-node{height:45px;padding-block:4px}
-    .wb .wm-board.wm-has-task:not(.wm-closed):not(.wm-overview){height:236px}
+    .wb .wm-board {height:236px}
   }
-  @container(max-width:1000px){.wb .wm-stage .wm-symbol{display:none}.wb .wm-stage .wm-name{text-align:center}}
+  @container (min-width:960px) and (max-width:1000px) {
+    .wb .wm-plane .wm-stage{padding-inline:5px;gap:4px}
+  }
+  @container(max-width:959px){.wb .wm-stage .wm-symbol{display:none}.wb .wm-stage .wm-name{text-align:center}}
   @media(prefers-reduced-motion:reduce){.wb .wm-plane .wm-working{animation:none}}
   .wb .wb-chat-head {border-bottom:0;min-height:52px}
   .wb .wb-chat-head>b {max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wb .wb-home {flex:1;min-height:0;overflow:auto;display:flex;align-items:safe center;justify-content:center;padding:12px 26px 52px}
   .wb .wb-welcome {width:min(800px,100%);margin:auto}
-  .wb .wb-welcome h1 {font-weight:400;font-size:clamp(32px,2.6vw,43px);text-align:center;color:var(--ink);line-height:1.2;margin:0 0 26px}
+  .wb .wb-welcome h1 {font-family:var(--dsp);letter-spacing:.01em;font-weight:400;font-size:clamp(32px,2.6vw,43px);text-align:center;color:var(--ink);line-height:1.2;margin:0 0 26px}
   .wb .wb-composer {position:relative;background:white;border:1.25px solid #829989;box-shadow:0 3px 0 #233b2912;border-radius:19px;padding:15px 16px 11px;max-width:840px;margin-inline:auto}
   .wb .wb-composer:focus-within {border-color:var(--mint-ink);box-shadow:0 0 0 3px var(--mint-2)}
   .wb .wb-composer textarea {display:block;font:inherit;font-size:16px;line-height:1.6;width:100%;resize:none;border:none;background:white;padding:3px 5px;color:var(--ink);outline:0!important}
@@ -119,7 +121,8 @@
   .wb .wb-groups button {font-size:13px;font-weight:500;padding:4px 0 6px;border-bottom:2px solid transparent;color:var(--ink-3)}
   .wb .wb-groups button[aria-pressed=true] {border-color:#e8c328;color:var(--ink);font-weight:700}
   .wb .wb-groups button:hover {color:var(--ink)}
-  .wb .wb-suggestions {margin-top:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 18px}
+  /* 为两行提问留出相同高度，分类变化时输入框保持原位。 */
+  .wb .wb-suggestions {margin-top:8px;grid-auto-rows:minmax(80px,auto);align-items:start;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 18px}
   .wb .wb-suggest {display:flex;align-items:center;border-radius:12px;padding-right:5px;min-width:0}
   .wb .wb-suggest:hover,.wb .wb-suggest:focus-within {background:var(--wb-softer)}
   .wb .wb-ask {display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:left;padding:9px 4px}
@@ -133,16 +136,17 @@
   .wb .wb-next-task:hover {background:var(--mint-2)}
   .wb .wb-welcome .wb-conns {bottom:auto;top:calc(100% - 8px)}
   @container (max-width:670px) {.wb .wb-suggestions{grid-template-columns:minmax(0,1fr)}}
-  @media (max-height:900px) {
+  @media (max-height:1000px) {
     .wb .wb-home {padding:4px 18px 15px}
     .wb .wb-welcome h1 {font-size:32px;margin-bottom:15px}
     .wb .wb-welcome .wb-composer {padding-block:9px}
     .wb .wb-welcome .wb-composer footer {margin-top:2px}
     .wb .wb-ask {padding-block:6px}
     .wb .wb-hints {margin-top:12px}
-    .wb .wb-suggestions {gap:2px 12px;margin-top:5px}
+    .wb .wb-suggestions {gap:2px 12px;margin-top:5px;grid-auto-rows:minmax(74px,auto)}
   }
-  @media (max-height:810px) {
+  @media (max-height:860px) {
+    .wb .wb-suggestions {grid-auto-rows:minmax(69px,auto)}
     .wb .wb-welcome .wb-composer textarea {height:38px;font-size:15px}
     .wb .wb-welcome .wb-composer {padding-block:6px}
     .wb .wb-task-text {font-size:12.5px}
@@ -206,7 +210,6 @@
   .wb .wb-batch .import-groups {padding:13px}
   .wb .wb-batch .import-groups .file {gap:5px}
   @media (max-height:800px) {
-    .wb .wm-board {height:218px}
     .wb .wm-head,.wb .wb-chat-head {min-height:40px}
     .wb .wb-home {padding-bottom:10px}
     .wb .wb-welcome h1 {margin-bottom:18px;font-size:32px}
