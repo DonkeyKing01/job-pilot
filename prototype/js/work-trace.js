@@ -158,15 +158,16 @@
         step('assets',()=>({text:JP.sum(scope,e=>e.files.length)+' 份材料',refs:links}))],
         finish:()=>({title:'经历核对',reply:scope.map(e=>e.name+' · '+e.claims.filter(c=>!c.ok).length+' 条待确认').join('，'),refs:links})};
     }
-    const batch = selected?.kind==='batch' && JP.by(s.inbox,selected.id);
+    const batch = selected?.kind==='batch' ? JP.by(s.inbox,selected.id) :
+      /分组|整理材料/.test(text) && s.inbox.find(b=>b.st==='new'&&b.name&&text.includes('「'+b.name+'」'));
     const focus = selected?.kind==='exp' && L.exp(selected.id);
     const draft0 = ctx?.goalDraft;
     const targetGoal = selected?.kind==='goal' ? selected.id : ctx?.goalId;
     const jobIntent = hint==='filter' || (!hint && (/求职目标|设置目标|目标岗位|求职条件|筛选|推荐.*(?:岗位|职位)|找工作|找.*岗|找.*实习|找.*校招|找.*职位|搜.*职位|^岗位$|^职位$|薪资|大小周|双休|年薪|月薪/.test(text) ||
       ((draft0 || targetGoal || ctx?.widget==='jobs') && /城市|上海|杭州|北京|南京|广州|深圳|实习|校招|杭州|增加|改成|[0-9].*[万薪kK]|只看|不限|后端|前端/.test(text))));
-    if (jobIntent && !/简历|面试准备|发展规划|职业规划|成长|能力对标|复盘|offer|录用条件/i.test(text)) {
+    if (!batch && jobIntent && !/简历|面试准备|发展规划|职业规划|成长|能力对标|复盘|offer|录用条件/i.test(text)) {
       const base = /新建|新增|另建|再建/.test(text) ? null : (draft0 || targetGoal);
-      const useProfile = /^(查看推荐职位|推荐职位|推荐岗位|找工作|帮我找工作|筛选岗位|职位|岗位)$/.test(text);
+      const useProfile = /^(按我的求职意向筛选岗位|查看推荐职位|推荐职位|推荐岗位|找工作|帮我找工作|筛选岗位|职位|岗位)$/.test(text);
       const enabledGoals = useProfile && !base ? G.active() : [];
       const active = enabledGoals[0], multi = enabledGoals.length>1;
       const draft = active || G.draft(useProfile && !base ? '沿用我的求职意向' : text,base);
@@ -188,7 +189,7 @@
         refs:[...linked, ...ids.slice(0,8).map(id=>ref('job',id))], waiting:!!issues.length
       })};
     }
-    if (hint==='capture' || /(?:新建|新增|添加|记录|录入|创建|写一段|整理一段).{0,16}(?:经历|项目|实习)/.test(text)) {
+    if (hint==='capture' || (!batch && /(?:新建|新增|添加|记录|录入|创建|写一段|整理一段).{0,16}(?:经历|项目|实习)/.test(text))) {
       const raw = hint==='capture' ? '' : text.replace(/^.*?(?:新建|新增|添加|记录|录入|创建|写一段|整理一段)(?:一段|一个|我的)?(?:项目经历|实习经历|经历|项目|实习)?[：:，\s]*/,'');
       const [name,...rest] = raw.split(/[，。；,;\n]/);
       const form = {kind:'exp',id:'',draft:{name:name.replace(/[「」“”]/g,'').trim(),type:/实习/.test(text)?'实习':'个人项目',kind:/实习/.test(text)?'intern':'proj',sum:rest.join('，')}};
@@ -196,11 +197,11 @@
         finish:()=>({title:'经历草稿',form,reply:'请核对经历名称和描述，保存后会同步到「我的」。',waiting:true})};
     }
     if (batch) {
-      const groups=A.importDraft(batch.id);
+      const groups=A.importDraft(batch.id), record=ref('batch',batch.id);
       return {steps:[
-        step('assets',()=>({text:batch.name+' · '+batch.files.length+' 份文件',refs:[selected]})),
-        step('exps',()=>({text:groups.map(g=>g.name+' · '+g.files.length+' 份').join('，'),refs:[selected]}),{title:'整理分组'})
-      ],finish:()=>({title:'材料分组',reply:'已按项目整理文件，请核对分组和名称后再收录。',refs:[selected],waiting:true,drawerPath:'/s/resume/import/'+batch.id})};
+        step('assets',()=>({text:batch.name+' · '+batch.files.length+' 份文件',refs:[record]})),
+        step('exps',()=>({text:groups.map(g=>g.name+' · '+g.files.length+' 份').join('，'),refs:[record]}),{title:'整理分组'})
+      ],finish:()=>({title:'材料分组',reply:'已按项目整理文件，请核对分组和名称后再收录。',refs:[record],waiting:true,drawerPath:'/s/resume/import/'+batch.id})};
     }
     if (focus && !/简历|面试/.test(text)) {
       return {steps:[step('assets',()=>({text:focus.name+' · '+focus.files.length+' 份文件',refs:[selected]})),
@@ -253,12 +254,13 @@
       const r=L.resume(rid);
       if (!r) return {steps:[],finish:()=>({reply:'请先选择要检查的简历。',category:'resume'})};
       const j=a&&L.job(a.jobId), related=expsOf(r);
+      let evidence='';
       const ops=[step('exps',()=>({text:related.length+' 段经历 · '+JP.sum(related,e=>e.files.length)+' 份材料',brief:related.length+' 段 · '+JP.sum(related,e=>e.files.length)+' 份材料',refs:refs('exp',related)}),{title:'读取经历'})];
       if (j) ops.push(step('match',()=>({text:label(a)+' · '+j.reqs.length+' 项要求',brief:L.co(a.co).name+' · '+j.reqs.length+' 项',refs:[ref('job',j.id)]}),{title:'读取岗位要求',parallel:true}),
-        step('match',()=>{const sum=L.matchSum(L.matchOf(j,L.myClaims()));return {brief:sum.ok+' 项有材料证明',text:sum.ok+' 项有材料，'+sum.self+' 项仅本人描述，'+sum.check+' 项待核实',refs:[ref('app',a.id)]};}));
+        step('match',()=>{const sum=L.matchSum(L.matchOf(j,L.myClaims()));evidence=`${j.reqs.length} 项岗位要求中，${sum.ok} 项有材料证明，${sum.self} 项只有个人描述，${sum.check} 项待核实。`;return {brief:sum.ok+' 项有材料证明',text:sum.ok+' 项有材料，'+sum.self+' 项仅本人描述，'+sum.check+' 项待核实',refs:[ref('app',a.id)]};}));
       ops.push(step('resume',()=>({brief:'V'+r.n+' · '+(r.locked?'已定稿':r.pending.length+' 处待确认'),text:'第 '+r.n+' 版 · '+(r.locked?'已定稿':r.pending.length+' 处修改待确认'),refs:[ref('resume',rid)]})));
       return {steps:ops,finish:()=>({
-        title:'简历检查结果',brief:r.locked?'已定稿':r.pending.length?'等待确认修改':'已完成检查',reply:r.name+' · '+(r.locked?'这版简历已定稿，可另存新版本。':r.pending.length?'有 '+r.pending.length+' 处修改建议，请逐项核对。':'当前版本没有待确认的修改。'),
+        title:'简历检查结果',brief:r.locked?'已定稿':r.pending.length?'等待确认修改':'已完成检查',reply:r.name+' · '+evidence+(r.locked?'这版简历已定稿，可另存新版本。':r.pending.length?'有 '+r.pending.length+' 处修改建议，请逐项核对。':'当前版本没有待确认的修改。'),
         widget:a&&a.resume===rid?'resume':'',params:a?{appId:a.id}:{},ctx:{appId:a?.id,widget:'resume',selected:ref('resume',rid)},
         refs:[ref('resume',rid),...(a?[ref('app',a.id)]:[])],waiting:!r.locked&&r.pending.length>0
       })};

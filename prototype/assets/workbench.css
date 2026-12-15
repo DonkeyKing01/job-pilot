@@ -6,7 +6,6 @@
   .wb .wb-workspace .wb-layout .wm-overview{inset-inline:clamp(15px,1.6vw,28px)}
   .wb .wb-workspace .wb-chat{min-width:0}
   .wb .wb-workspace .wb-panel.wide{max-width:60%}
-  .wb .wb-workspace .wb-hints{flex-wrap:wrap}
   .wb .wb-workspace .wb-panel .wb-chat-head{padding-inline:14px}
   .wb .wb-workspace .wb-panel .wb-chat-head>b{max-width:70%}
   .wb .wm-board {flex:none;display:flex;flex-direction:column;height:clamp(225px,30vh,340px);background:white}
@@ -106,7 +105,7 @@
   .wb .wb-composer textarea::placeholder {color:#738279}
   .wb .wb-composer footer {display:flex;gap:9px;align-items:center;margin-top:10px}
   .wb .wb-composer footer>i {width:1px;height:14px;background:var(--line)}
-  .wb .wb-composer button,.wb .wb-hints button {display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--ink-2);font-size:13px;font-weight:500;border-radius:10px;min-height:32px;padding:4px 7px}
+  .wb .wb-composer button {display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--ink-2);font-size:13px;font-weight:500;border-radius:10px;min-height:32px;padding:4px 7px}
   .wb .wb-composer button:hover {background:var(--panel)}
   .wb .wb-composer .wb-send {width:40px;height:38px;background:var(--lemon);border:1px solid var(--ink);color:var(--ink);box-shadow:1px 1px 0 var(--ink)}
   .wb .wb-composer .wb-send:disabled {opacity:1;background:var(--mint-2);color:var(--ink-3);border-color:var(--line);box-shadow:none}
@@ -115,9 +114,43 @@
   .wb .wb-composer .wb-mention {max-width:95%;margin:0 0 5px 0}
   .wb .wb-conns {position:absolute;bottom:54px;left:16px;padding:16px;width:252px;background:white;box-shadow:0 10px 26px #273b2f1c;border:1px solid var(--line);border-radius:12px;z-index:6}
   .wb .wb-conns .row+.row {margin-top:8px}
-  .wb .wb-hints {margin:20px auto 0;gap:10px}
-  .wb .wb-hints button {padding:7px 13px;height:36px;border-radius:18px;background:#f6f9f5;border:1px solid var(--line)}
-  .wb .wb-hints button:hover {background:var(--mint-2);border-color:var(--jp-rule)}
+  .wb .wb-hints {margin:18px auto 0;container-type:inline-size}
+  .wb .wb-groups {display:flex;gap:24px;align-items:center;padding-left:4px}
+  .wb .wb-groups button {font-size:13px;font-weight:500;padding:4px 0 6px;border-bottom:2px solid transparent;color:var(--ink-3)}
+  .wb .wb-groups button[aria-pressed=true] {border-color:#e8c328;color:var(--ink);font-weight:700}
+  .wb .wb-groups button:hover {color:var(--ink)}
+  .wb .wb-suggestions {margin-top:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 18px}
+  .wb .wb-suggest {display:flex;align-items:center;border-radius:12px;padding-right:5px;min-width:0}
+  .wb .wb-suggest:hover,.wb .wb-suggest:focus-within {background:var(--wb-softer)}
+  .wb .wb-ask {display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:left;padding:9px 4px}
+  .wb .wb-task-icon {display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#eaf4ec;color:var(--wb-deep)}
+  .wb .wb-suggest:hover .wb-task-icon {background:#d3ebdc}
+  .wb .wb-task-text {min-width:0;font-size:13px;line-height:1.5;color:var(--ink-3)}
+  .wb .wb-task-text b {display:block;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:2px}
+  .wb .wb-edit-prompt {width:29px;height:29px;flex:none;display:grid;place-items:center;color:#627a6d;border-radius:8px}
+  .wb .wb-edit-prompt:hover {background:#d9ebdf;color:var(--ink)}
+  .wb .wb-next-task {display:flex;gap:7px;align-items:center;font-size:13px;margin-top:10px;color:var(--wb-deep);padding:7px 12px;background:var(--wb-softer);border-radius:13px}
+  .wb .wb-next-task:hover {background:var(--mint-2)}
+  .wb .wb-welcome .wb-conns {bottom:auto;top:calc(100% - 8px)}
+  @container (max-width:670px) {.wb .wb-suggestions{grid-template-columns:minmax(0,1fr)}}
+  @media (max-height:900px) {
+    .wb .wb-home {padding:4px 18px 15px}
+    .wb .wb-welcome h1 {font-size:32px;margin-bottom:15px}
+    .wb .wb-welcome .wb-composer {padding-block:9px}
+    .wb .wb-welcome .wb-composer footer {margin-top:2px}
+    .wb .wb-ask {padding-block:6px}
+    .wb .wb-hints {margin-top:12px}
+    .wb .wb-suggestions {gap:2px 12px;margin-top:5px}
+  }
+  @media (max-height:810px) {
+    .wb .wb-welcome .wb-composer textarea {height:38px;font-size:15px}
+    .wb .wb-welcome .wb-composer {padding-block:6px}
+    .wb .wb-task-text {font-size:12.5px}
+    .wb .wb-ask {padding-block:4px}
+    .wb .wb-home {padding-top:0}
+    .wb .wb-welcome .wb-conns {top:calc(100% - 22px);padding-block:10px}
+  }
+  @media (max-height:740px) {.wb .wb-welcome h1 {display:none}}
   .wb .wb-dialog {border-top:1px solid var(--line)}
   .wb .wb-dialog .wf-stream {padding-block:12px 8px}
   .wb .wf-stream-in {max-width:840px}
@@ -171,7 +204,7 @@
   @media (max-height:800px) {
     .wb .wm-board {height:218px}
     .wb .wm-head,.wb .wb-chat-head {min-height:40px}
-    .wb .wb-home {padding-bottom:24px}
+    .wb .wb-home {padding-bottom:10px}
     .wb .wb-welcome h1 {margin-bottom:18px;font-size:32px}
     .wb .wb-hints {margin-top:13px}
     .wb .wb-dock {padding-bottom:10px}

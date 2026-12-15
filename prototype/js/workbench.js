@@ -4,7 +4,56 @@
   const JP=window.JP,{html,cls,useState,useEffect,useRef,useLayoutEffect,UI,L,A}=JP;
   const {Ic,Btn,TopBar}=UI;
   const clock=ms=>typeof ms==='number'?new Date(ms).toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'}):(ms||'').slice(11,16);
-  const quick=[['folders','整理经历'],['funnel','筛选岗位'],['file-text','检查定制简历'],['microphone','准备下一场面试']];
+  // 推荐任务从当前资料中取对象，标题用于定位，整句请求送进同一执行入口。
+  const taskGroups=()=>{
+    const {apps,profile,inbox,vis}=JP.S;
+    const batch=inbox.find(b=>b.st==='new'), next=JP.nextInterview();
+    const drafts=apps.filter(a=>a.st==='prep'&&a.resume&&L.resume(a.resume)&&!L.resume(a.resume).locked);
+    const app=drafts.find(a=>L.resume(a.resume).pending.length)||drafts[0];
+    const org=a=>L.co(a.co)?.name||'';
+    const city=profile.want.cities[0]||'', dir=profile.want.dir||'';
+    const req=vis.reqs.find(q=>q.st==='open');
+    return [
+      ['求职准备',[
+        batch?['folders','整理经历',`把「${batch.name}」里的 ${batch.files.length} 份材料按项目分组`,{kind:'batch',id:batch.id}]:
+          ['folders','整理经历','检查我的项目和实习经历，找出待确认的描述'],
+        ['funnel','筛选岗位',city&&dir?`帮我找${city}的${dir}${profile.want.type==='实习'?'实习':'校招'}岗位`:'按我的求职意向筛选岗位'],
+        app?['file-text','检查定制简历',`对照${org(app)}的岗位要求，核对简历里的证明材料`,{kind:'resume',id:app.resume}]:
+          ['file-text','查看投递进度','查看投递记录，找出还在准备的职位'],
+        next?['microphone','准备下一场面试',`帮我准备${org(next)}的面试，列出可能的追问`,{kind:'app',id:next.id}]:
+          ['microphone','面试复盘','整理面试复盘，查看各个职位的反馈']
+      ]],
+      ['投递跟进',[
+        ['calendar-dots','检查面试日程','查看本周日程，检查两场面试之间的时间够不够'],
+        ['envelope-simple','核对招聘邮件','核对招聘邮件，找出发件地址异常的通知'],
+        ['paper-plane-tilt','查看投递进度','整理投递记录，看看哪些职位有后续安排'],
+        ['scales','对比 Offer','对比手里的 Offer，列出年薪、待确认条款和答复期限']
+      ]],
+      ['资料与成长',[
+        ['pencil-simple','新增项目经历','新增经历：图书馆导览，负责路线查询和楼层切换设计'],
+        ['lock-key','查看公开设置',req?`查看${req.co}申请的材料范围和授权期限`:'查看我的公开设置和企业查看申请'],
+        ['chart-bar','查看成长趋势','整理近半年的成长趋势，看看能力变化'],
+        ['plant','制定发展规划','对照目标岗位，找出能力差距，制定发展规划']
+      ]]
+    ];
+  };
+  const Starters=({send,edit})=>{
+    const [group,switchGroup]=useState(0),groups=taskGroups();
+    return html`<div class="wb-hints">
+      <div class="wb-groups" role="group" aria-label="任务分类">
+        ${groups.map(([name],i)=>html`<button type="button" aria-pressed=${i===group} onClick=${()=>switchGroup(i)}>${name}</button>`)}
+      </div>
+      <div class="wb-suggestions">
+        ${groups[group][1].map(([ic,name,prompt,record])=>html`<div class="wb-suggest" key=${name}>
+          <button type="button" class="wb-ask" onClick=${()=>send(prompt,undefined,record)}>
+            <span class="wb-task-icon"><${Ic} n=${ic} c="m"/></span>
+            <span class="wb-task-text"><b>${name}</b><span>${prompt}</span></span>
+          </button>
+          <button type="button" class="wb-edit-prompt" aria-label=${'编辑'+name+'的提问'} title="编辑提问" onClick=${()=>edit(prompt)}><${Ic} n="pencil-simple" c="s"/></button>
+        </div>`)}
+      </div>
+    </div>`;
+  };
   function Item({data,select,readOnly}) {
     const o=JP.Work.describe(data);
     if(!o) return html`<div class="wb-line wb-missing">${data.title||'原记录'} · 已移除</div>`;
@@ -76,6 +125,11 @@
     const [text,write]=useState(''),[conns,show]=useState(false);
     const run=()=>{if(!busy&&text.trim()){send(text);write('');show(false);}};
     const tools=[['mail','邮箱'],['cal','日历'],['repo','代码仓库']];
+    const edit=prompt=>{
+      write(text.trim()?text.trimEnd()+'\n'+prompt:prompt);
+      show(false);box.current?.focus();
+      requestAnimationFrame(()=>{const el=box.current;if(el)el.setSelectionRange(el.value.length,el.value.length);});
+    };
     return html`<div class="wb-composer">
       ${source&&html`<button class="wb-mention" onClick=${clear}><${Ic} n="git-branch" c="s" />${source.title}<${Ic} n="x" c="s" /></button>`}
       <textarea rows=${home?2:1} ref=${box} aria-label="主输入框" value=${text} placeholder=${source?'接着这个步骤继续提问':home?'描述你的求职目标，或上传一份材料':'继续输入任务或补充条件'} onInput=${e=>write(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(enterSend||e.ctrlKey||e.metaKey)){e.preventDefault();run();}}}></textarea>
@@ -87,7 +141,7 @@
       </footer>
       ${conns&&html`<div class="wb-conns" onKeyDown=${e=>{if(e.key==='Escape')show(false);}}><div class="row"><b class="grow">数据源</b><button aria-label="关闭数据源" onClick=${()=>show(false)}><${Ic} n="x" c="s" /></button></div>
       ${tools.map(([k,t])=>html`<div class="row"><span class="grow">${t}</span><${UI.Sw} label=${t} on=${JP.S.conns[k].on} set=${v=>JP.set(s=>{s.conns[k].on=v;})}/></div>`)}</div>`}
-    </div>`;
+    </div>${home&&html`<${Starters} send=${send} edit=${edit} />`}`;
   };
   JP.UI.Workbench=({planAgent,ActionCard,ctx,path,q})=>{
     const store=JP.WorkLog;
@@ -128,9 +182,9 @@
       go(p);
     };
     const choose=id=>{showSettings(false);panels([]);focus('');refer(null);store.choose(id);};
-    const send=(text,hint,record,previous)=>{
+    const send=(text,hint,record,previous,step)=>{
       if(busy)return;
-      const id=store.start({text,hint,selected:record||source?.record,parent:previous||source?.tid,parentStep:previous?undefined:source?.index,planAgent,page:ctx});
+      const id=store.start({text,hint,selected:record||source?.record,parent:previous||source?.tid,parentStep:previous?step:source?.index,planAgent,page:ctx});
       focus(id);panels([]);refer(null);
     };
     runRef.current=send;
@@ -219,6 +273,20 @@
           <button class="lnk sm" onClick=${()=>inspect(t,t.stepLogs.length+1)}>执行详情</button>
         </div>`}`;
     };
+    const followUp=t=>{
+      if(t!==turns.at(-1)||t.status!=='completed'||t!==current)return;
+      const i=t.stepLogs.findIndex(n=>n.k==='exps'&&n.refs?.some(r=>r.kind==='exp'));
+      let prompt;
+      if(t.widget==='resume'&&i>=0)prompt='核对这些经历的材料';
+      if(t.widget==='goal'&&t.goalDraft&&!t.savedGoal&&!t.issues?.length){
+        const cities=t.goalDraft.tags.find(k=>k.key==='cities'&&k.enabled)?.value;
+        if(cities?.includes('上海')&&!cities.includes('杭州'))prompt='杭州也可以';
+        else if(t.ids?.length===0&&t.goalDraft.tags.some(k=>k.key==='type'&&k.value==='实习'))prompt='改成校招';
+      }
+      if(t.title==='成长趋势')prompt='查看目标岗位发展规划';
+      if(!prompt)return;
+      return html`<button type="button" class="wb-next-task" onClick=${()=>send(prompt,null,null,t.id,t.widget==='resume'?i+1:undefined)}><${Ic} n="git-branch" c="s"/>${prompt}<${Ic} n="arrow-right" c="s"/></button>`;
+    };
     const composer=html`<${Composer} key=${s?.id||'new'} box=${box} send=${send} busy=${busy} enterSend=${prefs.enterSend} stop=${()=>store.stop(s.id)} source=${source} clear=${()=>refer(null)} upload=${upload} home=${!s} />`;
     return html`<div class="wf-shell wb">
       <${TopBar} side="s" cur="" onBrand=${()=>choose(null)} onSwitch=${()=>go(live?.url||location.hash.slice(1)||'/s/home')} onMsg=${()=>go('/s/msg')} onSet=${()=>go('/s/set')} />
@@ -234,7 +302,6 @@
             ${!s ? html`<div class="wb-home"><div class="wb-welcome">
               <h1 class="dsp">你想先做什么？</h1>
               ${composer}
-              <div class="cf-hints wb-hints">${quick.map(([ic,t])=>html`<button type="button" onClick=${()=>send(t)}><${Ic} n=${ic} c="s"/>${t}</button>`)}</div>
             </div></div>`:html`<div class="wf-chat-zone wb-dialog">
               <div class="wf-stream" ref=${stream}><div class="wf-stream-in">
                 ${turns.map((t,i)=>html`<div class="cf-turn" data-turn=${t.id} key=${t.id}>
@@ -242,7 +309,7 @@
                   <div class="cf-ai-block"><div class="wb-turn-info">
                     <${Ic} n="sparkle" c="s"/><button onClick=${()=>inspect(t,0)}>第 ${i+1} 轮 · ${t.busy?'执行中':t.stepLogs.length+' 个步骤'} <${Ic} n="flow-arrow" c="s"/></button>
                     ${t.parent&&html`<button onClick=${()=>jump(t.parent)}>查看上游对话</button>`}
-                  </div>${result(t)}</div>
+                  </div>${result(t)}${followUp(t)}</div>
                 </div>`)}
               </div></div>
               <div class="wb-dock">${composer}</div>
