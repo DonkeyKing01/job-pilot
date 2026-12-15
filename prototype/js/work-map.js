@@ -65,7 +65,7 @@
       if(t===current)break;
     }
     const focused=current?.busy?latest:(selected||latest);
-    const busy=current?.busy;
+    const busy=current?.busy && latest?.n.active;
     return html`<div class=${cls('wm-journey',!current&&'wm-wait',current&&'wm-live')} aria-label="求职全流程">
       <div class="wm-plane">
         <svg viewBox=${'0 0 '+map.width+' '+map.height} preserveAspectRatio="none" aria-hidden="true">
@@ -145,7 +145,7 @@
           </button>
           <${Tool} icon="arrow-right" label="下一轮" disabled=${index===turns.length-1} on=${()=>onFocus(turns[index+1])} />
         </div>`}
-        ${current && html`<span class=${cls('wm-status',current.busy&&'running')}>${current.busy?'执行中':current.status==='stopped'?'已停止':current.status==='failed'?'执行中断':current.stepLogs.length+' 个步骤'}</span>`}
+        ${current && html`<span class=${cls('wm-status',current.busy&&'running')}>${JP.WorkLog.partial(current)?'正在回复':current.busy?'执行中':current.status==='stopped'?'已停止':current.status==='failed'?'执行中断':current.stepLogs.length+' 个步骤'}</span>`}
         <span class="sp"></span>
         ${!closed&&current&&html`<div class="wm-tools">
           ${all&&html`<${Tool} icon="minus" label="缩小画布" on=${()=>change(-.15)} disabled=${zoom<=.45} />

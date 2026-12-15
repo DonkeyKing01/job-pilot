@@ -5,7 +5,16 @@ const log=()=>JP.WorkLog.current();
 const last=()=>log()?.turns.at(-1);
 const tap=async sel=>{const x=T.q(sel);if(!x)throw Error(sel);x.click();await T.sleep(180);};
 const send=async text=>{await T.type('.wb-composer textarea',text);await tap('.wb-send');};
-const idle=async()=>{for(let i=0;i<55&&last()?.busy;i++)await T.sleep(90);await T.sleep(150);};
+const waitFor=async condition=>{
+  for(let i=0;i<175;i++){
+    if(condition())return;
+    if(T.err())throw Error(T.err());
+    await T.sleep(80);
+  }
+  throw Error('等待执行状态超时');
+};
+const idle=async()=>{await waitFor(()=>!last()?.busy);await T.sleep(100);};
+const progressive=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 try {
   JP.setView('agent');
   await T.as('seeker','/s/home');
@@ -17,11 +26,20 @@ try {
   check(T.q('.wb-conns') && clean(),'数据源直接显示可用选项');
   await tap('[aria-label="关闭数据源"]');
   await T.click('检查定制简历',T.q('.wb-hints'));
-  await T.sleep(260);
-  check(last().busy&&last().stepLogs.length>0&&!T.q('.wm-result'),'执行中只出现本轮实际步骤');
+  check(last().busy&&!last().stepLogs.length&&T.has('正在理解目标'),'理解目标期间主流程保持灰色');
+  await waitFor(()=>last().stepLogs.length>0);
+  check(last().busy&&last().stepLogs[0].at-last().at>=700&&!T.q('.wm-result'),'稍作停顿后按顺序显示实际步骤');
   check(T.qa('.wm-stage').length===12 && T.q('.wm-stage.doing')&&T.q('.wm-stage:disabled'),'执行中保留全流程并高亮当前环节');
   await T.shot('doing');
+  if(progressive){
+    await waitFor(()=>T.q('.wb-writing'));
+    const first=T.q('.wb-writing').textContent;
+    check(last().busy&&first.length&&!T.q('.wm-result')&&!T.q('.wm-stage.doing')&&!T.q('.chg'),'回复期间步骤已结束，操作卡片等待完整回复');
+    await waitFor(()=>T.q('.wb-writing')?.textContent.length>first.length);
+    check(T.q('.wb-writing').textContent.startsWith(first),'回复按顺序逐步展开');
+  }
   await idle();
+  check(last().stepLogs.slice(1).every((n,i)=>n.at-last().stepLogs[i].at>=900),'执行步骤之间保留阅读时间');
   check(last().status==='completed'&&last().stepLogs.length===4&&T.qa('.wm-node').length===6,'检查简历产生四个步骤和结果');
   check(!T.q('.wm-round')&&clean(),'首轮隐藏轮次切换');
   check(T.qa('.wm-stage').length===12 && T.q('.wm-stage.here')?.dataset.stage==='resume' && T.qa('.wm-stage.in-round').length===3,'完成后定位定制简历，标记本轮读过的经历与职位');
@@ -62,13 +80,21 @@ try {
   await tap('.wb-sidebar .wbs-session');
   check(log().turns.length===2,'重新载入历史对话');
   await send('查看待办');
+  await waitFor(()=>last().stepLogs.length>0);
   await T.click('停止执行');
-  check(last().status==='stopped'&&!last().busy,'停止后保留实际步骤');
+  check(last().status==='stopped'&&!last().busy&&last().stepLogs.length===1,'停止后保留实际步骤');
+  if(progressive){
+    await send('查看本周日程');
+    await waitFor(()=>JP.WorkLog.partial(last()));
+    const interrupted=last(), prefix=JP.WorkLog.partial(interrupted);
+    await T.click('停止执行');
+    check(!interrupted.busy&&interrupted.status==='stopped'&&interrupted.reply.startsWith(prefix)&&!JP.WorkLog.partial(interrupted),'停止回复保留已经输出的文字');
+  }
   const sid=log().id;
   await send('检查定制简历');
   await T.click('新对话');
   await send('查看本周日程');
-  await T.sleep(2750);
+  await waitFor(()=>!last().busy&&!JP.WorkLog.list().find(x=>x.id===sid).turns.at(-1).busy);
   check(log().id!==sid&&last().stepLogs[0].k==='schedule'&&JP.WorkLog.list().find(x=>x.id===sid).turns.at(-1).status==='completed','跨对话并行任务写回各自上下文');
   await T.click('传统视图');
   check(!T.q('.seeker-nav em')&&T.has('求职概览')&&!T.has('等你处理')&&!T.has('最紧的一件'),'首页无数字标签与问候式标题');

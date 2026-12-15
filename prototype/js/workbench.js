@@ -254,7 +254,11 @@
           <span class="sp"></span><${Btn} s="s" ic="link" on=${()=>{refer({title:live.title,record:editor});panels([]);box.current?.focus();}}>引用到对话<//></div>`}`;
     };
     const result=t=>{
-      if(t.busy) return html`<p class="wb-working"><${Ic} n="circle-notch" c="m spin"/>${t.stepLogs.at(-1)?.title||'正在理解目标'}</p>`;
+      if(t.busy) {
+        const partial=store.partial(t);
+        if(partial)return html`<p class="wb-reply wb-writing">${partial}</p>`;
+        return html`<p class="wb-working" role="status"><${Ic} n="circle-notch" c="m spin"/>${t.stepLogs.at(-1)?.title||'正在理解目标'}</p>`;
+      }
       const r=t.refs?.[0];
       const resume=t.refs?.find(r=>r.kind==='resume');
       const hasNewResume=t.widget==='resume'&&resume&&L.app(t.params.appId)?.resume!==resume.id;

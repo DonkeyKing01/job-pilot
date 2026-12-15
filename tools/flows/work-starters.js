@@ -3,7 +3,7 @@ JP.setView('agent');
 await T.as('seeker','/s/home');
 const steps=[], last=()=>JP.WorkLog.current()?.turns.at(-1);
 const check=(value,msg)=>{ if(!value||T.err())throw Error(msg+' '+(T.err()||'')); steps.push(msg); };
-const idle=async()=>{for(let i=0;i<65&&last()?.busy;i++)await T.sleep(80);await T.sleep(110);};
+const idle=async()=>{for(let i=0;i<160&&last()?.busy;i++)await T.sleep(80);await T.sleep(110);};
 const next=async()=>{await T.click('新对话',T.q('.wb-sidebar'));};
 const items=[
   ['求职准备',['材料分组','职位清单','简历检查结果','面试准备']],

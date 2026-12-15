@@ -4,6 +4,14 @@
   const JP = window.JP;
   const prefix = 'jobpilot.trace.v1.seeker.', activeKey='jobpilot.trace.active';
   const sessions = new Map(), runs = new Map(), watchers = new Set();
+  // 展示中的文字只放在内存里，整段结束后再保存回复和操作卡片。
+  const partials = new WeakMap();
+  const stepMs = p => {
+    if (p.parallel) return 980;
+    if (['resume','match','grow','mock','offer'].includes(p.k)) return 1340;
+    if (['filter','soft','schedule'].includes(p.k)) return 1170;
+    return 1040;
+  };
   let current = null, warned = false;
   const emit=()=>watchers.forEach(f=>f());
   const notify=()=>{
@@ -59,6 +67,7 @@
     if (!run||run.tid!==t.id)return;
     clearTimeout(run.timer);
     runs.delete(s.id);
+    partials.delete(t);
     t.stepLogs.forEach(x=>x.active=false);
     t.busy=false;t.ended=Date.now();t.status=status;
     if (msg) {
@@ -69,9 +78,11 @@
   }
   function stop(id) {
     const s=sessions.get(id);
-    if (s && runs.has(id))end(s,s.turns.at(-1),'stopped','已停止执行，完成的步骤已保留。');
+    if (!s || !runs.has(id)) return;
+    const t=s.turns.at(-1), shown=partials.get(t);
+    end(s,t,'stopped',shown?shown+'…（已停止）':'已停止执行，完成的步骤已保留。');
   }
-  function start({text,hint,selected,parent,parentStep,planAgent,page}) {
+  function start({text,hint,selected,parent,parentStep,planAgent,page,pagePlan}) {
     text=text.trim();
     if(!text || runs.has(current))return;
     const s=sessions.get(current)||{id:JP.uid('cs'),title:JP.cut(text,20),turns:[],ctx:null};
@@ -87,13 +98,36 @@
     runs.set(s.id,run);
     save(s);choose(s.id);
     const fail=()=>end(s,t,'failed','这一步未完成。请检查所选资料，或重新描述要处理的任务。');
-    let plan;
-    try {plan=JP.Work.plan(text,hint,context,planAgent,page);} catch (e) {console.error(e);fail();return t.id;}
-    let i=0;
+    let plan=pagePlan, i=0;
+    const reply=out=>{
+      const refs=JP.Work.note(out.refs);
+      const finish=()=>{
+        Object.assign(t,out,{refs});
+        s.ctx=out.ctx||null;
+        end(s,t,'completed');
+      };
+      const letters=Array.from(out.reply||'');
+      if(letters.length<3 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+      const duration=Math.min(2100,Math.max(950,letters.length*31));
+      const started=performance.now();
+      t.stepLogs.forEach(n=>n.active=false);
+      const write=()=>{
+        if(runs.get(s.id)!==run)return;
+        if(JP.me.id!=='seeker')return stop(s.id);
+        const fraction=(performance.now()-started)/duration;
+        if(fraction>=1)return finish();
+        const count=Math.max(1,Math.floor(letters.length*fraction));
+        partials.set(t,letters.slice(0,count).join(''));
+        run.timer=setTimeout(write,65);
+        emit();
+      };
+      write();
+    };
     const advance=()=>{
       if (runs.get(s.id)!==run) return;
       if (JP.me.id!=='seeker') {stop(s.id);return;}
       try {
+        plan ||= JP.Work.plan(text,hint,context,planAgent,page);
         const p=plan.steps[i];
         if(p){
           const observation=p.run();
@@ -102,16 +136,11 @@
           if(prev)prev.active=false;
           t.stepLogs.push({k:p.k,title:p.title||name,text:observation.text,brief:observation.brief,refs:JP.Work.note(observation.refs),parallel:!!p.parallel,active:true,at:Date.now()});
           i++;save(s);
-          run.timer=setTimeout(advance,520);
-        } else {
-          const out=plan.finish();
-          Object.assign(t,out,{refs:JP.Work.note(out.refs)});
-          s.ctx=out.ctx||null;
-          end(s,t,'completed');
-        }
+          run.timer=setTimeout(advance,stepMs(p));
+        } else reply(plan.finish());
       } catch(e) {console.error(e);fail();}
     };
-    run.timer=setTimeout(advance,140);
+    run.timer=setTimeout(advance,780);
     return t.id;
   }
   // 管理操作沿用原会话 ID 和消息时间，避免置顶、改名打乱最近对话排序。
@@ -130,6 +159,7 @@
     pin:(id,value=true)=>manage(id,{pinned:!!value}),
     archive:id=>!runs.has(id)&&manage(id,{archived:true}),
     restore:id=>manage(id,{archived:false}),
+    partial:t=>partials.get(t)||'',
     choose,start,stop,sub:f=>{watchers.add(f);return ()=>watchers.delete(f);},
     link:(tid,r)=>{
       const s=sessions.get(current),t=s?.turns.find(t=>t.id===tid);

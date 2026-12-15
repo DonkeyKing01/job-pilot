@@ -160,6 +160,7 @@
   .wb .wb-turn-info button {padding-block:3px;min-height:24px;font-size:12px}
   .wb .wb-turn-info button:hover {text-decoration:underline}
   .wb .wb-reply,.wb .wb-working {font-size:15px;line-height:1.7;overflow-wrap:anywhere}
+  .wb .wb-writing::after {content:"";display:inline-block;width:2px;height:1em;vertical-align:-.12em;margin-left:3px;background:var(--mint-ink)}
   .wb .wb-dock {padding:8px 22px 16px;flex:none}
   .wb .wb-dock .wb-composer {padding:9px 12px 8px;border-radius:16px;box-shadow:0 2px 7px #2037210a}
   .wb .wb-dock .wb-composer textarea {font-size:14px;line-height:1.45}
@@ -210,5 +211,8 @@
     .wb .wb-dock {padding-bottom:10px}
   }
   @keyframes wm-stream {to {stroke-dashoffset:-26}}
-  @media (prefers-reduced-motion:reduce) {.wb .wm-world .wm-working {animation:none}}
+  @media (prefers-reduced-motion:reduce) {
+    .wb .wm-world .wm-working,.wb .wb-working .spin,.wb .wm-board .spin,.wb .wbs-running .spin {animation:none}
+    .wb .wb-writing::after {display:none}
+  }
 }

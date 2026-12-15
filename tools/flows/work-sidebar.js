@@ -6,7 +6,7 @@ const ok=(value,n)=>{if(!value||T.err())throw Error(n+' '+(T.err()||''));steps.p
 const tap=async sel=>{const el=T.q(sel);if(!el)throw Error(sel);el.click();await T.sleep(190);};
 const click=async (txt,sel)=>T.click(txt,T.q(sel));
 const key=async (el,key,ctrlKey=false,shiftKey=false)=>{el.dispatchEvent(new KeyboardEvent('keydown',{key,ctrlKey,shiftKey,bubbles:true,cancelable:true}));await T.sleep(230);};
-const ready=async()=>{for(let i=0;i<65&&log.current()?.turns.at(-1)?.busy;i++)await T.sleep(100);};
+const ready=async()=>{for(let i=0;i<130&&log.current()?.turns.at(-1)?.busy;i++)await T.sleep(100);};
 const settings=()=>tap('.wb-sidebar [aria-label="工作台设置"]');
 const setTab=txt=>click(txt,'.wset-nav');
 try{

@@ -10,7 +10,7 @@ const ask=async text=>{
   T.q('.wb-send').click();
   await T.sleep(205);
   const t=log.current()?.turns.at(-1);
-  for(let i=0;i<100 && t?.busy;i++) await T.sleep(95);
+  for(let i=0;i<140 && t?.busy;i++) await T.sleep(95);
   await T.sleep(100);
   if(!t||t.status!=='completed')throw Error(text+' '+t?.status);
   return t;

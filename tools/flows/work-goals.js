@@ -6,7 +6,7 @@ const check = (ok, title) => {
   steps.push(title);
 };
 const waitFor = async condition => {
-  for (let n = 0; n < 100; n++) {
+  for (let n = 0; n < 130; n++) {
     if (condition()) return;
     if (T.err()) throw Error(T.err());
     await T.sleep(100);
