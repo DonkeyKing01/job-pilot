@@ -57,7 +57,7 @@
     </div>`;
   };
 
-  const Asst = ({ ctx, onHide }) => {
+  const Asst = ({ ctx, onHide, children }) => {
     const tk = tkey(ctx), th = thread(ctx), [t, setT] = useState(''), body = useRef(), box = useRef();
     const last = th[th.length - 1], sig = th.length + ':' + (last ? (last.n || 0) + (last.busy ? 'b' : '') + (last.acts ? 'a' : '') : '');
     useEffect(() => { const el = body.current; if (el) el.scrollTop = el.scrollHeight; }, [sig, tk]);
@@ -71,6 +71,7 @@
       ${ctx.label ? html`<div class="asst-ctx"><${Ic} n="map-pin" c="s" />当前：<b>${ctx.label}</b></div>` : null}
       <div class="asst-b" ref=${body}>
         ${th.length ? th.map(m => html`<${Msg} key=${m.id} m=${m} ctx=${ctx} tk=${tk} />`) : html`<div class="asst-empty"><h4>${ctx.hello || '想做什么，直接说'}</h4><p>${ctx.tip || '可以让我做一件事，也可以问某个结果是怎么来的。做了哪几步、改了哪里，都会列出来。'}</p></div>`}
+        ${children}
       </div>
       <footer class="asst-f">
         ${sug.length && !JP.U.busy ? html`<div class="sug">${sug.slice(0, 4).map(x => html`<button type="button" onClick=${() => send(x)}>${x}</button>`)}</div>` : null}
