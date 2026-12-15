@@ -51,8 +51,10 @@
     const [closed,hide] = useState(false), [all,overview]=useState(false), [zoom,scale]=useState(1);
     const [pan,offset]=useState({x:0,y:0}), [size,measure]=useState({w:1100,h:200});
     const box=useRef(), drag=useRef();
-    const [path,showPath]=useState(JP.WorkPaths.labels[0]);
-    const raw = current?graph(turns,current,all):JP.WorkPaths.graph(path), index=turns.indexOf(current);
+    const raw = current?graph(turns,current,all):JP.idleMap, index=turns.indexOf(current);
+    const chooseRound = e=>JP.menuList(e,turns.map((t,i)=>({
+      t:'第 '+(i+1)+' 轮',sub:JP.cut(t.prompt,28),on:t.id===current.id,do:()=>onFocus(t)
+    })));
     const fit = Math.min(1.1, (size.w-56)/raw.width, Math.max(all?.66:.69,(size.h-24)/raw.height));
     const z=zoom*fit;
     const reset=()=>{offset({x:0,y:0});scale(1);};
@@ -82,17 +84,13 @@
     return html`<section class=${cls('wf-board wm-board',closed&&'wm-closed',all&&'wm-overview')} aria-label="执行画布">
       <header class="wm-head">
         <span class="wm-title"><${Ic} n="flow-arrow" c="m" />执行画布</span>
-        ${current?html`<div class="wm-round">
+        ${current&&turns.length>1&&html`<div class="wm-round">
           <${Tool} icon="arrow-left" label="上一轮" disabled=${index<=0} on=${()=>onFocus(turns[index-1])} />
-          <select aria-label="选择执行轮次" value=${current.id} onChange=${e=>onFocus(turns.find(t=>t.id===e.target.value))}>
-            ${turns.map((t,i)=>html`<option value=${t.id}>第 ${i+1} 轮　${JP.cut(t.prompt,16)}</option>`)}
-          </select>
+          <button type="button" class="wm-tool" aria-label="选择执行轮次" aria-haspopup="true" onClick=${chooseRound}>
+            第 ${index+1} 轮<${Ic} n="caret-down" c="s" />
+          </button>
           <${Tool} icon="arrow-right" label="下一轮" disabled=${index===turns.length-1} on=${()=>onFocus(turns[index+1])} />
-        </div>`:html`<label class="wm-round wm-reference">流程参考
-          <select aria-label="查看流程参考" value=${path} onChange=${e=>showPath(e.target.value)}>
-            ${JP.WorkPaths.labels.map(name=>html`<option value=${name}>${name}</option>`)}
-          </select>
-        </label>`}
+        </div>`}
         ${current && html`<span class=${cls('wm-status',current.busy&&'running')}>${current.busy?'执行中':current.status==='stopped'?'已停止':current.status==='failed'?'执行中断':current.stepLogs.length+' 个步骤'}</span>`}
         <span class="sp"></span>
         ${!closed&&current&&html`<div class="wm-tools">

@@ -242,7 +242,7 @@
     ['yz','数据产品经理','业务看板使用场景','看板使用率',25]
   ].forEach(([co,title,topic,metric,min],i)=>{
     const id='demo_pm_'+co;
-    job({id,co,title,cat:'pm',city:'上海',srcName:'示例岗位',posted:'2026-12-01',dl:'2026-12-'+(18+i*2)+'T23:59',
+    job({id,co,title,cat:'pm',city:'上海',srcName:'已收录',posted:'2026-12-01',dl:'2026-12-'+(18+i*2)+'T23:59',
       pay:min+' 万至 '+(min+6)+' 万 / 年',wk:i===1?'大小周':'双休',
       duties:['调研'+topic+'，拆解用户需求','跟进版本发布，复盘'+metric],plus:i%2?[]:['配备导师带教'],
       reqs:[['collab','能围绕'+topic+'撰写需求说明，协调设计与研发交付'],['sql','能用 SQL 查询业务数据，核对'+metric],['data','能设计对照实验并解释指标变化']].map(([key,text],n)=>({id:id+'r'+n,key,text,w:n?2:3,vf:n?'doc':'iv'}))});

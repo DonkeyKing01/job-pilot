@@ -530,7 +530,7 @@
     m.qs.forEach(q => q.turns.forEach(tn => { entries.push({ who: 'ai', t: tn.q }); entries.push({ who: 'me', t: tn.a || '未作答' }); }));
     if (!m.done && m.ask) entries.push({ who: 'ai', t: m.ask });
     const send = () => { if (!ans.trim() || m.done) return; const txt = ans.trim(); setAns(''); JP.IV.answer(mid, txt); };
-    const fillDemo = () => { const d = JP.IV.prepared(m); if (d) setAns(d); };
+    const fillAnswer = () => { const d = JP.IV.prepared(m); if (d) setAns(d); };
     const sum = JP.IV.sum(m), current = m.qs[m.cur], skills = m.qs.filter(q => !JP.IV.isWarmup(q));
     const progress = m.done || !current ? '已完成' : JP.IV.isWarmup(current) ? JP.IV.topic(current)
       : '第 ' + (skills.indexOf(current) + 1) + ' / ' + skills.length + ' 道岗位题';
@@ -538,7 +538,7 @@
       <div class="cf-card-h"><${Tag} c="lemon">模拟面试<//><b>${L.jobName(job)}</b><span class="sm mut">${progress}</span><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer(m.done ? '/s/iv/report/' + mid : '/s/iv/mock/' + mid)}>全屏面试室</button></div>
       <div class="cf-mock-log">${entries.map((x, i) => html`<div key=${i} class=${cls('cf-ml', x.who === 'me' ? 'me' : 'ai')}><span class="sm mut">${x.who === 'me' ? '你的回答' : '面试官'}</span><p>${x.t}</p></div>`)}</div>
       ${m.done ? html`<div class="cf-card-f"><${Tag} c="mint">讲清 ${sum.good} 题<//>${sum.weak + sum.miss ? html`<${Tag} c="coral">待加强 ${sum.weak + sum.miss} 题<//>` : null}${sum.unanswered ? html`<${Tag} c="plain">未作答 ${sum.unanswered} 题<//>` : null}<span class="sp"></span><${Btn} s="xs" k="p" on=${() => onOpenDrawer('/s/iv/report/' + mid)}>查看完整报告<//></div>`
-        : html`<div class="cf-mock-in"><input type="text" class="inp s" placeholder="输入回答，按 Enter 提交" value=${ans} onInput=${e => setAns(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } }} /><${Btn} s="xs" dis=${!!ans.trim()} on=${fillDemo}>填入示例<//><${Btn} s="xs" k="p" dis=${!ans.trim()} on=${send}>回答<//></div>`}
+        : html`<div class="cf-mock-in"><input type="text" class="inp s" placeholder="输入回答，按 Enter 提交" value=${ans} onInput=${e => setAns(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } }} /><${Btn} s="xs" dis=${!!ans.trim()} on=${fillAnswer}>起草回答<//><${Btn} s="xs" k="p" dis=${!ans.trim()} on=${send}>回答<//></div>`}
     </div>`;
   };
 

@@ -11,18 +11,17 @@ try {
   await T.as('seeker','/s/home');
   check(!log()&&T.qa('.wm-node:disabled').length===12,'初始只显示灰色示意，未生成执行记录');
   await T.shot('empty');
-  const view=T.q('.wm-reference select');
-  for(const option of [...view.options]) {
-    view.value=option.value;
-    view.dispatchEvent(new Event('change',{bubbles:true}));
-    await T.sleep(100);
-    check(T.qa('.wm-node:disabled').length>=5&&!T.q('.wm-node:enabled')&&!log(),option.value+' 仅供参考');
-  }
+  const clean=()=>!/(流程参考|求职主流程|演示|示例|原型)/.test(document.body.innerText);
+  check(!T.q('.wm-head select,.wm-round') && clean() && T.has('练习报告') && T.has('投递记录'),'新对话直接展示一张灰色画布');
+  await T.click('数据源',T.q('.wb-composer'));
+  check(T.q('.wb-conns') && clean(),'数据源直接显示可用选项');
+  await tap('[aria-label="关闭数据源"]');
   await T.click('检查定制简历',T.q('.wb-hints'));
   await T.sleep(260);
   check(last().busy&&last().stepLogs.length>0&&!T.q('.wm-result'),'执行中只出现本轮实际步骤');
   await idle();
   check(last().status==='completed'&&last().stepLogs.length===4&&T.qa('.wm-node').length===6,'检查简历产生四个步骤和结果');
+  check(!T.q('.wm-round')&&clean(),'首轮隐藏轮次切换');
   await T.shot('resume');
   await tap('[data-step="exps"]');
   check(T.has('执行详情')&&T.q('.wb-detail [data-item="exp"]'),'点击节点查看对应经历');
@@ -41,6 +40,11 @@ try {
   check(T.q('.wm-overview')&&T.q('.wm-branch')&&T.qa('.wm-input').length===2,'全览包含上游任务和分支连线');
   await T.shot('overview');
   await tap('[aria-label="返回对话"]');
+  await tap('[aria-label="选择执行轮次"]');
+  check(T.qa('.menu button').length===2 && T.q('.menu').textContent.includes('查看投递进度'),'轮次只列出已发起的任务');
+  await T.click('第 1 轮',T.q('.menu'));
+  check(T.q('[data-step="resume"]')&&!T.q('.menu'),'点击轮次直接切换');
+  await tap('[aria-label="下一轮"]');
   await tap('[aria-label="上一轮"]');
   check(T.q('[data-step="resume"]'),'回到上轮画布');
   await tap('[aria-label="收起画布"]');

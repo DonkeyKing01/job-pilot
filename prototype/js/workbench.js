@@ -85,7 +85,7 @@
         <span class="sp"></span>
         ${busy?html`<button class="wb-stop" onClick=${stop}><${Ic} n="pause" c="s" />停止执行</button>`:html`<button class="wb-send" type="button" aria-label="发送" disabled=${!text.trim()} onClick=${run}><${Ic} n="arrow-up" c="m" /></button>`}
       </footer>
-      ${conns&&html`<div class="wb-conns" onKeyDown=${e=>{if(e.key==='Escape')show(false);}}><div class="row"><b class="grow">数据源 · 演示</b><button aria-label="关闭数据源" onClick=${()=>show(false)}><${Ic} n="x" c="s" /></button></div>
+      ${conns&&html`<div class="wb-conns" onKeyDown=${e=>{if(e.key==='Escape')show(false);}}><div class="row"><b class="grow">数据源</b><button aria-label="关闭数据源" onClick=${()=>show(false)}><${Ic} n="x" c="s" /></button></div>
       ${tools.map(([k,t])=>html`<div class="row"><span class="grow">${t}</span><${UI.Sw} label=${t} on=${JP.S.conns[k].on} set=${v=>JP.set(s=>{s.conns[k].on=v;})}/></div>`)}</div>`}
     </div>`;
   };

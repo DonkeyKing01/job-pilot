@@ -99,7 +99,7 @@
   };
 
   /* 文件类型的中文说法，材料列表和文件夹预览里用 */
-  UI.fileType = t => ({ md: '文档', txt: '文档', log: '记录', code: '代码', pdf: 'PDF', ppt: '演示文稿', img: '图片', video: '视频', doc: '文档', zip: '压缩包', file: '文件' }[t] || '文件');
+  UI.fileType = t => ({ md: '文档', txt: '文档', log: '记录', code: '代码', pdf: 'PDF', ppt: '幻灯片', img: '图片', video: '视频', doc: '文档', zip: '压缩包', file: '文件' }[t] || '文件');
   UI.fileName = n => String(n || '').split('/').pop();
   /* 上传文件：返回 [{name, size, text}]，能当文本读的读出前 20KB */
   UI.pickFiles = multiple => new Promise(res => {

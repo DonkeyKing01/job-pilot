@@ -17,7 +17,6 @@
   .wb .wm-status:before {content:"";width:6px;height:6px;border-radius:50%;background:#66a483}
   .wb .wm-status.running:before {background:#e9be17}
   .wb .wm-round {margin-left:4px;gap:0;padding-left:10px;border-left:1px solid var(--line)}
-  .wb .wm-round select {max-width:236px;background:white;font:inherit;font-size:13px;color:var(--ink);border:0;padding:4px 5px;border-radius:6px;cursor:pointer;text-overflow:ellipsis}
   .wb .wm-viewport {position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background-color:#f9fbf7;background-image:radial-gradient(#cdd9ce 0.9px,transparent 1px);background-size:18px 18px}
   .wb .wm-viewport:active {cursor:grabbing}
   .wb .wm-world {position:absolute;left:0;top:0;transform-origin:0 0}
@@ -45,8 +44,6 @@
   .wb .wm-error,.wb .wm-paused {background:var(--coral-2);border-color:#ba9285}
   .wb .wm-node:enabled:hover,.wb .wm-selected {box-shadow:0 0 0 2px var(--ink);border-color:var(--ink)}
   .wb .wm-wait {cursor:default;background-color:#fcfdfb}
-  .wb .wm-reference {font-size:12px;color:var(--ink-3);padding-left:16px}
-  .wb .wm-reference select {font-weight:500;max-width:155px;field-sizing:content;padding:3px 8px;margin-left:5px;border:1px solid var(--line);background:var(--panel)}
   .wb .wm-wait .wm-node {height:62px;padding:9px 11px;gap:8px;opacity:1;color:#6e8175;background:#fcfdfb;box-shadow:none;cursor:default;border:1px dashed #afc1b4}
   .wb .wm-wait .wm-name b {font-size:13px;font-weight:600}
   .wb .wm-wait .wm-name small {font-size:11.5px}
