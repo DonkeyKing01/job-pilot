@@ -329,6 +329,13 @@
     const gaps = list.filter(o => o.need >= 2 && (!o.ok || worst(o) === 'weak' || worst(o) === 'miss')).sort((a, b) => b.need - a.need).slice(0, 3);
     const open = s.tasks.filter(k => !k.done), done = s.tasks.filter(k => k.done), mocks = s.mocks.filter(m => m.done && m.kind === 'mock');
     const mockApp = () => (s.apps.find(a => a.ev && JP.D(a.ev.at) > JP.now()) || s.apps.find(a => a.st !== 'end') || {}).id;
+    const practice = k => {
+      const m = JP.by(mocks, k.from);
+      const tip = m && m.tips.find(t => t.task === k.id);
+      const q = tip && m.qs.find(x => x.key === tip.key && x.claim === tip.claim);
+      if (q) JP.RUN.mockStart(m.appId, { retry: q });
+      else JP.RUN.mockStart(L.app(k.from)?.id || mockApp());
+    };
     const fromT = k => { const m = JP.by(s.mocks, k.from); return m ? JP.fmt.md(m.at) + '的模拟面试' : k.from && L.app(k.from) ? L.co(L.app(k.from).co).name + '的复盘' : k.from === 'rv1' ? '远舟科技的复盘' : '自己加的'; };
     const hist = mocks.map(m => ({ at: m.at, t: '模拟面试：' + L.co(L.app(m.appId).co).name + ' ' + m.round + '，' + JP.WS.mockLine(m), go: '/s/iv/report/' + m.id })).concat(done.filter(k => k.doneAt).map(k => ({ at: k.doneAt, t: '做完了：' + k.t }))).sort((a, b) => (a.at < b.at ? 1 : -1));
     return html`<div class="cols mt20"><div>
@@ -343,7 +350,7 @@
       </div><aside>
         <${Hd} t="提升计划" sub=${open.length + ' 件没做完'} />
         <div class="card pad-s">${open.length ? open.map(k => html`<div class="todo-li"><${Chk} on=${false} set=${() => { A.taskDone(k.id, true); JP.toast('做完了一件'); }} /><div class="grow"><p>${k.t}</p><small>${k.why}</small><small>${'来自' + (/^\d/.test(fromT(k)) ? ' ' : '') + fromT(k)}${k.due ? ' · ' + JP.fmt.day(k.due) + '前' : ''}</small>
-            <p class="row g6 mt8">${k.kind === 'evidence' && k.claim && L.claim(k.claim) ? html`<${Btn} s="xs" k="p" on=${() => UI.addEvidence(k.claim)}>去补材料<//>` : k.kind === 'practice' ? html`<${Btn} s="xs" on=${() => JP.RUN.mockStart(mockApp())}>练一次<//>` : null}<${Lnk} on=${() => A.taskDel(k.id)}>不做了<//></p></div></div>`) : html`<p class="sm mut">计划里的事都做完了。</p>`}
+            <p class="row g6 mt8">${k.kind === 'evidence' && k.claim && L.claim(k.claim) ? html`<${Btn} s="xs" k="p" on=${() => UI.addEvidence(k.claim)}>去补材料<//>` : k.kind === 'practice' ? html`<${Btn} s="xs" on=${() => practice(k)}>练一次<//>` : null}<${Lnk} on=${() => A.taskDel(k.id)}>不做了<//></p></div></div>`) : html`<p class="sm mut">计划里的事都做完了。</p>`}
           <div class="row mt12"><${Input} v=${t} set=${setT} s=${true} ph="自己加一件" onEnter=${v => { if (v.trim()) { A.taskAdd({ t: v.trim(), why: '', kind: 'self' }); setT(''); } }} /><${Btn} s="s" dis=${!t.trim()} on=${() => { A.taskAdd({ t: t.trim(), why: '', kind: 'self' }); setT(''); }}>添加<//></div>
           ${done.length ? html`<p class="mt12"><${Lnk} on=${() => setShowDone(!showDone)}>${showDone ? '收起' : '做完的 ' + done.length + ' 件'}<//></p>${showDone ? done.map(k => html`<div class="todo-li done"><${Chk} on=${true} set=${() => A.taskDone(k.id, false)} /><div class="grow"><p>${k.t}</p></div></div>`) : null}` : null}</div>
         <${Hd} t="成长记录" /><div class="card pad-s">${hist.length ? html`<ul class="tl">${hist.slice(0, 8).map(x => html`<li class="d"><time>${JP.fmt.md(x.at)}</time>${x.go ? html`<a class="srcl" onClick=${() => JP.go(x.go)}>${x.t}</a>` : x.t}</li>`)}</ul>` : html`<p class="sm mut">还没有记录。</p>`}</div>

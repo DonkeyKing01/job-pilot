@@ -239,11 +239,13 @@
   L.todosOpen = () => L.todos().filter(t => !t.later);
 
   /* ── 成长：每项能力的材料情况和面试表现 ───────────────────── */
+  /* 练习跳过的主问题及追问都不参与能力统计。兼容旧记录中标成 miss 的空答案。 */
+  const countsForGrowth = (m, t) => t.g && (m.kind === 'formal' || t.a?.trim());
   L.skills = () => L.memo('skills', () => {
     const s = S(), by = {};
     const get = k => by[k] || (by[k] = { key: k, ok: 0, self: 0, turns: [], need: 0, jobs: [] });
     L.myClaims().forEach(c => c.tags.forEach(t => { if (JP.SK[t]) get(t)[c.ev === 'ok' ? 'ok' : 'self']++; }));
-    s.mocks.filter(m => m.done && m.kind === 'mock').forEach(m => m.qs.forEach(q => { if (q.key && JP.SK[q.key]) q.turns.forEach(t => { if (t.g) get(q.key).turns.push({ at: m.at, g: t.g, m: m.id }); }); }));
+    s.mocks.filter(m => m.done && m.kind === 'mock').forEach(m => m.qs.forEach(q => { if (q.key && JP.SK[q.key]) q.turns.forEach(t => { if (countsForGrowth(m, t)) get(q.key).turns.push({ at: m.at, g: t.g, m: m.id }); }); }));
     /* 意向职位：推荐的和已经在走流程的 */
     const target = L.jobsRec().map(v => v.job).concat(s.apps.filter(a => a.st !== 'end').map(a => L.job(a.jobId)));
     const seen = {};
@@ -275,7 +277,7 @@
     mocks.forEach(m => m.qs.forEach(q => {
       const o = byKey[q.key]; if (!o) return;
       q.turns.forEach(t => {
-        if (!t.g) return;
+        if (!countsForGrowth(m, t)) return;
         const formal = m.kind === 'formal';
         o.turns.push({ at: m.at, g: t.g, mid: m.id, formal, q: q.q });
         o.evidence.push({ kind: formal ? '企业 AI 面试' : '模拟面试', tag: 'plain', t: t.a || q.q, sub: JP.GRADE[t.g].t + (formal ? ' · 企业评价' : ' · 只有你自己能看到'), at: m.at, g: t.g, go: '/s/iv/report/' + m.id });
@@ -349,7 +351,7 @@
     });
     s.mocks.filter(m => m.done).forEach(m => m.qs.forEach(q => {
       const o = by[q.key]; if (!o) return;
-      q.turns.forEach(t => { if (t.g) o.events.push({ at: JP.D(m.at).getTime(), kind: m.kind === 'formal' ? '企业 AI 面试' : '模拟面试', g: t.g, text: t.a || q.q, go: '/s/iv/report/' + m.id }); });
+      q.turns.forEach(t => { if (countsForGrowth(m, t)) o.events.push({ at: JP.D(m.at).getTime(), kind: m.kind === 'formal' ? '企业 AI 面试' : '模拟面试', g: t.g, text: t.a || q.q, go: '/s/iv/report/' + m.id }); });
     }));
     s.apps.forEach(a => {
       const done = (a.tl || []).find(x => /完成笔试/.test((x && (x.t || x[1])) || '')); if (!done) return;

@@ -22,7 +22,37 @@ await step('整理材料：拆成两段', async () => { await T.go('/s/resume/im
 await step('项目经历：自己写一句、改一句、补材料（上传）', async () => { const id = A.claimAdd('p4', '把快照间隔从固定 1000 条改成按日志大小触发，重启恢复时间从 12 秒降到 3 秒。'); must(L.claim(id).c.ev === 'self', 'ev'); A.evidenceUpload(id, { name: 'recover-bench.txt', size: 800, text: 'before: recover 12 s\nafter: recover 3 s\n' }); must(L.claim(id).c.ev === 'ok', '上传后没变成有材料'); await T.go('/s/resume/exp/p4'); return L.claim(id).c.src.q; });
 await step('简历编辑：助手的四个说法', async () => { await T.go('/s/apps/a9/resume'); const out = []; for (const t of ['按 JD 调整项目顺序', '突出分布式', '压缩一下篇幅', '检查一下还差什么', '改写这一句：优化了接口性能。', '帮我找这句话的材料']) { out.push(t + '：' + (await ask(t)).slice(0, 26)); } must(L.resume('r9v2').pending.length >= 2, 'pending ' + L.resume('r9v2').pending.length); return out.join(' | '); });
 await step('简历编辑：直接改一句、加一句、删一句、挪顺序、另出一版', async () => { const r = L.resume('r9v2'), b = r.items[0].bullets[0]; A.rBullet('r9v2', b.id, '参与支付对账服务重构，独立负责差错处理模块。'); must(L.bullet(r, r.items[0].bullets[0]).text.includes('独立负责'), '没改'); const nb = A.rBulletAdd('r9v2', r.items[0].exp, null, '自己写的一句。'); A.rBulletDel('r9v2', nb); A.rMove('r9v2', r.items[2].exp, 1); A.rAcceptAll('r9v2'); await T.go('/s/apps/a9/resume'); const li = T.q('.rs-b li.ed'); li.click(); await T.sleep(150); must(T.q('.rs-b textarea'), '点句子没有进入编辑'); T.q('.rs-b textarea').blur(); await T.sleep(150); A.rLock('r9v2'); const id = A.rNew('r9v2'); must(L.resume(id).n === 3 && L.app('a9').resume === id, '另出一版失败'); await T.go('/s/apps/a9/resume'); must(T.has('第 3 版'), '页面没切到第 3 版'); await T.click('版本记录'); must(T.q('.drawer'), '没有版本记录'); JP.close(); });
-await step('模拟面试：答完 5 题，看报告，建议加入计划', async () => { await T.go('/s/apps/a3/prep'); await T.click('开始'); await T.sleep(400); const mid = location.hash.split('/').pop(); let g = 0; while (!JP.IV.mock(mid).done && g++ < 30) { await T.sleep(850); const m = JP.IV.mock(mid); if (m.done) break; const ta = T.q('.iv-f textarea'); ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); await T.sleep(80); must(ta.value.length > 5 || g > 1, 'Tab 没填入回答'); T.q('.iv-f .send').click(); await T.sleep(150); } must(JP.IV.mock(mid).done, '没结束'); await T.sleep(500); must(location.hash.includes('/s/iv/report/' + mid), '没跳到报告 ' + location.hash); const m = JP.IV.mock(mid); if (m.tips.length) { await T.click('加入计划'); } return JSON.stringify(JP.IV.sum(m)) + ' tips=' + m.tips.length; });
+await step('模拟面试：入场、逐题练习、报告和重练', async () => {
+  await T.go('/s/apps/a3/prep'); await T.click('开始');
+  const mid = location.hash.split('/').pop();
+  must(T.has('入场检查') && T.has('摄像头已关闭'), '进入前没有设备预览');
+  await T.click('大小窗');
+  must(T.q('.practice-video.pip'), '没有切换为大小窗');
+  await T.click('并排视图');
+  await T.click('进入面试');
+  must(T.q('.practice-question').textContent.includes('自我介绍'), '未从自我介绍开始');
+  let turns = 0, followed = false;
+  while (!JP.IV.mock(mid).done && turns++ < 30) {
+    const m = JP.IV.mock(mid), q = m.qs[m.cur];
+    if (m.fo) followed = true;
+    must(m.fo <= 2, '一题超过两次追问');
+    const answer = JP.IV.isWarmup(q) ? '我准备了目标岗位需要的项目经历。' : JP.IV.prepared(m);
+    await T.type('#practice-answer', answer);
+    await T.click(m.cur === m.qs.length - 1 ? '提交并查看报告' : '提交回答');
+  }
+  must(followed && JP.IV.mock(mid).done, '没有走完追问与面试');
+  must(location.hash.includes('/s/iv/report/' + mid), '未打开逐题报告');
+  const m = JP.IV.mock(mid), sum = JP.IV.sum(m);
+  must(sum.good + sum.weak + sum.miss + sum.unanswered === 5, '岗位题数量不对');
+  if (m.tips.length) await T.click('加入计划');
+  await T.click('重练这道题');
+  const retry = JP.IV.mock(location.hash.split('/').pop());
+  const firstSkill = m.qs.find(q => !JP.IV.isWarmup(q));
+  must(retry.qs.length === 1 && retry.qs[0].q === firstSkill.q, '重练没有保留原题');
+  await T.click('进入面试'); await T.click('跳过', T.q('.practice-answer'));
+  must(JP.IV.sum(retry).unanswered === 1, '未作答误计为没答到点上');
+  return JSON.stringify(sum) + ' tips=' + m.tips.length;
+});
 await step('面试准备：写自我介绍、出题', async () => { await T.go('/s/apps/a3/prep'); const a = await ask('写一段自我介绍'); must(L.app('a3').ws.intro, '没写'); const b = await ask('出几道题练练'); return L.app('a3').ws.intro.length + ' 字 | ' + b.slice(0, 20); });
 await step('复盘：写几句，让助手整理，保存，加入计划', async () => { await T.go('/s/apps/a3/review'); await T.type('.ws-scroll textarea', '问了缓存击穿怎么办，答得还行。问性能优化的数字怎么测的，没讲清。算法题写出来了。'); await T.click('让助手整理'); await T.click('保存复盘'); must((L.app('a3').ws.reviews || []).length === 1, '没保存'); await T.click('加入计划'); return L.app('a3').ws.reviews[0].bad.join('/'); });
 await step('成长：加一件、做完一件', async () => { await T.go('/s/grow'); const n = S().tasks.length; await T.type('.card input.inp', '看一遍 Redis 持久化'); await T.click('添加'); must(S().tasks.length === n + 1, '没加上'); T.q('.todo-li .chk input').click(); await T.sleep(150); return (await ask('我的短板是什么')).slice(0, 30); });

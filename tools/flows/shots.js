@@ -18,14 +18,21 @@ await T.click('预览对方看到的样子'); await shot('08_preview_modal'); JP
 await T.click('确认投递'); await shot('09_submit_confirm'); await T.click('确认投递', T.q('.modal')); await T.sleep(400);
 await shot('10_submitted'); await T.go('/s/apps/a9'); await shot('11_ws_overview_sent');
 
-// 模拟面试对话
-await T.go('/s/apps/a3/prep'); await T.click('开始'); await T.sleep(1200);
+// 模拟面试间
+await T.go('/s/apps/a3/prep'); await T.click('开始');
 const mid = location.hash.split('/').pop();
-await shot('12_mock_q1');
-for (let i = 0; i < 3; i++) { const m = JP.IV.mock(mid); await T.type('.iv-f textarea', JP.IV.prepared(m)); if (i === 2) await shot('13_mock_typed'); T.q('.iv-f .send').click(); await T.sleep(1100); }
+await T.click('进入面试'); await shot('12_mock_q1');
+const submitMock = async (beforeSubmit) => {
+  const m = JP.IV.mock(mid), q = m.qs[m.cur];
+  const answer = JP.IV.isWarmup(q) ? '我准备了目标岗位需要的项目经历。' : JP.IV.prepared(m);
+  await T.type('#practice-answer', answer);
+  if (beforeSubmit) await shot(beforeSubmit);
+  await T.click(m.cur === m.qs.length - 1 ? '提交并查看报告' : '提交回答');
+};
+for (let i = 0; i < 3; i++) await submitMock(i === 2 ? '13_mock_typed' : '');
 await T.click('看提示'); await shot('14_mock_hint');
-let g = 0; while (!JP.IV.mock(mid).done && g++ < 20) { const m = JP.IV.mock(mid); await T.type('.iv-f textarea', JP.IV.prepared(m)); T.q('.iv-f .send').click(); await T.sleep(1000); }
-await T.sleep(500); await shot('15_mock_report');
+let g = 0; while (!JP.IV.mock(mid).done && g++ < 30) await submitMock();
+await shot('15_mock_report');
 
 // 首页的菜单、职位页、入口
 await T.go('/s/home'); T.q('.rail .who').click(); await shot('16_account_menu'); JP.closeAll();
