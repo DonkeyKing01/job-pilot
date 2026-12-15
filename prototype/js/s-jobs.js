@@ -42,8 +42,11 @@
       put(tag('pay', '年薪优先 ' + w.pay + ' 万以上', 'soft', { min: w.pay, unit: 'year' }));
       if (w.soft.some(x => /大小周|双休/.test(x.t))) put(tag('weekend', '优先双休', 'soft', true));
     }
-    const dirs = Object.values(JP.CATS).map(x => x.dir).concat(['产品经理', '交互设计', '视觉设计']);
-    const dir = dirs.find(x => text.includes(x)) || (/后端|Java|Go开发/i.test(text) ? '后端开发' : /数据分析/.test(text) ? '数据开发' : /前端/.test(text) ? '前端开发' : /算法|大模型/.test(text) ? '算法' : /测试/.test(text) ? '测试开发' : /运维|SRE/i.test(text) ? '运维开发' : '');
+    const aliases = [['后端开发',/后端|Java|Go开发|服务端/i],['前端开发',/前端|web开发/i],['数据分析',/数据分析|商业分析|BI分析/i],['数据开发',/数据开发|数据工程|大数据开发/],['算法',/算法|大模型/],['测试开发',/测试|QA/i],['运维开发',/运维|SRE/i],['产品经理',/产品经理|产品岗/],['交互设计',/交互设计|UX设计/i],['视觉设计',/视觉设计|UI设计|平面设计/i],['用户研究',/用户研究|用研/],['产品设计',/产品设计|工业设计/],['运营',/运营/],['市场营销',/市场营销|市场推广/],['人力资源',/人力资源|HR招聘/i],['财务',/财务|会计/]];
+    const dirs = [...new Set(Object.values(JP.CATS).map(x=>x.dir).concat(aliases.map(x=>x[0])))];
+    const explicit = text.match(/(?:方向[是为：:]|目标[是为：:]|想做|想找|求职|应聘)\s*([^，。；、!?？\n]{2,30})/);
+    const custom = explicit && explicit[1].replace(/上海|杭州|苏州|南京|北京|深圳|广州|成都|武汉|校招|社招|实习|岗位|职位|工作|一份|一个|的/g,'').trim();
+    const dir = (aliases.find(x=>x[1].test(text)) || [])[0] || (custom && /^[A-Za-z\u4e00-\u9fa5 ·-]{2,18}$/.test(custom) ? custom : '') || (text.match(/([A-Za-z\u4e00-\u9fa5]{2,12}(?:工程师|设计师|分析师|经理|编辑|策划|教师|律师))/)||[])[1] || '';
     if (dir) put(tag('direction', dir, 'scope', dir));
     const type = /实习/.test(text) ? '实习' : /社招/.test(text) ? '社招' : /校招|应届/.test(text) ? '校招' : '';
     if (type) put(tag('type', type, 'scope', type));
@@ -91,6 +94,7 @@
     const level = new Map(caps.map(c => [c.key, c.level]));
     const ability = j.reqs.length ? j.reqs.reduce((sum, r) => sum + Math.min(1, (Math.max(...L.keysOf(r.key).map(k => level.get(k) || 0))) / 2), 0) / j.reqs.length : 0;
     const check = t => {
+      if (t.key === 'direction' && /分析/.test(t.value)) return /分析/.test(j.title);
       if (t.key === 'direction') return (j.dir || (JP.CATS[j.cat] || {}).dir || j.title).includes(t.value) || j.title.includes(t.value);
       if (t.key === 'type') return j.type === t.value;
       if (t.key === 'cities') return !t.value.length || t.value.includes(j.city);
@@ -116,11 +120,13 @@
     JP.useEffect(() => { if (end.current) end.current.scrollIntoView({ block: 'nearest' }); }, [draft.chat.length]);
     const persist = fn => { const next = copy(store); fn(next); setStore(next); try { localStorage.setItem(goalKey(), JSON.stringify(next)); } catch (_) { JP.toast('本地保存失败，请检查浏览器存储'); } };
     const start = goal => { const n = goal ? copy(goal) : baseDraft(); n.talked = !!goal; setDraft(n); setOpen(true); setGrowthRead(!first); };
-    const send = (text, existing) => { if (!text.trim()) return; let next = parseGoal(draft, text, existing); if (growthRead && /能力|成长|适合我|匹配我/.test(text)) next.chat.push({ who: 'ai', text: '已读取成长分析：' + growth.evidence + ' 条能力证据；当前推荐方向为' + growth.directions.map(x => x.t).join('、') + '。能力标签会按岗位要求逐项对照，确认后才纳入筛选。' }); setDraft(next); setInput(''); };
+    const send = (text, existing) => { if (!text.trim()) return; const newIntent = /新建|新增|另一套|新一套|再建|另一个求职目标/.test(text); let next = parseGoal(newIntent ? baseDraft() : draft, text, existing); if (growthRead && /能力|成长|适合我|匹配我/.test(text)) next.chat.push({ who: 'ai', text: '已读取成长分析：' + growth.evidence + ' 条能力证据；当前推荐方向为' + growth.directions.map(x => x.t).join('、') + '。能力标签会按岗位要求逐项对照，确认后才纳入筛选。' }); setDraft(next); setInput(''); };
     const save = () => {
-      if (!draft.talked || ['direction', 'type', 'cities'].some(k => !draft.tags.some(t => t.key === k))) return JP.toast('先通过对话确认方向、求职类型和城市');
-      if (draft.questions && draft.questions.length || draft.pendingMonthly) return JP.toast('先回答对话中的待确认问题，再保存目标');
-      const next = copy(draft); next.id ||= JP.uid('goal'); next.version = (store.goals.find(g => g.id === next.id)?.version || 0) + 1; next.at = JP.stamp();
+      const candidate = input.trim() ? parseGoal(/新建|新增|另一套|新一套/.test(input) ? baseDraft() : draft, input) : draft;
+      if(input.trim()) { setDraft(candidate); setInput(''); }
+      if (!candidate.talked || ['direction', 'type', 'cities'].some(k => !candidate.tags.some(t => t.key === k))) { const missing = ['direction','type','cities'].filter(k=>!candidate.tags.some(t=>t.key===k)); const message='还需要确认：'+missing.map(k=>({direction:'具体岗位方向（如产品设计、数据分析）',type:'实习、校招或社招',cities:'意向城市，也可回复城市不限'}[k])).join('；')+'。请在下方补充，我会接着整理这套目标。'; setDraft({...candidate, chat:candidate.chat.concat({who:'ai',text:message})}); return; }
+      if (candidate.questions && candidate.questions.length || candidate.pendingMonthly) return JP.toast('先回答对话中的待确认问题，再保存目标');
+      const next = copy(candidate); next.id ||= JP.uid('goal'); next.version = (store.goals.find(g => g.id === next.id)?.version || 0) + 1; next.at = JP.stamp();
       persist(s => { const at = s.goals.findIndex(g => g.id === next.id); if (at >= 0) s.goals[at] = next; else s.goals.push(next); if (!s.active.includes(next.id)) s.active.push(next.id); s.history.unshift(copy(next)); s.history = s.history.slice(0, 30); }); setDraft(copy(next)); setStage(3); setLimit(12); JP.toast('已保存为第 ' + next.version + ' 版筛选条件');
     };
     const active = store.goals.filter(g => store.active.includes(g.id)), evaluated = all.map(v => ({ v, matches: active.map(g => ({ goal: g, result: evaluateGoal(v, g, growth.items) })) }));

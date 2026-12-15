@@ -1,0 +1,11 @@
+const must=(x,m)=>{if(!x)throw Error(m)};
+await T.go('/s/jobs');
+await T.type('.jg-compose textarea','上海校招');T.q('[aria-label="发送目标要求"]').click();await T.sleep(100);
+await T.click('确认并保存这套目标');must(T.q('.jg-chat').textContent.includes('具体岗位方向'),'明确追问岗位方向');
+await T.type('.jg-compose textarea','产品设计');await T.click('确认并保存这套目标');must(T.q('.jg-goal'),'未发送的输入也能确认保存');
+await T.type('.jg-compose textarea','新增一套目标：北京数据分析实习');T.q('[aria-label="发送目标要求"]').click();await T.sleep(100);await T.click('确认并保存这套目标');must(T.qa('.jg-goal').length===2,'新增目标独立保存');
+const store=JSON.parse(localStorage.getItem('jobpilot.jobGoals.v1:'+JP.S.profile.name));must(store.goals[1].tags.find(t=>t.key==='direction').value==='数据分析','数据分析不误识别为数据开发');
+await T.go('/s/apps/a9/resume');const head=T.q('.ad-head').getBoundingClientRect();must(head.height<200,'顶部压缩到200以内');
+await T.click('收起列表');await T.click('收起日历');must(T.q('.ad-desk').classList.contains('ad-left-hidden')&&T.q('.ad-desk').classList.contains('ad-right-hidden'),'两侧收起');
+await T.click('展开职位列表');await T.click('展开投递日历');must(!T.q('.ad-desk').classList.contains('ad-left-hidden'),'恢复侧栏');
+return {ok:true,topHeight:head.height,checks:7};
