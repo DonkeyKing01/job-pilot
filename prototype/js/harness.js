@@ -431,7 +431,7 @@
         { k: 'mock', run: () => '汇总历次模拟面试与复盘薄弱项' },
         { k: 'grow', run: () => '对照意向岗位生成 ' + s.tasks.filter(k => !k.done).length + ' 项提升任务' }
       ],
-      finish: () => ({ widget: 'grow', drawerPath: '/s/grow', ctx: { widget: 'grow' }, reply: '已汇总当前能力短板与提升计划，可直接在下方勾选完成或追加任务。' })
+      finish: () => ({ widget: 'grow', drawerPath: '/s/grow?tab=dev', ctx: { widget: 'grow' }, reply: '已汇总当前能力短板与提升计划，可直接在下方勾选完成或追加任务。' })
     };
     return {
       steps: [
@@ -653,7 +653,7 @@
     }
     if (w === 'grow') {
       const open = s.tasks.filter(k => !k.done);
-      return html`<div class="cf-card"><div class="cf-card-h"><b>能力提升计划 · ${open.length} 项未完成</b><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/grow')}>完整能力矩阵</button></div>
+      return html`<div class="cf-card"><div class="cf-card-h"><b>能力提升计划 · ${open.length} 项未完成</b><span class="sp"></span><button type="button" class="lnk sm" onClick=${() => onOpenDrawer('/s/grow?tab=dev')}>查看发展规划</button></div>
         <div class="cf-card-b col g6">${open.map(k => html`<div class="todo-li" key=${k.id}><${Chk} on=${false} set=${() => { A.taskDone(k.id, true); onPulse('grow'); }} /><div class="grow"><p>${k.t}</p><small>${k.why}</small></div></div>`)}
           <div class="row g6 mt8"><${Input} v=${newTask} set=${setNewTask} ph="追加一项提升任务" onEnter=${v => { if (v.trim()) { A.taskAdd({ t: v.trim(), why: '手动添加' }); onPulse('grow'); setNewTask(''); } }} /><${Btn} s="xs" dis=${!newTask.trim()} on=${() => { A.taskAdd({ t: newTask.trim(), why: '手动添加' }); onPulse('grow'); setNewTask(''); }}>添加<//></div></div></div>`;
     }

@@ -100,7 +100,7 @@
           <${Hd} t="职位" sub=${'今天新增 ' + L.jobsOpen().filter(v => v.isNew).length + ' 个'}><${Lnk} go="/s/jobs">查看职位<//><//>
           <div class="card pad-s"><div class="funnel"><div><small>在招</small><b>${L.jobsOpen().length}</b></div><${Ic} n="arrow-right" /><div><small>满足硬性条件</small><b>${L.jobsPass().length}</b></div><${Ic} n="arrow-right" /><div class="last"><small>推荐</small><b>${rec.length}</b></div></div>
             ${rec[0] ? html`<p class="sm ink2 mt12">排在最前的是 <b style="color:var(--ink)">${L.jobName(rec[0].job)}</b>。${rec[0].hits.length ? '对上了：' + rec[0].hits.join('、') + '。' : ''}${L.sumText(rec[0].sum)}。${rec[0].unk.length ? '不清楚的：' + rec[0].unk.join('、') + '。' : ''}</p>` : null}</div>
-          ${tasks.length ? html`<${Hd} t="提升计划" sub=${tasks.length + ' 件没做完'}><${Lnk} go="/s/grow">全部<//><//><div class="card pad-s">${tasks.map(k => html`<div class="todo-li"><${Chk} on=${false} set=${() => A.taskDone(k.id, true)} /><div class="grow"><p>${k.t}</p><small>${k.why}</small></div></div>`)}</div>` : null}
+          ${tasks.length ? html`<${Hd} t="提升计划" sub=${tasks.length + ' 件没做完'}><${Lnk} go="/s/grow?tab=dev">全部<//><//><div class="card pad-s">${tasks.map(k => html`<div class="todo-li"><${Chk} on=${false} set=${() => A.taskDone(k.id, true)} /><div class="grow"><p>${k.t}</p><small>${k.why}</small></div></div>`)}</div>` : null}
         </aside>
       </div>
     <//>`;

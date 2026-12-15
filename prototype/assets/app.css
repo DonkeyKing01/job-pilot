@@ -1204,3 +1204,18 @@ button.jg-edge:hover{background:#fff5bd}
 .ad-finished-resume{background:white;padding:26px;margin-top:16px;border:1px solid var(--hair);border-radius:8px}
 .ad-finished-resume h2{font-size:24px}.ad-finished-resume section{margin-top:20px}
 .ad-finished-resume li{margin:9px 0;line-height:1.8}.ad-materials{padding:12px;background:var(--panel);margin-top:12px}
+.devact .srcl{font-size:11.5px;margin-left:4px;white-space:nowrap}
+
+/* 发展规划：合并后的单列结构 */
+.gap-li{padding:13px 18px;border-top:1px dashed var(--line)}
+.gap-li:first-child{border-top:0}
+.plan-phase{padding:12px 0;border-top:1px dashed var(--line)}
+.plan-phase:first-child{border-top:0;padding-top:2px}
+.plan-span{flex:none;width:94px;font-weight:700;font-size:13px}
+.plan-other{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.devact small{font-size:11.5px}
+
+/* 成长事件下拉栏 */
+button.acc-h{width:100%;border:0;background:transparent;cursor:pointer;text-align:left;padding:14px 18px 12px}
+button.acc-h:hover h3{text-decoration:underline}
+.trend-evwrap.scroll{max-height:340px;overflow-y:auto}

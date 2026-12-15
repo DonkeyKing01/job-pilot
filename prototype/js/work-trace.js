@@ -68,7 +68,7 @@
     }
     if (kind==='task') {
       const task = s.tasks.find(t=>t.id===id);
-      if (task) return item(task.t,task.done?'已完成':'待完成','/s/grow');
+      if (task) return item(task.t,task.done?'已完成':'待完成','/s/grow?tab=dev');
     }
   };
   W.note = (refs=[]) => refs.map(r=>W.describe(r)).filter(Boolean).map(({kind,id,sig,title,detail})=>{

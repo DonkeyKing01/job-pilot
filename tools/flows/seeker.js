@@ -64,9 +64,9 @@ await step('模拟面试：入场、逐题练习、报告和重练', async () =>
 await step('面试准备：写自我介绍、出题', async () => { await T.go('/s/apps/a3/prep'); const a = await ask('写一段自我介绍'); must(L.app('a3').ws.intro, '没写'); const b = await ask('出几道题练练'); return L.app('a3').ws.intro.length + ' 字 | ' + b.slice(0, 20); });
 await step('复盘：写几句，让助手整理，保存，加入计划', async () => { await T.go('/s/apps/a3/review'); await T.type('.ad-result .ws-scroll textarea', '问了缓存击穿怎么办，答得还行。问性能优化的数字怎么测的，没讲清。算法题写出来了。'); await T.click('整理复盘', T.q('.ad-result')); await T.click('保存复盘'); must((L.app('a3').ws.reviews || []).length === 1, '没保存'); const n = S().tasks.length; await T.click('加入计划', T.q('.ad-result')); must(S().tasks.length === n + 1, '未将复盘加入计划'); return L.app('a3').ws.reviews[0].bad.join('/'); });
 await step('成长：加一件、做完一件', async () => {
-  await T.go('/s/grow'); await T.click('短板与提升计划');
+  await T.go('/s/grow'); await T.click('发展规划');
   const n = S().tasks.length, name = '看一遍 Redis 持久化';
-  await T.type('input[placeholder="自己加一件"]', name); await T.click('添加', T.q('input[placeholder="自己加一件"]').parentElement);
+  await T.type('input[placeholder="输入任务内容"]', name); await T.click('添加', T.q('input[placeholder="输入任务内容"]').parentElement);
   const row = T.qa('.todo-li').find(x => x.textContent.includes(name));
   must(S().tasks.length === n + 1 && row, '没加上');
   row.querySelector('.chk input').click(); await T.sleep(150);
