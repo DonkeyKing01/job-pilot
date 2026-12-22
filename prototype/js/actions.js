@@ -232,20 +232,71 @@
     copy.pending.forEach(p => applyChange(copy, p, () => 'preview-' + (++n)));
     return copy;
   };
-  A.rAccept = (rid, pid) => act(1, () => { const r = L.resume(rid), p = JP.by(r.pending, pid); if (!p) return; applyChange(r, p); r.pending = r.pending.filter(x => x.id !== pid); touch(r); });
-  A.rReject = (rid, pid) => act(0, () => { const r = L.resume(rid); r.pending = r.pending.filter(x => x.id !== pid); touch(r); });
-  A.rAcceptAll = rid => act(1, () => { const r = L.resume(rid); r.pending.forEach(p => applyChange(r, p)); r.pending = []; touch(r); });
-  A.rPropose = (rid, list) => act(2, () => { const r = L.resume(rid); list.forEach(p => r.pending.push(Object.assign({ id: JP.uid('pd') }, p))); touch(r); });
-  A.rBullet = (rid, bid, text) => act(0, () => { const r = L.resume(rid); r.items.forEach(it => it.bullets.forEach(b => { if (b.id !== bid) return; const x = b.c ? L.claim(b.c) : null; b.t = x && x.c.text === text.trim() ? '' : text.trim(); })); r.pending = r.pending.filter(p => p.bid !== bid); touch(r); });
-  A.rBulletDel = (rid, bid) => act(0, () => { const r = L.resume(rid); r.items.forEach(it => { it.bullets = it.bullets.filter(b => b.id !== bid); }); r.pending = r.pending.filter(p => p.bid !== bid); touch(r); });
-  A.rBulletAdd = (rid, expId, claimId, text) => { const id = JP.uid('b'); act(0, () => { const r = L.resume(rid), it = r.items.find(x => x.exp === expId); if (it) it.bullets.push({ id, c: claimId || null, t: claimId ? '' : (text || '') }); touch(r); }); return id; };
-  A.rMove = (rid, expId, to) => act(0, () => { const r = L.resume(rid), i = r.items.findIndex(x => x.exp === expId); if (i < 0 || to < 0 || to >= r.items.length) return; const it = r.items.splice(i, 1)[0]; r.items.splice(to, 0, it); r.pending = r.pending.filter(p => !(p.kind === 'move' && p.exp === expId)); touch(r); });
-  A.rItemDel = (rid, expId) => act(0, () => { const r = L.resume(rid); r.items = r.items.filter(x => x.exp !== expId); r.pending = r.pending.filter(p => p.exp !== expId); touch(r); });
-  A.rItemAdd = (rid, expId) => act(0, () => { const r = L.resume(rid), e = L.exp(expId); if (!e || r.items.some(x => x.exp === expId)) return; const cs = e.claims.filter(c => c.ok).sort((a, b) => (a.ev === 'ok' ? 0 : 1) - (b.ev === 'ok' ? 0 : 1)).slice(0, 3); const it = { exp: expId, bullets: cs.map(c => ({ id: JP.uid('b'), c: c.id, t: '' })) }; const at = e.kind === 'intern' ? r.items.filter(x => (L.exp(x.exp) || {}).kind === 'intern').length : r.items.length; r.items.splice(at, 0, it); touch(r); });
-  A.rSkills = (rid, t) => act(0, () => { const r = L.resume(rid); r.skills = t; touch(r); });
+  // 备份只含编辑内容，绝不复制授权、投递状态或之前的备份。
+  const draftData = r => JP.clone({ skills: r.skills, items: r.items, pending: r.pending });
+  const backup = (r, data, label) => {
+    const history = r.backups ||= [];
+    data.items.forEach(it => it.bullets.forEach(b => { b.t = L.bullet(r, b).text; }));
+    if (history.length && JSON.stringify(history[0].data) === JSON.stringify(data)) return history[0].id;
+    const id = JP.uid('backup');
+    history.unshift({ id, at: JP.stamp(), label, data });
+    if (history.length > 15) history.length = 15;
+    return id;
+  };
+  const editResume = (rid, minutes, label, fn) => {
+    const r = L.resume(rid);
+    if (!r || r.locked) return;
+    act(minutes, () => {
+      const before = draftData(r);
+      fn();
+      if (JSON.stringify(before) !== JSON.stringify(draftData(r))) backup(r, before, label);
+    });
+  };
+  JP.ResumeHistory = {
+    save(rid, label = '修改') {
+      const r = L.resume(rid);
+      if (!r) return '';
+      let id;
+      JP.set(() => { id = backup(r, draftData(r), label); });
+      return id;
+    },
+    list(rid) {
+      return JP.clone(L.resume(rid)?.backups || []);
+    },
+    restore(rid, snapshotId) {
+      const original = L.resume(rid), old = original?.backups?.find(x => x.id === snapshotId);
+      if (!old) return '';
+      if (old.data.items.some(x => !L.exp(x.exp))) {
+        JP.toast('备份中的项目已删除，请先补回这段经历');
+        return '';
+      }
+      // 已定稿的文本及已投递的引用保持不变。恢复旧稿时另存一版。
+      const id = original.locked ? A.rNew(rid) : rid;
+      act(1, () => {
+        const target = L.resume(id);
+        backup(target, draftData(target), '恢复备份');
+        Object.assign(target, JP.clone(old.data));
+        target.log = '恢复第 ' + original.n + ' 版的备份';
+        touch(target);
+      });
+      return id;
+    }
+  };
+  A.rAccept = (rid, pid) => editResume(rid, 1, '采纳建议', () => { const r = L.resume(rid), p = JP.by(r.pending, pid); if (!p) return; applyChange(r, p); r.pending = r.pending.filter(x => x.id !== pid); touch(r); });
+  A.rReject = (rid, pid) => editResume(rid, 0, '跳过建议', () => { const r = L.resume(rid); r.pending = r.pending.filter(x => x.id !== pid); touch(r); });
+  A.rAcceptAll = rid => editResume(rid, 1, '批量采纳', () => { const r = L.resume(rid); r.pending.forEach(p => applyChange(r, p)); r.pending = []; touch(r); });
+  A.rPropose = (rid, list) => editResume(rid, 2, '助手改写', () => { const r = L.resume(rid); list.forEach(p => r.pending.push(Object.assign({ id: JP.uid('pd') }, p))); touch(r); });
+  A.rBullet = (rid, bid, text) => editResume(rid, 0, '编辑描述', () => { const r = L.resume(rid); r.items.forEach(it => it.bullets.forEach(b => { if (b.id !== bid) return; const x = b.c ? L.claim(b.c) : null; b.t = x && x.c.text === text.trim() ? '' : text.trim(); })); r.pending = r.pending.filter(p => p.bid !== bid); touch(r); });
+  A.rBulletDel = (rid, bid) => editResume(rid, 0, '删除描述', () => { const r = L.resume(rid); r.items.forEach(it => { it.bullets = it.bullets.filter(b => b.id !== bid); }); r.pending = r.pending.filter(p => p.bid !== bid); touch(r); });
+  A.rBulletAdd = (rid, expId, claimId, text) => { const id = JP.uid('b'); editResume(rid, 0, '新增描述', () => { const r = L.resume(rid), it = r.items.find(x => x.exp === expId); if (it) it.bullets.push({ id, c: claimId || null, t: claimId ? '' : (text || '') }); touch(r); }); return id; };
+  A.rMove = (rid, expId, to) => editResume(rid, 0, '调整顺序', () => { const r = L.resume(rid), i = r.items.findIndex(x => x.exp === expId); if (i < 0 || to < 0 || to >= r.items.length) return; const it = r.items.splice(i, 1)[0]; r.items.splice(to, 0, it); r.pending = r.pending.filter(p => !(p.kind === 'move' && p.exp === expId)); touch(r); });
+  A.rItemDel = (rid, expId) => editResume(rid, 0, '移除经历', () => { const r = L.resume(rid); r.items = r.items.filter(x => x.exp !== expId); r.pending = r.pending.filter(p => p.exp !== expId); touch(r); });
+  A.rItemAdd = (rid, expId) => editResume(rid, 0, '添加经历', () => { const r = L.resume(rid), e = L.exp(expId); if (!e || r.items.some(x => x.exp === expId)) return; const cs = e.claims.filter(c => c.ok).sort((a, b) => (a.ev === 'ok' ? 0 : 1) - (b.ev === 'ok' ? 0 : 1)).slice(0, 3); const it = { exp: expId, bullets: cs.map(c => ({ id: JP.uid('b'), c: c.id, t: '' })) }; const at = e.kind === 'intern' ? r.items.filter(x => (L.exp(x.exp) || {}).kind === 'intern').length : r.items.length; r.items.splice(at, 0, it); touch(r); });
+  A.rSkills = (rid, t) => editResume(rid, 0, '编辑技能', () => { const r = L.resume(rid); r.skills = t; touch(r); });
   /* 定稿：这一版不能再改，文字固定下来 */
   A.rLock = rid => act(2, () => {
     const r = L.resume(rid); if (r.locked) return;
+    if (r.pending.length) backup(r, draftData(r), '定稿');
     r.items.forEach(it => it.bullets.forEach(b => { b.t = L.bullet(r, b).text; }));
     r.pending = []; r.locked = true; touch(r);
     const a = r.appId && L.app(r.appId); if (a) { tl(a, '定制简历第 ' + r.n + ' 版定稿'); a.ws.rsig = a.ws.sig; }
@@ -253,6 +304,7 @@
   });
   A.rNew = rid => { const id = JP.uid('r'); act(1, s => {
     const r = L.resume(rid), top = L.versOf(r.base)[0], n = JP.clone(r);
+    delete n.backups;
     n.id = id; n.n = top.n + 1; n.locked = false; n.at = JP.stamp(); n.pending = []; n.log = '从第 ' + r.n + ' 版复制';
     n.items.forEach(it => it.bullets.forEach(b => { b.id = JP.uid('b'); if (b.c) { const x = L.claim(b.c); if (x && x.c.text === b.t) b.t = ''; } }));
     s.resumes.push(n);

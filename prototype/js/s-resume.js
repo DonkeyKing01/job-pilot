@@ -64,15 +64,40 @@
   };
 
   /* ── 经历抽屉：原地确认/编辑描述与查看原文材料，省去深层跳页 ───────── */
+  // 批量确认只处理有明确归属的描述。更新列表后把焦点留在第一条仍需本人判断的内容上。
+  const useBatchReview = (id, setSel) => {
+    const list = useRef(), target = useRef('');
+    useLayoutEffect(() => {
+      if (!target.current || !list.current) return;
+      const row = Array.from(list.current.children).find(el => el.dataset.claim === target.current);
+      target.current = '';
+      if (row) {
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({ block: 'nearest' });
+      }
+    });
+    const confirm = () => {
+      const before = L.exp(id).claims.filter(c=>!c.ok).length;
+      A.claimsOkAll(id);
+      const pending = L.exp(id).claims.filter(c=>!c.ok), first = pending[0];
+      if (first) {
+        target.current = first.id;
+        setSel({ c:first.id, f:first.src?.f, q:first.src?.q });
+      }
+      JP.toast('已确认 ' + (before - pending.length) + ' 条' + (first ? '，还有 ' + pending.length + ' 条待核实' : ''));
+    };
+    return { list, confirm };
+  };
   const ExpDrawer = ({ id }) => {
     const e = L.exp(id), [sel, setSel] = useState(null), [add, setAdd] = useState(''), [open, setOpen] = useState({ '': true });
+    const review = useBatchReview(id, setSel);
     if (!e) return null;
     const toggle = p => setOpen(o => Object.assign({}, o, { [p]: !o[p] }));
     const n = evCount(e), cur = sel && L.file(e, sel.f), sure = e.claims.filter(c => !c.ok && !c.guess);
     const show = c => { if (c.src) setSel({ f: c.src.f, q: c.src.q, c: c.id }); else JP.showSrc(c.id); };
-    return html`<${Drawer} w="w" title=${e.name} sub=${[e.type, e.role, e.time].filter(Boolean).join(' · ')} foot=${html`${sure.length > 1 ? html`<${Btn} k="p" on=${() => { A.claimsOkAll(id); JP.toast('已确认 ' + sure.length + ' 条'); }}>批量确认<//>` : null}<${Btn} on=${() => { JP.close(); JP.go('/s/resume/exp/' + id); }}>编辑经历<//><span class="sp"></span><${Btn} k="f" on=${JP.close}>关闭<//>`}>
+    return html`<${Drawer} w="w" title=${e.name} sub=${[e.type, e.role, e.time].filter(Boolean).join(' · ')} foot=${html`${sure.length > 1 ? html`<${Btn} k="p" on=${review.confirm}>批量确认<//>` : null}<${Btn} on=${() => { JP.close(); JP.go('/s/resume/exp/' + id); }}>编辑经历<//><span class="sp"></span><${Btn} k="f" on=${JP.close}>关闭<//>`}>
       <p class="sm mut">${n.ok} 条有材料证明${n.self ? '，' + n.self + ' 条仅本人描述' : ''}${n.todo ? '，' + n.todo + ' 条待确认' : ''}${sure.length > 1 && sure.length < n.todo ? '（可批量确认 ' + sure.length + ' 条）' : ''}</p>
-      <ol class="says mt8">${e.claims.map(c => html`<li key=${c.id} class=${sel && sel.c === c.id ? 'on' : ''}><${Ev} s=${!c.ok ? (c.guess ? 'check' : 'todo') : c.ev} t=${!c.ok && c.guess ? '助手推断' : ''} on=${() => show(c)} />
+      <ol ref=${review.list} class="says mt8">${e.claims.map(c => html`<li key=${c.id} data-claim=${c.id} tabindex="-1" class=${sel && sel.c === c.id ? 'on' : ''}><${Ev} s=${!c.ok ? (c.guess ? 'check' : 'todo') : c.ev} t=${!c.ok && c.guess ? '助手推断' : ''} on=${() => show(c)} />
         <div><p><${EditLine} v=${c.text} area=${true} on=${t => A.claimEdit(c.id, t)} /></p>
           ${c.src ? html`<small><a class="srcl" onClick=${() => show(c)}><${Ic} n=${UI.fileIc((L.file(e, c.src.f) || {}).type)} />${(L.file(e, c.src.f) || {}).name} · ${c.src.loc}</a></small>` : html`<small>${c.from || '你自己填写的'}</small>`}
           ${!c.ok ? html`<p class="row g6 mt6">${c.guess ? html`<${Btn} s="xs" on=${() => A.claimOk(c.id, true)}>确认描述<//><${Btn} s="xs" on=${() => A.claimOk(c.id, false)}>删除描述<//>` : html`<${Btn} s="xs" k="p" on=${() => A.claimOk(c.id, true)}>确认描述<//><${Btn} s="xs" on=${() => A.claimOk(c.id, false)}>删除描述<//>`}</p>` : null}</div>
@@ -107,6 +132,7 @@
   /* ── 一段经历的详情：左边是经历描述，右边是材料 ───────────────── */
   const ExpDetail = ({ id }) => {
     const e = L.exp(id), [sel, setSel] = useState(null), [add, setAdd] = useState(''), [open, setOpen] = useState({ '': true });
+    const review = useBatchReview(id, setSel);
     const leftRef = useRef(), [cardH, setCardH] = useState(0);
     useEffect(() => { setSel(null); setOpen({ '': true }); }, [id]);
     useLayoutEffect(() => { const el = leftRef.current; if (!el || el.closest('.cf-dr-body')) return; const h = el.offsetHeight; if (h && h !== cardH) setCardH(h); });
@@ -120,8 +146,8 @@
         sub=${html`<${Tag} c=${e.kind === 'intern' ? 'sky' : 'plain'}>${e.type}<//>　<${EditLine} v=${e.role} on=${t => A.expSet(id, { role: t })} ph="你的角色" />　<${EditLine} v=${e.time} on=${t => A.expSet(id, { time: t })} ph="起止时间" />`}>
         <button type="button" class="ibtn bd" aria-label="更多" onClick=${ev => JP.menuList(ev, [{ ic: 'trash', t: '删除这段经历', sub: '没定稿的简历里也会一起去掉', do: () => JP.confirm({ title: '删除「' + e.name + '」', body: '这段经历的描述和材料都会删掉。已经定稿和投递的简历不受影响。', ok: '删除', k: 'd', on: () => { A.expDel(id); JP.go('/s/resume?tab=exp'); } }) }])}><${Ic} n="dots-three" /></button><//>
       <div class="cols">
-        <div><div class="card" ref=${leftRef}><div class="card-h"><h3>经历描述</h3><span>${n.ok} 条有材料证明${n.self ? '，' + n.self + ' 条仅本人描述' : ''}${n.todo ? '，' + n.todo + ' 条待确认' : ''}${sure.length > 1 && sure.length < n.todo ? '（可批量确认 ' + sure.length + ' 条）' : ''}</span>${sure.length > 1 ? html`<span class="r"><${Btn} s="s" k="p" on=${() => A.claimsOkAll(id)}>批量确认<//></span>` : null}</div>
-          <div class="card-b">${e.claims.length ? html`<ol class="says">${e.claims.map(c => html`<li key=${c.id} class=${sel && sel.c === c.id ? 'on' : ''}><${Ev} s=${!c.ok ? (c.guess ? 'check' : 'todo') : c.ev} t=${!c.ok && c.guess ? '助手推断' : ''} on=${() => show(c)} />
+        <div><div class="card" ref=${leftRef}><div class="card-h"><h3>经历描述</h3><span>${n.ok} 条有材料证明${n.self ? '，' + n.self + ' 条仅本人描述' : ''}${n.todo ? '，' + n.todo + ' 条待确认' : ''}${sure.length > 1 && sure.length < n.todo ? '（可批量确认 ' + sure.length + ' 条）' : ''}</span>${sure.length > 1 ? html`<span class="r"><${Btn} s="s" k="p" on=${review.confirm}>批量确认<//></span>` : null}</div>
+          <div class="card-b">${e.claims.length ? html`<ol ref=${review.list} class="says">${e.claims.map(c => html`<li key=${c.id} data-claim=${c.id} tabindex="-1" class=${sel && sel.c === c.id ? 'on' : ''}><${Ev} s=${!c.ok ? (c.guess ? 'check' : 'todo') : c.ev} t=${!c.ok && c.guess ? '助手推断' : ''} on=${() => show(c)} />
               <div><p><${EditLine} v=${c.text} area=${true} on=${t => A.claimEdit(c.id, t)} /></p>
                 ${c.src ? html`<small><a class="srcl" onClick=${() => show(c)}><${Ic} n=${UI.fileIc((L.file(e, c.src.f) || {}).type)} />${(L.file(e, c.src.f) || {}).name}　${c.src.loc}</a></small>` : html`<small>${c.from || '你自己填写的'}${c.why ? '。' + c.why : ''}${c.attach ? '。已有一份材料，但没找到对得上的内容' : ''}</small>`}
                 ${c.note ? html`<small>${c.note}</small>` : null}
@@ -198,7 +224,7 @@
         </section>`)}
       </div>
       ${done ? html`<div class="card pad"><div class="row"><${Ic} n="check-circle" c="l" /><b style="font-size:16px">整理成了 ${made.length} 段项目经历</b></div>
-          <div class="col g8 mt12">${made.map(e => html`<div class="box row"><div class="grow"><b>${e.name}</b><p class="sm mut">${e.claims.length} 条经历描述 · ${e.files.length} 份材料</p></div><${Btn} s="s" k="p" on=${() => JP.go('/s/resume/exp/' + e.id)}>查看经历<//></div>`)}</div>
+          <div class="col g8 mt12">${made.map(e => html`<div class="box row"><div class="grow"><b>${e.name}</b><p class="sm mut">${e.claims.length} 条经历描述 · ${e.files.length} 份材料</p></div><${Btn} s="s" k="p" on=${() => JP.go('/s/resume/exp/' + e.id)}>${e.claims.some(c=>!c.ok) ? '确认 ' + e.claims.filter(c=>!c.ok).length + ' 条描述' : '查看经历'}<//></div>`)}</div>
           ${b.unread ? html`<p class="sm mut mt12">${b.unread} 个文件未能读取文字，已作为附件保留。</p>` : null}
           ${made.some(e => !e.claims.length) && html`<p class="sm mut mt12">部分经历还没有描述，可在经历详情中补充。</p>`}</div>`
         : run ? html`<div class="card pad"><ul class="steps" role="status">${steps.slice(0, run).map((s, i) => html`<li><${Ic} n=${i < run - 1 ? 'check' : 'circle-notch'} c=${i < run - 1 ? '' : 'spin'} /><span>${s}</span></li>`)}</ul></div>`
@@ -291,7 +317,7 @@
     const base0 = L.versOf('r0')[0];
     const appsOf = vs => vs.map(v => s.apps.filter(a => a.resume === v.id && a.at >= 0)).reduce((p, q) => p.concat(q), []).sort((p, q) => (p.upd < q.upd ? 1 : -1));
     return html`<div class="card pad mt16"><div class="row top"><div class="grow"><b style="font-size:15.5px">按职位生成一版</b><p class="sm mut mt4">从项目经历生成岗位定制版，已投递的版本自动锁定。</p></div><${Btn} k="p" on=${() => JP.go('/s/jobs')}>选择职位<//>${base0 ? html`<${Btn} s="s" on=${() => JP.go('/s/resume/ver/' + base0.id)}>查看通用简历<//>` : null}</div></div>
-      <div class="card tblw mt16"><table class="tbl"><thead><tr><th>简历</th><th>最新版本</th><th>状态</th><th>绑定投递</th><th>更新</th><th></th></tr></thead><tbody>${rows.map(x => { const go = x.app ? '/s/apps/' + x.app.id + '/resume' : '/s/resume/ver/' + x.top.id, n = JP.sum(x.vs, v => usedBy(v.id)), as = appsOf(x.vs);
+      <div class="card tblw mt16"><table class="tbl"><thead><tr><th>简历</th><th>最新版本</th><th>状态</th><th>绑定投递</th><th>更新</th><th></th></tr></thead><tbody>${rows.map(x => { const go = x.app ? '/s/apps/' + x.app.id + '/resume?detail=1&v=' + x.top.id : '/s/resume/ver/' + x.top.id, n = JP.sum(x.vs, v => usedBy(v.id)), as = appsOf(x.vs);
       return html`<tr class="click" key=${x.top.id} onClick=${() => JP.go(go)}><td><b>${x.top.name}</b><small>${x.app ? '按这个职位的任职要求定制' : '没有针对具体职位'}</small></td><td>第 ${x.top.n} 版<small>共 ${x.vs.length} 版</small></td><td><${Tag} c=${x.top.locked ? 'mint' : 'lemon'}>${x.top.locked ? '已定稿' : '未定稿'}<//>${x.top.pending.length ? html`<small>${x.top.pending.length} 处修改待确认</small>` : null}</td><td>${as.length ? html`${as.length > 1 ? as.length + ' 家公司 · 最近 ' : ''}${L.co(as[0].co).name} · ${as[0].flow[as[0].at]}<small>${n} 次投递</small>` : html`<span class="mut">还没绑定</span>`}</td><td class="mut nw">${JP.fmt.ago(x.top.at)}</td><td><${Ic} n="caret-right" c="s" /></td></tr>`; })}</tbody></table></div>`; };
   const VerPage = ({ rid }) => { const r = L.resume(rid); if (!r) return html`<${Page}><${Empty} t="没有这版简历" /><//>`;
     return html`<header class="ws-h" style="padding-bottom:12px"><div class="ws-t"><a class="ibtn" aria-label="返回" onClick=${() => JP.back('/s/resume?tab=ver')}><${Ic} n="arrow-left" /></a><h1>${r.name}</h1><span class="sm mut">不针对具体职位。投某个职位时，助手会在它的基础上再调整。</span></div></header>
