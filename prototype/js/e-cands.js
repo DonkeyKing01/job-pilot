@@ -34,15 +34,27 @@
     return html`<${Modal} title=${c.name + ' · 安排 AI 面试'} foot=${html`<${Btn} k="p" dis=${!keys.length} on=${() => { A.candToAi(id, keys); JP.close(); JP.toast('面试方案已起草，请确认题目'); }}>安排<//><${Btn} k="f" on=${JP.close}>取消<//>`}>
       <p class="sm mut">选择面试需要核实的任职要求。助手已勾选缺少材料的部分，你确认题目后，由 HR 发送邀请。</p>
       <div class="col g8 mt12">${rows.map(r => html`<div class="box row"><${Chk} on=${keys.includes(r.req.key)} set=${v => setKeys(v ? keys.concat(r.req.key) : keys.filter(k => k !== r.req.key))}><span>${r.req.text}</span><//><span class="sp"></span><${Ev} s=${r.st} /></div>`)}</div><//>`; };
+  const sentNotice = (id, msg) => {
+    JP.close();
+    const task = JP.Hire?.active?.();
+    const back = task?.type === 'hr' && task.notice?.includes(id) && JP.view === 'classic';
+    JP.toast(msg, back ? {t:'返回招聘任务', on:()=>JP.Hire.back()} : undefined);
+  };
   const InviteModal = ({ id }) => { const c = L.cand(id), p = c.pending || {}, [t, setT] = useState(p.draft || ''), [d, setD] = useState((p.dl || '').slice(0, 10));
-    return html`<${Modal} title=${c.name + ' · 发 AI 面试邀请'} foot=${html`<${Btn} k="p" ic="paper-plane-tilt" dis=${!t.trim() || !d} on=${() => { A.inviteSend(id, t, d + 'T23:59'); JP.close(); JP.toast('邀请已发出'); }}>确认发送<//><${Btn} k="f" on=${JP.close}>取消<//><span class="sp"></span><${UI.Stamp} out=${true} />`}>
-      <${Field} label="完成期限"><${Input} v=${d} set=${setD} type="date" /><//><div class="mt12"><${Field} label="邀请内容" hint="助手起草，发出前可以改。"><${Area} v=${t} set=${setT} rows="7" /><//></div><//>`; };
+    const due = v => JP.fmt.mdw(v+'T23:59') + ' 23:59';
+    const deadline = v => {
+      if (d && v) setT(t.replace(due(d), due(v)));
+      setD(v);
+    };
+    const expired = d && JP.D(d+'T23:59') <= JP.now();
+    return html`<${Modal} title=${c.name + ' · 发 AI 面试邀请'} foot=${html`<${Btn} k="p" ic="paper-plane-tilt" dis=${!t.trim() || !d || expired || c.sub !== 'invite'} on=${() => { A.inviteSend(id, t, d + 'T23:59'); sentNotice(id, c.name + '的邀请已发出'); }}>确认发送<//><${Btn} k="f" on=${JP.close}>取消<//><span class="sp"></span><${UI.Stamp} out=${true} />`}>
+      <${Field} label="完成期限" hint=${expired ? '请选择还未到期的日期' : ''}><${Input} v=${d} set=${deadline} type="date" /><//><div class="mt12"><${Field} label="邀请内容" hint="助手起草，发出前可以改。"><${Area} v=${t} set=${setT} rows="7" /><//></div><//>`; };
   const DecideModal = ({ id, pass }) => { const c = L.cand(id), [t, setT] = useState(''), next = { ai: '进入二面', r2: '进入 HR 面', hr: '进入 Offer 环节' }[c.stage];
     return html`<${Modal} title=${c.name + ' · ' + (pass ? next : '不进入下一轮')} foot=${html`<${Btn} k=${pass ? 'p' : 'd'} on=${() => { A.decide(id, pass, t.trim()); JP.close(); JP.toast(pass ? '已记录，待 HR 确认并发出通知' : '已记录，待 HR 确认并发出淘汰通知'); }}>确认<//><${Btn} k="f" on=${JP.close}>取消<//>`}>
       <p class="sm mut">${pass ? '候选人要等 HR 发出通知后才会看到。' : '淘汰通知由 HR 确认后发出。'}</p><div class="mt12"><${Area} v=${t} set=${setT} rows="3" ph=${pass ? '记录决策依据或后续关注点，仅招聘团队可见' : '原因，只在内部可见'} /></div><//>`; };
   const toLocal = iso => iso.slice(0, 16);
   const NoticeModal = ({ id }) => { const c = L.cand(id), out = c.stage === 'out', p = out ? c.out.notice : c.pending || {}, [t, setT] = useState(p.draft || ''), [sl, setSl] = useState((p.slots || []).map(toLocal)), fb = A.fbOf(c);
-    return html`<${Modal} title=${c.name + ' · ' + JP.cj('发', out ? '结果通知' : p.round + '通过通知')} w="w" foot=${html`<${Btn} k="p" ic="paper-plane-tilt" dis=${!t.trim() || (!out && !sl.some(Boolean))} on=${() => { A.noticeSend(id, t, sl.filter(Boolean)); JP.close(); JP.toast('通知已发出，候选人的投递进度已同步更新'); }}>确认发送<//><${Btn} k="f" on=${JP.close}>取消<//><span class="sp"></span><${UI.Stamp} out=${true} />`}>
+    return html`<${Modal} title=${c.name + ' · ' + JP.cj('发', out ? '结果通知' : p.round + '通过通知')} w="w" foot=${html`<${Btn} k="p" ic="paper-plane-tilt" dis=${!t.trim() || (out ? p.sent : c.sub !== 'notify' || !sl.some(Boolean))} on=${() => { A.noticeSend(id, t, sl.filter(Boolean)); sentNotice(id, c.name + '的通知已发出'); }}>确认发送<//><${Btn} k="f" on=${JP.close}>取消<//><span class="sp"></span><${UI.Stamp} out=${true} />`}>
       <${Field} label="通知内容" hint="助手起草，发出前可以改。"><${Area} v=${t} set=${setT} rows="7" /><//>
       ${out ? null : html`<p class="b sm mt16">${p.next}的可选时间</p><div class="g3 mt8">${sl.map((x, i) => html`<input class="inp" type="datetime-local" value=${x} onInput=${e => setSl(sl.map((y, k) => (k === i ? e.target.value : y)))} />`)}</div>`}
       ${fb.any ? html`<p class="b sm mt16">会一起发给候选人的反馈</p><div class="g2 mt8 stack0">${fb.good.length || fb.more.length ? html`<${Note} c="mint" title="这一轮的反馈">${fb.good.concat(fb.more).map(x => html`<p>${x}</p>`)}<//>` : null}${fb.need.length ? html`<${Note} title="可以补的材料">${fb.need.map(x => html`<p>${x}</p>`)}<//>` : null}</div><p class="sm mut mt8">按面试官的结论整理，不含分数和内部备注。</p>` : null}<//>`; };
@@ -63,7 +75,7 @@
     const iv = s === 'r2' ? c.r2 : s === 'hr' ? c.hrIv : null, early = !mine && !sub && iv && iv.at && !iv.eval && me(iv.by);
     let acts = null;
     if (mine) {
-      if (s === 'screen') acts = html`<${Btn} k="p" on=${() => { A.candPass(id); JP.toast('已转交用人负责人复筛'); }}>通过初筛<//><${Btn} on=${open(OutModal)}>淘汰<//>`;
+      if (s === 'screen') acts = html`<${Btn} k="p" on=${() => { A.candPass(id); JP.toast('已转交' + L.who(L.job(c.jobId).mgr) + '复筛'); }}>通过初筛 · 转交${L.who(L.job(c.jobId).mgr)}<//><${Btn} on=${open(OutModal)}>淘汰<//>`;
       else if (s === 'mgr') acts = html`<${Btn} k="p" on=${open(AiModal)}>安排 AI 面试<//><${Btn} on=${open(OutModal)}>淘汰<//>`;
       else if (s === 'out') acts = html`<${Btn} k="p" on=${open(NoticeModal)}>看通知草稿并发送<//>`;
       else if (s === 'offer' && sub === 'draft') acts = html`<${Btn} k="p" on=${open(OfferModal)}>填写并发出 Offer<//>`;
@@ -83,7 +95,7 @@
     if (!c) return html`<${Page}><${Empty} ic="users-three" t="没有这位候选人"><${Btn} on=${() => JP.go('/e/cands')}>回候选人列表<//><//><//>`;
     const job = L.job(c.jobId), rep = c.iv && c.iv.report, tl = c.hist.map(h => ({ at: h.at, t: h.s === 'screen' ? '投递，进入简历初筛' : '进入' + (/^[A-Z]/.test(JP.STG[h.s].t) ? ' ' : '') + JP.STG[h.s].t, by: h.by })).concat((c.acts || []).map(x => ({ at: x.at, t: x.t, by: x.by }))).sort((a, b) => (a.at < b.at ? 1 : -1));
     return html`<${Page}>
-      <${PageHead} back=${() => JP.back('/e/cands?job=' + c.jobId)} crumb=${[['候选人', '/e/cands?job=' + c.jobId], [jn(job), '/e/cands?job=' + c.jobId], [c.name]]} title=${c.name} sub=${html`${stageTag(c)}　${c.src}　${JP.fmt.md(c.at)}投递`} />
+      <${PageHead} back=${() => JP.back('/e/cands?job=' + c.jobId)} crumb=${[['候选人', '/e/cands?job=' + c.jobId], [jn(job), '/e/cands?job=' + c.jobId], [c.name]]} title=${c.name} sub=${html`${stageTag(c)}　${c.src}　${JP.fmt.md(c.at)}投递`}><${UI.HireReturn} id=${id} /><//>
       <${Turn} c=${c} />
       <div class="mt16"><${CandBody} c=${c} left=${html`
         ${c.supp && c.supp.length ? html`<div class="card pad"><h3 class="b" style="font-size:15px">投递后补充的材料</h3>${c.supp.map(x => html`<div class="todo-li"><${Ic} n="paperclip" /><div class="grow"><p>${x.name}</p><small>${JP.fmt.agoX(x.at)}补充，对应「${JP.cut(x.text, 28)}」</small></div></div>`)}</div>` : null}
@@ -106,18 +118,30 @@
   const Cands = ({ q }) => {
     const s = JP.S.ent, jobs = s.jobs.filter(j => j.st !== 'draft'), jobId = q.job && L.job(q.job) ? q.job : (jobs[0] || {}).id, job = L.job(jobId), cnt = L.stageCount(jobId), stage = q.stage || '', [mine, setMine] = useState(false), [kw, setKw] = useState('');
     const url = (j, st) => '/e/cands?job=' + j + (st ? '&stage=' + st : '');
+    const [review,setReview] = useState(null);
+    const show = kind => {
+      if (review?.kind === kind) return setReview(null);
+      const ids = kind === 'compare' ? list.filter(c=>c.stage==='screen').map(c=>c.id) : JP.RecruitTasks.ids(kind);
+      setReview({kind,ids});
+    };
     let list = L.candsOf(jobId).filter(c => (!stage || c.stage === stage) && (!mine || L.candTurn(c).who === JP.me.id) && (!kw || c.name.includes(kw) || c.sch.includes(kw)));
     const rank = c => (L.candTurn(c).who === JP.me.id ? 0 : 1) * 100 + (c.stage === 'out' || c.stage === 'quit' ? 50 : JP.STG_ORDER.indexOf(c.stage));
     list = list.sort((a, b) => rank(a) - rank(b) || (a.at < b.at ? 1 : -1));
     const myN = L.candsOf(jobId).filter(c => L.candTurn(c).who === JP.me.id).length;
     if (!job) return html`<${Page}><${PageHead} title="候选人" /><div class="card"><${Empty} ic="users-three" t="还没有发布职位" /></div><//>`;
     return html`<${Page}>
-      <${PageHead} title="候选人" sub=${jn(job) + '：收到 ' + cnt.all + ' 份投递，' + cnt.live + ' 人在流程中，' + myN + ' 人轮到你处理。'}><${Btn} on=${() => JP.go('/e/jobs/' + jobId)}>看职位<//><//>
-      <${Tabs} v=${jobId} on=${k => JP.go(url(k, ''), true)} items=${jobs.map(j => ({ k: j.id, t: jn(j), n: L.stageCount(j.id).live, q: 1 }))} />
+      <${PageHead} title="候选人" sub=${jn(job) + '：收到 ' + cnt.all + ' 份投递，' + cnt.live + ' 人在流程中，' + myN + ' 人轮到你处理。'}>${me('hr') && html`
+        <${Btn} s="s" on=${()=>show('screen')}>${review?.kind==='screen'?'收起分组':'按职位初筛'}<//>
+        <${Btn} s="s" on=${()=>show('notice')}>${review?.kind==='notice'?'收起通知':'跟进通知'}<//>
+      `}<${Btn} on=${() => JP.go('/e/jobs/' + jobId)}>看职位<//><//>
+      <${Tabs} v=${jobId} on=${k => { setReview(null); JP.go(url(k, ''), true); }} items=${jobs.map(j => ({ k: j.id, t: jn(j), n: L.stageCount(j.id).live, q: 1 }))} />
       <div class="pipe mt16"><a class=${!stage ? 'on' : ''} onClick=${() => JP.go(url(jobId, ''), true)}><small>全部</small><b>${cnt.all}</b></a>
         ${JP.STG_ORDER.map(k => { const n = L.candsOf(jobId).filter(c => c.stage === k && L.candTurn(c).who === JP.me.id).length; return html`<a class=${stage === k ? 'on' : ''} onClick=${() => JP.go(url(jobId, k), true)}><small>${JP.STG[k].t}</small><b>${cnt[k]}</b>${n ? html`<em>${n} 人轮到你</em>` : null}</a>`; })}
         <a class=${stage === 'out' ? 'on' : ''} onClick=${() => JP.go(url(jobId, 'out'), true)}><small>已淘汰</small><b>${cnt.out}</b></a></div>
-      <div class="row wrap g8 mt16"><div class="search" style="flex:0 0 210px;max-width:210px"><${Ic} n="magnifying-glass" c="m" /><${Input} v=${kw} set=${setKw} ph="搜姓名或学校" /></div><button type="button" class=${cls('fchip', mine && 'on')} onClick=${() => setMine(!mine)}>只看轮到我处理的</button><span class="sp"></span><span class="sm mut">匹配一栏的数字是任职要求的条数：有材料证明、仅本人描述、待面试核实、暂无相关经历</span></div>
+      <div class="row wrap g8 mt16"><div class="search" style="flex:0 0 210px;max-width:210px"><${Ic} n="magnifying-glass" c="m" /><${Input} v=${kw} set=${setKw} ph="搜姓名或学校" /></div><button type="button" class=${cls('fchip', mine && 'on')} onClick=${() => setMine(!mine)}>只看轮到我处理的</button>${me('hr') && (review?.kind==='compare' || list.filter(c=>c.stage==='screen').length>1) && html`<${Btn} s="s" on=${()=>show('compare')}>${review?.kind==='compare'?'收起对比':'对比初筛人选'}<//>`}<span class="sp"></span><span class="sm mut">匹配一栏的数字是任职要求的条数：有材料证明、仅本人描述、待面试核实、暂无相关经历</span></div>
+      ${review && me('hr') && html`<div class="mt16">${review.kind==='compare'
+        ? html`<${UI.HireCompare} ids=${review.ids} />`
+        : html`<${UI.HireRecruit} ids=${review.ids} kind=${review.kind} />`}</div>`}
       <div class="card tblw mt12">${list.length ? html`<table class="tbl"><thead><tr><th>候选人</th><th>匹配</th><th>硬性条件</th><th>环节</th><th>当前状态</th><th>来源</th><th>操作</th></tr></thead><tbody>${list.map(c => { const t = L.candTurn(c), sum = L.matchSum(L.candMatch(c)), bad = c.hard.filter(x => !x.pass);
         const openQuick = ev => { ev.stopPropagation(); if (c.me) A.candSeen(c.id); JP.drawer(() => { const cur = L.cand(c.id); return cur ? html`<${Drawer} w="w" title=${cur.name} sub=${L.schLine(cur) + ' · ' + cur.src} foot=${html`<${Btn} k="p" on=${() => { JP.close(); JP.go('/e/cands/' + cur.id); }}>查看详情<//><span class="sp"></span><${Btn} k="f" on=${JP.close}>关闭<//>`}><${Turn} c=${cur} /><div class="mt12"><${CandBody} c=${cur} /></div><//>` : null; }); };
         return html`<tr class="click" onClick=${() => JP.go('/e/cands/' + c.id)}><td><div class="row"><${Ava} ch=${c.name[0]} s="s" c="c4" /><div><b>${c.name}</b>${c.me && c.supp && c.supp.length ? html` <${Tag} c="lemon">补了材料<//>` : null}<small>${L.schLine(c)}</small></div></div></td>
@@ -140,6 +164,7 @@
     JP.modal(modal, { id });
   };
   JP.RUN.aiModal = id => openTask(id, AiModal, c => c.stage === 'mgr');
+  JP.RUN.screenOut = id => openTask(id, OutModal, c => c.stage === 'screen');
   JP.skill({ id: 'c.ask', side: 'e', when: c => !!c.candId, m: /问什么|面试方案|出题|怎么面/, run: ctx => ({ steps: ['找出没有材料证明的任职要求', '从题库里取对应的题', '结合简历上的说法改写'], done: () => { const c = L.cand(ctx.candId), keys = L.candMatch(c).filter(r => r.st !== 'ok').map(r => r.req.key).slice(0, 3), qs = A.planDraft(c, keys.length ? keys : ['design']);
     return { text: '建议重点问这几道，都针对还没有材料证明的地方：', card: { items: qs.map(q => ({ k: JP.SK[q.key], t: q.q })) }, acts: c.stage === 'mgr' && me('mgr') ? [{ t: '安排 AI 面试', run: 'aiModal', arg: c.id, pri: true }] : c.iv && c.iv.plan ? [{ t: '打开面试方案', go: '/e/iv/plan/' + c.id }] : [] }; } }) });
   JP.skill({ id: 'c.notice', side: 'e', when: c => !!c.candId, m: /通知|起草|怎么回复/, run: ctx => ({ steps: ['读取候选人现在的环节', '按通知模板起草'], done: () => { const c = L.cand(ctx.candId), p = c.stage === 'out' ? c.out.notice : c.pending;

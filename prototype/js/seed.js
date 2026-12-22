@@ -355,6 +355,21 @@
       plus: ['学过统计学或机器学习课程'], hist: [{ at: '2026-11-19T15:10', by: 'hr', t: '周岚新建职位，填写招聘条件' }, { at: '2026-11-20T10:20', by: 'mgr', t: '陈屹填写工作内容，确认 3 条任职要求' }, { at: '2026-11-20T11:00', by: 'hr', t: '周岚发布职位' }]
     };
     j3.duties = j3.tasks;
+    const j4 = {
+      id: 'j4', co: 'cm', title: '风控数据分析师（校招）', short: '风控数据分析师（校招）', type: '校招', cat: 'data', dir: '数据分析', city: '上海', area: '浦东 · 张江',
+      pay: '18k 至 24k · 14 薪', min: 0, max: 0, hc: 1, st: 'draft', site: 'in', srcName: '企业发布', wk: '双休', dl: '2026-12-31T23:59', posted: '', ver: 0, team: '风控组', owner: 'hr', mgr: 'mgr',
+      cond: { grad: '2027 届', deg: '本科及以上', start: '2027 年 7 月' },
+      hard: { grad: 2027, deg: '本科', start: '2027 年 7 月', city: '上海' },
+      tasks: ['分析支付渠道的误拦截率，排查异常波动', '用历史交易回测新规则，评估上线影响', '和产品、风控团队评审规则阈值，跟踪上线效果'],
+      reqs: [
+        { id: 'j4r1', key: 'data', text: '能用 SQL 分渠道计算误拦截率，解释指标口径', w: 3, vf: 'doc', ok: false, by: 'ai', from: '对应工作内容第 1 条' },
+        { id: 'j4r2', key: 'py', text: '能用 Python 处理交易明细，对比规则调整前后的命中结果', w: 3, vf: 'doc', ok: false, by: 'ai', from: '对应工作内容第 2 条' },
+        { id: 'j4r3', key: 'collab', text: '能向业务团队解释风险损失与用户体验之间的取舍', w: 2, vf: 'iv', ok: false, by: 'ai', from: '对应工作内容第 3 条' }
+      ],
+      plus: ['有支付风控或异常检测项目经历'], jd: null, okHr: true, okMgr: false,
+      hist: [{ at: D(-1, '15:10'), by: 'hr', t: '周岚新建职位，填写招聘条件' }, { at: D(0, '10:20'), by: 'mgr', t: '陈屹填写工作内容 3 条' }, { at: D(0, '10:23'), by: 'ai', t: '助手起草了 3 条任职要求，等陈屹确认' }]
+    };
+    j4.duties = j4.tasks;
 
     /* 通知模板和题库先建好：生成候选人时，面试方案、邀请和结果通知都从这里取 */
     const tmpl = {
@@ -463,6 +478,12 @@
         c.sub = 'plan';
       }
       if (has('planOk')) { Object.assign(c.iv.plan, { ok: true, by: 'mgr', at: iso('planOk') }); act(tm.planOk, 'mgr', '确认面试方案，共 ' + c.iv.plan.qs.length + ' 道题'); c.sub = 'invite'; }
+      if (last === 'planOk') {
+        const dl = JP.iso(dayAt(tm.planOk, 3, 23, 59));
+        c.pending = { kind: 'invite', dl, draft: A.fill(tmpl.invite, {
+          name: c.name, job: name, min: Math.max(10, c.iv.plan.qs.length * 7), dl: JP.fmt.mdw(dl) + ' ' + JP.fmt.hm(dl)
+        }) };
+      }
       if (has('invite')) {
         const dl = JP.iso(dayAt(tm.invite, 3, 23, 59));
         c.iv.invite = { at: iso('invite'), dl, by: 'hr', text: A.fill(tmpl.invite, { name: c.name, job: name, min: Math.max(10, c.iv.plan.qs.length * 7), dl: JP.fmt.mdw(dl) + ' ' + JP.fmt.hm(dl) }) };
@@ -540,12 +561,14 @@
     /* 「风控数据分析实习生」11 月 20 日发布 */
     add(j3, 1, { last: 'apply', at: D(-1, '19:37') }); add(j3, 2, { last: 'apply', at: D(0, '13:18') }); add(j3, 2, { last: 'toMgr', at: D(0, '11:40') }); add(j3, 2, { last: 'invite', at: D(0, '15:10') });
     add(j3, 0, { from: 'screen', sent: D(-5, '09:30') }); add(j3, 2, { last: 'r2Note', at: D(0, '10:15'), r2At: D(2, '14:00'), pace: 0.6 });
+    /* 保留已有候选人的编号，补一份已确认方案、待 HR 发出的邀请。 */
+    add(j1, 2, { last: 'planOk', at: D(0, '16:15') });
     /* 候选人动态：最近三天里候选人自己做的事 */
     const since = dayAt(NOW0, -2, 0, 0);
     const emsgs = feed.filter(x => JP.D(x.at) >= since).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 12).map((x, i) => Object.assign({ id: 'em' + (i + 1) }, x));
 
     s.ent = {
-      co: 'cm', jobs: [j1, j2, j3], cands,
+      co: 'cm', jobs: [j1, j2, j3, j4], cands,
       members: JP.hiringMembers(),
       bank: { ver: 4, at: '2026-11-17T10:30', items: bankItems },
       sla: { evalRemind: false, hours: 24 },

@@ -36,9 +36,9 @@
     const create = () => { const id = A.jobNew(); JP.go('/e/jobs/' + id + '/edit'); };
     return html`<${Page}>
       <${PageHead} title="职位" sub=${s.jobs.filter(j => j.st === 'open').length + ' 个招聘中' + (s.jobs.some(j => j.st === 'draft') ? '，' + s.jobs.filter(j => j.st === 'draft').length + ' 个未发布' : '') + '。'}>${me('hr') ? html`<${Btn} k="p" ic="plus" on=${create}>新建职位<//>` : null}<//>
-      <div class="card tblw"><table class="tbl"><thead><tr><th>职位</th><th>状态</th><th>流程中</th><th>收到投递</th><th>截止</th><th>负责人</th><th></th></tr></thead><tbody>${s.jobs.map(j => { const cnt = L.stageCount(j.id), left = j.reqs.filter(r => !r.ok).length;
+      <div class="card tblw"><table class="tbl"><thead><tr><th>职位</th><th>状态</th><th>流程中</th><th>收到投递</th><th>截止</th><th>负责人</th><th></th></tr></thead><tbody>${s.jobs.map(j => { const cnt = L.stageCount(j.id), turn = L.jobTurn(j);
         return html`<tr class="click" onClick=${() => JP.go('/e/jobs/' + j.id + (j.st === 'draft' ? '/edit' : ''))}><td><b>${jn(j)}</b><small>${[j.type, j.area || j.city, j.pay, '招 ' + j.hc + ' 人'].filter(Boolean).join(' · ')}</small></td>
-          <td><${Tag} c=${ST[j.st][1]}>${ST[j.st][0]}<//>${j.st === 'draft' ? html`<small>${left ? left + ' 条任职要求待确认' : j.okMgr ? '可以发布了' : j.reqs.length ? '等生成 JD' : '还在填写'}</small>` : j.ver ? html`<small>第 ${j.ver} 版</small>` : null}</td>
+          <td><${Tag} c=${ST[j.st][1]}>${ST[j.st][0]}<//>${j.st === 'draft' ? html`<small>${'待' + L.who(turn.who) + turn.t}</small>` : j.ver ? html`<small>第 ${j.ver} 版</small>` : null}</td>
           <td class="mono">${j.st === 'draft' ? '' : cnt.live}</td><td class="mono">${j.st === 'draft' ? '' : cnt.all}</td><td class="nw">${j.st === 'draft' ? '' : JP.fmt.md(j.dl)}</td><td>${L.who(j.owner)}、${L.who(j.mgr)}</td><td><${Ic} n="caret-right" c="s" /></td></tr>`; })}</tbody></table></div>
     <//>`; };
 
@@ -54,6 +54,7 @@
     const cnt = L.stageCount(id), bank = JP.S.ent.bank.items;
     return html`<${Page}>
       <${PageHead} back=${() => JP.back('/e/jobs')} crumb=${[['职位', '/e/jobs'], [jn(j)]]} title=${j.title} sub=${[j.type, j.area || j.city, j.pay, '招 ' + j.hc + ' 人', j.st === 'open' ? JP.fmt.md(j.dl) + '截止' : ''].filter(Boolean).join('　')}>
+        <${UI.HireReturn} id=${id} />
         <${Tag} c=${ST[j.st][1]} lg=${true}>${ST[j.st][0]}<//>${j.st === 'draft' ? html`<${Btn} k="p" on=${() => JP.go('/e/jobs/' + id + '/edit')}>继续编辑<//>` : html`<${Btn} k="p" ic="users-three" on=${() => JP.go('/e/cands?job=' + id)}>查看候选人<//>`}
         ${j.st === 'open' && me('hr') ? html`<${Btn} on=${() => JP.confirm({ title: '关闭「' + jn(j) + '」', body: '关闭后求职者搜不到这个职位，也不能再投。已经在流程里的候选人不受影响。', ok: '关闭职位', k: 'd', on: () => { A.jobClose(id); JP.toast('职位已关闭'); } })}>关闭职位<//>` : null}<//>
       ${j.st !== 'draft' ? html`<${Pipe} id=${id} />` : null}
@@ -74,6 +75,7 @@
     const mine = me(turn.who);
     return html`<header class="ws-h" style="padding-bottom:12px"><div class="ws-t"><a class="ibtn" aria-label="返回" onClick=${() => JP.back('/e/jobs')}><${Ic} n="arrow-left" /></a><h1>${jn(j)}</h1><${Tag} c="lemon">未发布<//>
         <span class="sm nw">${mine ? html`<b>轮到你：</b>` : html`等${L.who(turn.who)}：`}${turn.t}</span>
+        <${UI.HireReturn} id=${id} />
         <div class="acts">${mine && turn.step === 'confirm' ? html`<${Btn} s="s" k="p" on=${() => { A.jobConfirm(id); JP.toast('JD 已生成，待 HR 发布'); }}>确认并生成 JD<//>` : null}${mine && turn.step === 'publish' ? html`<${Btn} s="s" k="p" ic="megaphone" on=${() => JP.confirm({ title: '发布「' + jn(j) + '」', body: '发布后求职者马上能搜到，可以开始投递。之后看简历、出面试题，都按这份任职要求来。', ok: '发布', out: true, on: () => { A.jobPublish(id); JP.toast('已发布，求职者现在能搜到了'); JP.go('/e/jobs/' + id); } })}>发布<//>` : null}</div></div></header>
       <div class="ws-b"><div class="ws-scroll"><div class="ws-in" style="max-width:860px">
         <div class="card pad"><div class="row"><span class="num">1</span><h3 class="b grow" style="font-size:15.5px">招聘条件</h3><span class="sm mut">HR 填写</span></div>
