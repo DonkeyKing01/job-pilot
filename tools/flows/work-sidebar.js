@@ -11,6 +11,8 @@ const settings=()=>tap('.wb-sidebar [aria-label="工作台设置"]');
 const setTab=txt=>click(txt,'.wset-nav');
 try{
   await T.shot('initial');
+  ok(T.q('.wbs-heading [aria-label="搜索会话"]')&&T.qa('.wbs-session').length>=6,'最近显示历史对话和搜索入口');
+  await T.click('新对话');
   await settings();await T.shot('general');
   await tap('.wset-panel [aria-label="按 Enter 发送"]');
   await tap('.wset-panel [aria-label="默认展开画布"]');
@@ -45,7 +47,7 @@ try{
   ok(!log.current(),'快捷键新建对话');
   await T.click('检查定制简历',T.q('.wb-hints'));await ready();
   await T.shot('pinned');
-  const openHistory=()=>tap('.wb-sidebar [aria-label="历史对话"]');
+  const openHistory=()=>tap('.wb-sidebar [aria-label="搜索会话"]');
   await openHistory();
   const search=T.q('.wbs-search input'), frame=T.q('.wbs-search');
   ok(search&&document.activeElement===search,'打开历史对话后聚焦搜索框');

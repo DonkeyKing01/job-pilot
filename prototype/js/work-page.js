@@ -74,7 +74,7 @@
     const plan=(ctx,text,fromPage=false)=>{
       if(!ctx)return;
       if((ctx.appId&&!L.app(ctx.appId))||(ctx.rid&&!L.resume(ctx.rid))||(ctx.expId&&!L.exp(ctx.expId))){
-        return {steps:[],finish:()=>({title:'原记录已移除',reply:'原记录已移除，请在「全部成果」中重新选择。',waiting:true})};
+        return {steps:[],finish:()=>({title:'原记录已移除',reply:'原记录已移除，请在「求职资料」中重新选择。',waiting:true})};
       }
       if(employer&&((ctx.candId&&!L.cand(ctx.candId))||(ctx.jobId&&!L.job(ctx.jobId)))){
         return {steps:[],finish:()=>({title:'原记录已移除',reply:'请在招聘资料中重新选择职位或候选人。',waiting:true})};

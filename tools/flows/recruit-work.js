@@ -90,7 +90,7 @@ JP.setView('agent');
 await T.as('hr','/e/home');
 check(session()?.id===first,'HR 会话独立保留');
 await T.as('seeker','/s/home');
-check(!session()&&T.qa('.wm-stage:disabled').length===12&&T.has('全部成果'),'个人端会话与流程隔离');
+check(!session()&&T.qa('.wm-stage:disabled').length===12&&T.has('求职资料'),'个人端会话与流程隔离');
 await T.go('/e/home?view=classic&role=mgr');
 await wait(()=>JP.me.id==='mgr'&&T.q('.ent .hero')&&!JP.route.q.role);
 check(T.has('用人负责人')&&!T.q('.rail'),'直接进入用人负责人传统首页');

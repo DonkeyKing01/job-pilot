@@ -171,7 +171,7 @@
       const enabledGoals = useProfile && !base ? G.active() : [];
       const active = enabledGoals[0], multi = enabledGoals.length>1;
       const draft = active || G.draft(useProfile && !base ? '沿用我的求职意向' : text,base);
-      if (!draft) return {steps:[], finish:()=>({reply:'原目标已删除，请从全部成果里重新选择。'})};
+      if (!draft) return {steps:[], finish:()=>({reply:'原目标已删除，请在「求职资料」中重新选择。'})};
       const ids = [], issues = active?[]:G.issues(draft), summary = multi?enabledGoals.map(g=>G.summary(g)).join('；'):G.summary(draft);
       const linked=multi?refs('goal',enabledGoals):draft.id?[ref('goal',draft.id)]:[];
       let data;

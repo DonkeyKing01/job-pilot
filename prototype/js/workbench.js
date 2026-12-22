@@ -1,4 +1,4 @@
-/* 共用工作台。对话是操作入口，执行画布定位历史步骤，成果面板直接编辑业务对象。 */
+/* 共用工作台。对话是操作入口，执行画布定位历史步骤，资料面板直接编辑业务对象。 */
 (function () {
   'use strict';
   const JP=window.JP,{html,cls,useState,useEffect,useRef,useLayoutEffect,UI,L,A}=JP;
@@ -70,7 +70,7 @@
     const create={goal:'新建目标',exp:'新建经历',app:'添加记录',resume:'新建版本'}[kind];
     return html`<div class="wb-library">
       <div class="wb-kinds">${W.sections.map(([k,t])=>html`<button type="button" class=${cls(kind===k&&'on')} data-kind=${k} onClick=${()=>{setKind(k);filter('');}}>${t}</button>`)}</div>
-      <div class="row wb-library-tools"><input class="inp grow" type="search" aria-label=${JP.me.side==='e'?'搜索招聘资料':'搜索成果'} placeholder="搜索名称或内容" value=${term} onInput=${e=>filter(e.target.value)} />
+      <div class="row wb-library-tools"><input class="inp grow" type="search" aria-label=${JP.me.side==='e'?'搜索招聘资料':'搜索求职资料'} placeholder="搜索名称或内容" value=${term} onInput=${e=>filter(e.target.value)} />
         ${create&&html`<${Btn} s="s" k="p" ic="plus" on=${()=>select({kind,id:''})}>${create}<//>`}
       </div>
       <p class="sm mut">与传统视图同步 · ${list.length} 条记录</p>
@@ -172,8 +172,8 @@
     const open=p=>panels([p]);
     const add=p=>panels(prev=>prev.concat(p));
     const back=()=>panels(prev=>prev.slice(0,-1));
-    const lib=(category=employer?'job':'exp')=>open({view:'library',category,title:employer?'招聘资料':'全部成果'});
-    const select=(r,tid)=>add({view:'edit',r,tid,title:W.sections.find(x=>x[0]===r.kind)?.[1]||'成果详情'});
+    const lib=(category=employer?'job':'exp')=>open({view:'library',category,title:employer?'招聘资料':'求职资料'});
+    const select=(r,tid)=>add({view:'edit',r,tid,title:W.sections.find(x=>x[0]===r.kind)?.[1]||'资料详情'});
     const route=p=>{
       if(employer)return go(p);
       const [, ,area,part,id]=p.split('?')[0].split('/');

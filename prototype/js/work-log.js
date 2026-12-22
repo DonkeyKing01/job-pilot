@@ -54,8 +54,6 @@
         const k=localStorage.key(i);
         if(k?.startsWith(prefix))read(localStorage.getItem(k),true);
       }
-      current=sessionStorage.getItem(activeKey);
-      if(!sessions.has(current) || sessions.get(current).archived)current=null;
       // 旧工作台保存过的对话也可以回看。
       for(const id of role==='mgr'?['mgr','itv']:[role]){
         const old=JSON.parse(sessionStorage.getItem('jobpilot.wf.v6.'+id)||'null');
@@ -71,6 +69,11 @@
         }
       }
     } catch {}
+    for(const s of JP.historyExamples(role)){
+      if(!sessions.has(s.id))sessions.set(s.id,s);
+    }
+    try {current=sessionStorage.getItem(activeKey);} catch {}
+    if(!sessions.has(current)||sessions.get(current).archived)current=null;
     window.addEventListener('storage',e=>{
       if(!e.key?.startsWith(prefix))return;
       const id=e.key.slice(prefix.length);

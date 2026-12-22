@@ -72,9 +72,12 @@
         <${Action} icon="sidebar-simple" extra="wbs-toggle" label=${collapsed?'展开侧栏':'收起侧栏'} on=${onToggle} />
       </div>
       <${Action} icon="paper-plane-tilt" label="Pilo" extra="hire-entry" active=${hireOpen} on=${()=>{setMode('recent');filter('');openHire();}} />
-      <${Action} icon="magnifying-glass" label="搜索会话" active=${mode==='history'}
-        on=${()=>change(!collapsed && mode==='history'?'recent':'history')} />
-      <${Action} icon="folders" label=${JP.me.side==='e'?'招聘资料':'全部成果'} on=${()=>onLibrary()} />
+      <${Action} icon="folders" label=${JP.me.side==='e'?'招聘资料':'求职资料'} on=${()=>onLibrary()} />
+      ${!collapsed&&html`<div class="wbs-heading">
+        <h3>${archived?'归档对话':'最近'}</h3>
+        ${!searching&&html`<button type="button" aria-label="搜索会话" title="搜索会话" onClick=${()=>change('history')}>
+          <${Ic} n="magnifying-glass" c="m" /></button>`}
+      </div>`}
       ${!collapsed && searching && html`<div class="wbs-search">
         <input type="search" aria-label="搜索对话" placeholder="搜索标题或内容" value=${term} ref=${search}
           onInput=${e=>filter(e.target.value)} onKeyDown=${e=>{if(e.key==='Escape'&&!e.isComposing){e.preventDefault();e.stopPropagation();change('recent');}}} />
@@ -82,10 +85,10 @@
       </div>`}
       <div class="wbs-scroll" ref=${scroller}>
         ${!collapsed&&!archived&&html`<${UI.HireList} term=${term.trim()} active=${hireOpen} pick=${(id,i)=>{setMode('recent');filter('');openHire(id,i);}}/>`}
-        ${!collapsed && (list.length ? archived ? group('归档对话',list) : html`
+        ${!collapsed && (list.length ? archived ? list.map(row) : html`
           ${group('置顶',list.filter(s=>s.pinned))}
-          ${group('最近',list.filter(s=>!s.pinned))}`
-          : (archived||!JP.Hire.matches(term.trim()).length)&&html`<section class="wbs-group"><h3>${archived?'归档对话':'最近'}</h3>
+          ${list.some(s=>s.pinned)?group('其他对话',list.filter(s=>!s.pinned)):list.map(row)}`
+          : (archived||!JP.Hire.matches(term.trim()).length)&&html`<section class="wbs-group">
             <p>${term.trim()?'没有匹配的对话':archived?'暂无归档对话':'暂无对话'}</p></section>`)}
       </div>
       <div class="wbs-foot">

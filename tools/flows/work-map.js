@@ -18,6 +18,7 @@ const progressive=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 try {
   JP.setView('agent');
   await T.as('seeker','/s/home');
+  await T.click('新对话');
   check(!log()&&T.qa('.wm-node:disabled').length===12,'初始只显示灰色示意，未生成执行记录');
   await T.shot('empty');
   const clean=()=>!/(流程参考|求职主流程|演示|示例|原型)/.test(document.body.innerText);
@@ -76,7 +77,7 @@ try {
   await tap('[aria-label="展开画布"]');
   await T.click('新对话');
   check(!log()&&T.q('.wm-wait'),'新对话恢复空画布');
-  await T.click('历史对话');
+  await tap('.wb-sidebar [aria-label="搜索会话"]');
   await tap('.wb-sidebar .wbs-session');
   check(log().turns.length===2,'重新载入历史对话');
   await send('查看待办');

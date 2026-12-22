@@ -14,7 +14,7 @@ const click = async selector => {
   await T.sleep(230);
 };
 const library = async kind => {
-  await T.click('全部成果');
+  await T.click('求职资料');
   await click('.wb-kinds [data-kind="' + kind + '"]');
 };
 const editor = () => T.q('.wb-panel .work-editor');
