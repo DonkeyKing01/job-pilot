@@ -36,9 +36,10 @@ check(location.hash === tabUrl && T.q('.main'), '切回原页签');
 await click('.seeker-bar .hn-who');
 check(T.has('退出登录') && !/成长|资料与|素材|设置|简历/.test(T.q('.menu').innerText), '账号菜单去重');
 JP.closeAll();
-await click('.seeker-bar [aria-label="本页助手"]');
-check(T.q('.asst'), '本页助手');
-await click('.seeker-bar [aria-label="本页助手"]');
+await click('.seeker-bar [aria-label="Pilo"]');
+check(T.q('.asst .hire-switcher') && T.q('.hire-side .hire-new'), 'Pilo 侧栏提供新建会话入口');
+await click('.seeker-bar [aria-label="Pilo"]');
+check(!T.q('.asst'), '收起 Pilo 侧栏');
 for (const [label, selector] of [['职位','.jg-shell'], ['投递','.ad-desk'], ['面试','.main .tabs'], ['成长','.cap-sum'], ['首页','.hero']]) {
   await nav(label);
   check(T.q(selector) && T.q('.seeker-nav [aria-current=page]')?.innerText.includes(label), label);

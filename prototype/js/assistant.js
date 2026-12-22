@@ -35,8 +35,8 @@
       }
       if (a.once) JP.set(s => { const x = JP.by(s.threads[tk], m.id); if (x) { x.acts = null; x.picked = a.t; } }); if (a.go) JP.go(a.go); else if (JP.RUN[a.run]) JP.RUN[a.run](a.arg, ctx, m); };
     return html`<div class="msg ai">
-      ${m.steps && m.steps.length ? html`<ul class="steps">${m.steps.map((s, i) => (m.busy && i > m.n ? null : html`<li class=${!m.busy || i < m.n ? 'done' : ''}><${Ic} n=${!m.busy || i < m.n ? 'check' : 'circle-notch'} c=${m.busy && i >= m.n ? 'spin' : ''} /><span>${s}</span></li>`))}</ul>` : null}
-      ${m.busy && !m.text && !(m.steps && m.steps.length) ? html`<span class="typing"><i></i><i></i><i></i></span>` : null}
+      ${m.turn&&m.id===m.turn.id&&(m.busy||m.steps?.length>0)&&html`<${JP.UI.PiloProgress} turn=${m.turn} paused=${!!m.session.hirePlan&&!!JP.Hire.data().since}/>`}
+      ${!m.turn&&m.steps?.length>0&&html`<ul class="steps">${m.steps.map(s=>html`<li class="done"><${Ic} n="check"/><span>${s}</span></li>`)}</ul>`}
       ${m.text ? html`<div class="txt">${m.text}</div>` : null}
       ${m.card ? html`<div class="msg-card">${m.card.title && html`<h5>${m.card.title}</h5>`}<ul>${m.card.items.map((it, i) => html`<li><i>${it.k || i + 1}</i><span>${it.t}</span></li>`)}</ul></div>` : null}
       ${m.acts && m.acts.length ? html`<div class="acts">${m.acts.map(a => html`<${Btn} s="s" k=${a.pri ? 'p' : ''} on=${() => click(a)}>${a.t}<//>`)}</div>` : null}
@@ -72,24 +72,48 @@
       else el.scrollTop=el.scrollHeight;
     },[sig,tk,session?.id]);
     useEffect(() => { JP.focusAsk = () => box.current && box.current.focus(); return () => { JP.focusAsk = null; }; }, []);
-    const send = v => { const x = (v || t).trim(); if (!x || busy) return; setT(''); bridge.write(session,ctx,''); JP.ask(ctx, x); };
-    const sug = sugOf(ctx), paused = JP.me.side === 's' && JP.S.auto.paused;
-    const [personal,switchTo]=useState(()=>!children&&!th.length&&!t);
-    useEffect(()=>{if(busy)switchTo(false);},[busy]);
-    if(personal)return html`<${JP.UI.HireSide} ctx=${ctx} onHide=${onHide} showPage=${()=>switchTo(false)} box=${box} />`;
-    return html`<section class="asst" aria-label="助手">
-      <header class="asst-h"><button class="hire-mark" aria-label="打开 Pilo" onClick=${()=>switchTo(true)}><${Ic} n="paper-plane-tilt" c="m" /></button><div class="grow"><${JP.UI.HireSwitch} select=${()=>switchTo(true)}/><small class=${cls('asst-st', busy ? 'busy' : paused ? 'off' : '')}><i></i>${busy ? '处理中' : paused ? '自动处理已暂停' : '在线'}</small></div>
-        ${html`<button type="button" class="page-continue" onClick=${()=>bridge.open(ctx)}><${Ic} n="flow-arrow" c="s"/>${th.length?'查看画布':'去工作台'}</button>`}
+    const send = v => {
+      const x=(v||t).trim();
+      if(!x||busy)return;
+      if(session?.hirePlan&&JP.Hire.data().since){JP.toast('请先恢复云端托管');return;}
+      setT('');bridge.write(session,ctx,'');
+      bridge.ask(ctx,x,session);
+    };
+    const context=session?.origin&&!bridge.samePage(session,ctx)?session.origin:ctx;
+    const sug = sugOf(context), paused = JP.me.side === 's' && JP.S.auto.paused;
+    const personal=bridge.personal()||(!children&&!session&&!bridge.fresh()&&!th.length&&!t);
+    const select=(mode,target)=>{
+      bridge.select(ctx,mode,target);
+      requestAnimationFrame(()=>box.current?.focus());
+    };
+    // 从旧版打开带历史的页面时，将原对话收进同一份会话列表。
+    JP.useLayoutEffect(()=>{
+      if(!session&&th.length){
+        const history=bridge.resume(ctx);
+        if(history)bridge.select(ctx,'history',history);
+      }
+    },[bridge,tk,session?.id,th.length]);
+    if(personal)return html`<${JP.UI.HireSide} onHide=${onHide} select=${select} box=${box}>${children}<//>`;
+    return html`<section class="asst" aria-label="会话">
+      <header class="asst-h hire-chat-head">
+        <button class="hire-mark" aria-label="打开 Pilo" onClick=${()=>select('pilo')}><${Ic} n="paper-plane-tilt" c="m" /></button>
+        <div class="grow">
+          <${JP.UI.HireSwitch} select=${select} session=${session}/>
+          <small class=${cls('asst-st', busy ? 'busy' : paused ? 'off' : '')}><i></i>${busy ? '处理中' : paused ? '自动处理已暂停' : '在线'}</small>
+        </div>
+        <button type="button" class=${cls('page-continue',th.length>0&&'hire-canvas')} title=${th.length?'查看画布':'去工作台'} onClick=${()=>bridge.open(ctx)}>
+          <${Ic} n="flow-arrow" c="s"/><span>${th.length?'查看画布':'去工作台'}</span>
+        </button>
         ${th.length ? html`<button type="button" class="ibtn tip tb" disabled=${busy} data-tip=${session?'归档对话':'清空对话'} aria-label=${session?'归档对话':'清空对话'} onClick=${clear}><${Ic} n=${session?'tray':'broom'} c="m" /></button>` : null}
-        <button type="button" class="ibtn tip tb" data-tip="收起" aria-label="收起助手" onClick=${onHide}><${Ic} n="sidebar-simple" c="m" /></button></header>
-      ${ctx.label ? html`<div class="asst-ctx"><${Ic} n="map-pin" c="s" />当前：<b>${ctx.label}</b></div>` : null}
+        <button type="button" class="ibtn tip tb" data-tip="收起" aria-label="收起侧栏" onClick=${onHide}><${Ic} n="sidebar-simple" c="m" /></button></header>
+      ${context.label ? html`<div class="asst-ctx"><${Ic} n="map-pin" c="s" />${session?.origin?'来源':'当前'} · <b>${context.label}</b></div>` : null}
       <div class="asst-b" ref=${body}>
         ${th.length ? th.map(m => html`<${Msg} key=${m.id} m=${m} ctx=${ctx} tk=${tk} />`) : html`<div class="asst-empty"><h4>${ctx.hello || '想做什么，直接说'}</h4><p>${ctx.tip || '可以让我做一件事，也可以问某个结果是怎么来的。做了哪几步、改了哪里，都会列出来。'}</p></div>`}
         ${children}
       </div>
       <footer class="asst-f">
         ${sug.length && !busy ? html`<div class="sug">${sug.slice(0, 4).map(x => html`<button type="button" onClick=${() => send(x)}>${x}</button>`)}</div>` : null}
-        <div class="ask"><textarea ref=${box} rows="1" placeholder="给助手发消息" value=${t} onInput=${e => { setT(e.target.value);bridge.write(session,ctx,e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); e.target.style.height = 'auto'; } }}></textarea>
+        <div class="ask"><textarea ref=${box} rows="1" placeholder=${session?'继续对话':'输入消息，开始新会话'} value=${t} onInput=${e => { setT(e.target.value);bridge.write(session,ctx,e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(120, e.target.scrollHeight) + 'px'; }} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing&&(JP.Hire.preferences().enterSend!==false||e.ctrlKey||e.metaKey)) { e.preventDefault(); send(); e.target.style.height = 'auto'; } }}></textarea>
           ${busy ? html`<button class="send" aria-label="停止执行" title="停止执行" onClick=${()=>JP.WorkLog.stop(session.id)}><${Ic} n="pause" c="m"/></button>` : html`<button type="button" class="send" aria-label="发送" disabled=${!t.trim() || !!busy} onClick=${() => send()}><${Ic} n="arrow-up" c="m" /></button>`}</div>
       </footer>
     </section>`;

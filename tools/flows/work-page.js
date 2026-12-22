@@ -1,5 +1,5 @@
 // node tools/test.mjs --script=tools/flows/work-page.js
-// 用真实输入框和顶栏切换视图，兼容岗位中已有的历史消息。
+// 验证标准视图的会话选择、同页独立历史及跨视图续聊。
 const steps=[], session=()=>JP.WorkLog.current(), last=()=>session()?.turns.at(-1);
 const check=(ok,label)=>{if(!ok||T.err())throw Error(label+' '+(T.err()||''));steps.push(label);};
 const wait=async(test,label)=>{
@@ -16,13 +16,21 @@ const mode=async label=>{
   button.click();
   await wait(()=>T.q(label==='AI 工作台'?'.wb-composer textarea':'.main'),'切换到'+label);
 };
-const assistant=async()=>{
-  if(!T.q('.asst .ask textarea'))T.q('[aria-label="本页助手"]')?.click();
-  await wait(()=>T.q('.asst .ask textarea'),'打开本页助手');
-  if(T.q('.hire-local')){
-    T.q('.hire-local').click();
-    await wait(()=>T.q('.asst .ask textarea')&&!T.q('.hire-local'),'切换到本页助手');
-  }
+const sidebar=async()=>{
+  if(!T.q('.asst .ask textarea'))T.q('.seeker-bar [aria-label="Pilo"]')?.click();
+  await wait(()=>T.q('.asst .ask textarea')&&T.q('.asst .hire-switcher'),'打开 Pilo 侧栏');
+};
+const switchChat=async label=>{
+  T.q('.asst .hire-switcher').click();
+  await wait(()=>T.q('.menu'),'打开会话菜单');
+  await T.click(label,T.q('.menu'));
+};
+const newChat=async()=>{
+  const count=JP.WorkLog.list().length;
+  await switchChat('新建会话');
+  check(!T.q('.hire-side')&&!messages().length&&T.q('.asst .ask textarea')?.value===''&&
+    JP.WorkLog.list().length===count,'新建会话清空输入和消息，发送前不增加历史记录');
+  return count;
 };
 const ask=async(text,work=false)=>{
   await T.type(work?'.wb-composer textarea':'.asst .ask textarea',text);
@@ -40,10 +48,10 @@ const resume='/s/apps/a9/resume', prep='/s/apps/a3/prep';
 const initial='检查一下还差什么', order='按 JD 调整项目顺序', calendar='查看本周日程', progress='查看投递进度';
 try{
   JP.setView('classic');
-  await T.as('seeker',resume);await assistant();
-  const history=messages();
+  await T.as('seeker',resume);await sidebar();
+  const before=await newChat();
   await ask(initial);
-  check(messages().at(-1)===initial,'本页助手收到检查请求');
+  check(messages().at(-1)===initial&&JP.WorkLog.list().length===before+1,'首条检查请求创建一条会话记录');
   await mode('AI 工作台');
   check(last()?.prompt===initial&&last().busy,'执行中切换保留当前任务');
   const original=session().id;
@@ -58,22 +66,37 @@ try{
     (turn.ctx?.appId==='a9'||turn.ctx?.key==='app:a9'||turn.ctx?.rid===JP.L.app('a9').resume||
       turn.refs?.some(r=>(r.kind==='app'&&r.id==='a9')||(r.kind==='resume'&&r.id===JP.L.app('a9').resume))),
     '追问沿用同一职位的简历');
-  await mode('标准视图');await assistant();
+  await mode('标准视图');await sidebar();
   check(JP.route.path===resume,'切回原岗位的简历页');
   const returned=messages();
-  check(returned.slice(-2).join('|')===[initial,order].join('|')&&history.every((m,i)=>returned[i]===m),
-    '原有消息和两次请求都在本页助手中');
-  check(T.qa('.asst .msg.ai').at(-1)?.textContent.includes(turn.reply),'本页助手显示工作台的结果');
+  check(session()?.id===original&&returned.join('|')===[initial,order].join('|'),
+    '返回原页面保留同一会话的两次请求');
+  check(T.qa('.asst .msg.ai').at(-1)?.textContent.includes(turn.reply),'侧栏显示工作台的结果');
   await T.shot('return');
-  await T.go(prep);await assistant();
+  const originalTitle=session().title, secondPrompt='检查简历能否定稿';
+  const previousCount=await newChat();
+  await ask(secondPrompt);await done(secondPrompt);
+  const second=session().id;
+  check(second!==original&&JP.WorkLog.list().length===previousCount+1&&messages().length===1&&messages()[0]===secondPrompt,
+    '同页第二次新建产生独立会话');
+  await switchChat(originalTitle);
+  check(JP.route.path===resume&&session()?.id===original&&messages().join('|')===returned.join('|')&&
+    JP.WorkLog.list().some(s=>s.id===second&&!s.archived&&s.turns.length===1&&s.turns[0].prompt===secondPrompt),
+    '选回第一条历史后恢复原对话并保留第二条会话');
+  await switchChat('Pilo');
+  check(T.q('.hire-new')&&!session()&&!messages().length,'切回 Pilo 主入口');
+  await switchChat(originalTitle);
+  check(session()?.id===original&&messages().join('|')===returned.join('|'),'从 Pilo 切回同一条历史会话');
+  await T.go(prep);await sidebar();
   check(!messages().some(m=>[initial,order].includes(m)),'其他岗位保留独立记录');
-  await T.go('/s/home');await assistant();
+  await T.go('/s/home');await sidebar();await newChat();
   await ask(calendar);await mode('AI 工作台');await done(calendar);
+  check(T.qa('.wbs-session').some(el=>el.textContent.trim()===calendar),'侧栏发出的任务已加入工作台最近会话');
   check(session().id!==original&&last().stepLogs.some(n=>n.k==='schedule'),'首页日程任务独立于岗位对话');
   await T.click('新对话',T.q('.wb-sidebar'));
   await ask(progress,true);await done(progress);
-  await mode('标准视图');await assistant();
-  check(JP.route.path==='/s/home'&&messages().at(-1)===progress,'首页助手显示新建工作台对话');
+  await mode('标准视图');await sidebar();
+  check(JP.route.path==='/s/home'&&messages().at(-1)===progress,'首页侧栏显示新建工作台对话');
   await T.shot('home');
   const draft='请帮我核对下周的面试时间';
   await T.type('.asst .ask textarea',draft);

@@ -79,6 +79,7 @@ check(last().status==='completed'&&last().selected.kind==='plan','按所选对�
 const c=JP.S.ent.cands.find(x=>x.stage==='ai'&&x.sub==='plan'), n=c.iv.plan.qs.length;
 JP.setView('classic','/e/iv/plan/'+c.id);
 await wait(()=>T.q('.asst textarea'));
+if(T.q('.asst .hire-new'))await click('.asst .hire-new');
 await T.type('.asst textarea','加一道方案设计的题');
 await click('.asst .send');
 await click('.asst .page-continue');

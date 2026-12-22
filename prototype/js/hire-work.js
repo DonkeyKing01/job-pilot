@@ -218,44 +218,66 @@
     }
     return items.sort((a,b)=>b.at-a.at);
   }
-  UI.HireSwitch=({select,page})=>{
+  UI.HireSwitch=({select,session,personal})=>{
+    const title=personal?'Pilo':session?.title||'新建会话';
     const choose=e=>{
       const t=H.active()||H.data().tasks[0];
-      const actual=JP.WorkLog.list().filter(s=>!s.archived).slice(0,4);
+      const actual=JP.WorkLog.list().filter(s=>!s.archived);
       JP.menuList(e,[
-        {ic:'paper-plane-tilt',t:'Pilo',on:!!page,do:select||(()=>H.open())},
-        {ic:'chats-circle',t:'本页助手',on:!page,do:page||(()=>{})},
-        t&&'-',...(t?H.sessions(t).map(r=>({ic:'git-branch',t:num(r.i)+' · '+r.name,sub:r.status,do:()=>H.open(t.id,r.i)})):[]),
-        actual.length>0&&'-',...actual.map(s=>({ic:'chats-circle',t:s.title,do:()=>{
-          JP.U.resumeDesk=location.hash.slice(1);
-          JP.WorkLog.choose(s.id);
-          JP.setView('agent','/'+JP.me.side+'/home');
-        }}))
+        {ic:'paper-plane-tilt',t:'Pilo',on:personal,do:()=>select('pilo')},
+        {ic:'plus',t:'新建会话',do:()=>select('new')},
+        actual.length>0&&'-',...actual.map(s=>({ic:'chats-circle',t:html`<span class="hire-history" title=${s.title}>${s.title}</span>`,on:s.id===session?.id,do:()=>select('history',s)})),
+        t&&'-',...(t?H.sessions(t).map(r=>({ic:'git-branch',t:num(r.i)+' · '+r.name,sub:r.status,do:()=>H.open(t.id,r.i)})):[])
       ],'切换会话');
     };
-    return html`<button type="button" class="hire-switcher" onClick=${choose} aria-label="切换会话"><b>${page?'Pilo':'本页助手'}</b><${Ic} n="caret-down" c="s"/></button>`;
+    return html`<button type="button" class="hire-switcher" onClick=${choose} title=${title} aria-label="切换会话"><b>${title}</b><${Ic} n="caret-down" c="s"/></button>`;
   };
-  UI.HireSide=({ctx,onHide,showPage,box})=>{
-    const [value,type]=useState('');
-    const send=()=>{if(value.trim())H.start(value);};
+  UI.HireSide=({onHide,select,box,children})=>{
+    const main={id:'pilo-main'};
+    const [value,type]=useState(()=>JP.PageChat.draft(main));
+    const edit=text=>{type(text);JP.PageChat.write(main,null,text);};
+    const send=()=>{if(value.trim()){H.start(value);edit('');}};
     useClock();
     const latest=recent()[0];
     return html`<section class="asst" aria-label="Pilo">
-      <header class="asst-h"><${Mark}/><div class="grow"><${UI.HireSwitch} page=${showPage}/></div>
-        <button type="button" class="page-continue" onClick=${H.back}><${Ic} n="flow-arrow" c="s"/>去工作台</button>
-        <button type="button" class="ibtn" aria-label="收起助手" onClick=${onHide}><${Ic} n="sidebar-simple" c="m"/></button>
+      <header class="asst-h"><${Mark}/><div class="grow"><${UI.HireSwitch} personal select=${select}/></div>
+        <button type="button" class="page-continue" onClick=${()=>H.open()}><${Ic} n="flow-arrow" c="s"/>去工作台</button>
+        <button type="button" class="ibtn" aria-label="收起侧栏" onClick=${onHide}><${Ic} n="sidebar-simple" c="m"/></button>
       </header>
       <div class="asst-b hire-side">
-        <button class="hire-local" onClick=${showPage}><${Ic} n="map-pin" c="m"/><span>本页助手 · ${ctx.label||'当前页面'}</span><${Ic} n="caret-right" c="s"/></button>
+        <button type="button" class="hire-new" onClick=${()=>select('new')}><${Ic} n="plus" c="m"/>新建会话</button>
         ${latest&&html`<button onClick=${()=>H.open(latest.id)}><b>${latest.prompt}</b><p>${latest.desc}</p></button>`}
         ${H.preferences().showExamples!==false&&html`<h4>示例输入</h4>${H.examples().slice(0,3).map(([,title,text])=>html`<button onClick=${()=>H.start(text)}>${text}</button>`)}`}
+        ${children}
       </div>
       <footer class="asst-f"><div class="ask"><textarea ref=${box} rows="1" placeholder="交给 Pilo 处理" value=${value}
-        onInput=${e=>type(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}}/>
+        onInput=${e=>edit(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(H.preferences().enterSend!==false||e.ctrlKey||e.metaKey)){e.preventDefault();send();}}}/>
         <button type="button" class="send" aria-label="发送" disabled=${!value.trim()} onClick=${send}><${Ic} n="arrow-up" c="m"/></button>
       </div></footer>
     </section>`;
   };
+  function Earlier({openSession}){
+    const examples=JP.WorkLog.list();
+    const history=JP.piloHistory(JP.me.id);
+    const slug=history.find(row=>row[2])?.[2];
+    const linked=examples.find(s=>s.id==='sample-'+JP.me.id+'-'+slug&&!s.archived);
+    // 引用对应的历史步骤，展开详情时直接定位到原会话。
+    const traceIds={cm:[0,5],screen:[1,4],compare:[2,3]}[slug];
+    return history.map(([prompt,reply,link],i)=>{
+      const index=traceIds?.[i-2];
+      const trace=index!=null&&linked?.turns.find(t=>t.id===linked.id+'-'+index);
+      return html`<article key=${i} class="hire-message hire-earlier">
+        <div class="hire-ask">${prompt}</div>
+        <div class="hire-answer"><${Mark}/><div>
+          ${trace&&html`<${UI.PiloProgress} turn=${trace} open=${step=>openSession(linked.id,trace,step)}/>`}
+          <p>${reply}</p>
+          ${link&&linked&&html`<button class="hire-toggle" onClick=${()=>openSession(linked.id)}>
+            <${Ic} n="git-branch" c="s"/>${linked.title}<${Ic} n="caret-right" c="s"/>
+          </button>`}
+        </div></div>
+      </article>`;
+    });
+  }
   UI.HireDesk=({prefs,Composer,box,upload,openSession})=>{
     const history=recent(), active=history.find(a=>a.id===H.view().id)||history[0];
     const t=active?.t, rows=t?H.sessions(t):[],r=rows[H.view().i];
@@ -311,16 +333,14 @@
           following.current=el.scrollHeight-el.scrollTop-el.clientHeight<42;
         }}>
           ${H.data().since&&html`<div class="hire-paused">托管已暂停 <button class="lnk" onClick=${H.pause}>恢复运行</button></div>`}
-          ${!active?html`<div class="pa-landing">
-            <h1>${JP.me.side==='s'?'今天想推进哪件事？':'今天先处理哪项招聘任务？'}</h1>
-            ${compose(true)}
-          </div>`:r?html`<${Detail} key=${key} t=${t} rows=${rows} r=${r} step=${step}/>`:
+          ${!r&&html`<${Earlier} openSession=${openSession}/>`}
+          ${r?html`<${Detail} key=${key} t=${t} rows=${rows} r=${r} step=${step}/>`:
             history.slice().reverse().map(a=>html`<article class="hire-message" key=${a.id} ref=${a===active?anchor:null}>
               ${a.t?html`<${Overview} t=${a.t} rows=${a===active?rows:H.sessions(a.t)}/>`:
                 html`<${Single} a=${a} openSession=${openSession}/>`}
             </article>`)}
         </div>
-        ${active&&!r&&html`<div class="wb-dock">${compose(false)}</div>`}
+        ${!r&&html`<div class="wb-dock">${compose(!active)}</div>`}
       </section>
     </div>`;
   };

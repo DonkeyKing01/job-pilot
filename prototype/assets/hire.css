@@ -57,14 +57,23 @@
   .hire-main .hire-slash{display:none}
 }
 
-.hire-switcher,.hire-local{display:flex;align-items:center;gap:6px;min-width:0}
+.hire-switcher,.hire-new{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.hire-switcher b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hire-switcher .ic{flex:none}
+.asst:has(.hire-chat-head){container-type:inline-size}
+@container (max-width:460px){
+  .asst-h.hire-chat-head{gap:6px}
+  .shell .hire-chat-head .hire-canvas{width:32px;padding:0;justify-content:center}
+  .hire-chat-head .hire-canvas span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+.menu:has(.hire-history){max-height:min(480px,75vh);max-width:min(340px,90vw);overflow-y:auto}
+.hire-history{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hire-switcher:hover{color:var(--mint-ink)}
 .hire-side h4{font-size:13px;color:#5c7166;padding-top:10px}
 .hire-side>button{text-align:left;font-size:14px;line-height:1.6;padding:6px 7px 10px;border-bottom:1px solid var(--line)}
 .hire-side>button:hover{background:#f3f8f4}
 .hire-side p{font-size:13px;color:var(--ink-2);margin-top:4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.hire-side>.hire-local{padding:10px;border:0;border-radius:9px;background:#e7f3eb;color:var(--mint-ink)}
-.hire-local span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hire-side>.hire-new{padding:10px;border:0;border-radius:9px;background:#e7f3eb;color:var(--mint-ink);font-weight:600}
 .hire-main>.wb-chat-head{flex:0 0 auto;position:relative}
 .hire-overview>.hire-ask{position:static;display:block}
 
@@ -81,9 +90,14 @@
 .wb[data-chat-size="small"]{--dialog-size:13px}
 .wb[data-chat-size="large"]{--dialog-size:17px}
 .wb[data-chat-size]:is([data-chat-size="small"],[data-chat-size="large"]) :is(.cf-user,.wb-reply,.hire-ask,.hire-answer p,.hire-summary,.pa-output p,.wb-composer textarea){font-size:var(--dialog-size)}
-.pa-landing{max-width:760px;margin:clamp(2px,4vh - 20px,42px) auto}
-.pa-landing h1{margin-bottom:22px;text-align:center;font-size:clamp(23px,2vw,32px);font-weight:620;letter-spacing:-.03em}
-.pa-landing .wb-composer textarea{min-height:54px}
+.hire-earlier .hire-answer p{margin-top:0;font-size:15px;line-height:1.7}
+.hire-earlier:last-child .hire-answer{margin-bottom:0}
+.hire-main .wb-dock .hire-examples{max-width:920px;margin:6px auto 0}
+.hire-main .wb-dock .hire-example button{padding-block:7px}
+@media(max-width:750px),(max-height:700px){
+  .hire-main .wb-dock .hire-examples{display:flex;overflow-x:auto;gap:14px}
+  .hire-main .wb-dock .hire-example{flex:none}
+}
 .hire-child,.hire-origin{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-3)}
 .hire-child{padding-block:12px;border-bottom:1px solid var(--line);width:100%;color:var(--mint-ink)}
 .hire-child:hover{color:#098149}
@@ -128,10 +142,6 @@
 .hire-queue button>.ic{color:var(--ink-3)}
 .hire-queue button b{font-weight:550}
 @media(max-height:790px){
-  .pa-landing{margin:0 auto}
-  .pa-landing h1{margin-bottom:12px}
-  .pa-landing .wb-composer textarea{min-height:36px}
-  .pa-landing .hire-example button{padding-block:9px}
   .hire-queue button{padding-block:8px}
 }
 @media(max-height:920px){

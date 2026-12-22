@@ -61,8 +61,8 @@
         })}
       </nav>
       <div class="jp-bar-r">
-        ${classic && !localDesk() && html`<button type="button" class=${cls('jp-util tip tb', open && 'on')} aria-label="本页助手" aria-pressed=${!!open}
-          data-tip=${open ? '收起本页助手' : '打开本页助手（Ctrl K）'} onClick=${toggle}><${Ic} n=${JP.U.busy ? 'circle-notch' : 'chats-circle'} /></button>`}
+        ${classic && !localDesk() && html`<button type="button" class=${cls('jp-util tip tb', open && 'on')} aria-label="Pilo" aria-pressed=${!!open}
+          data-tip=${open ? '收起 Pilo' : '打开 Pilo（Ctrl K）'} onClick=${toggle}><${Ic} n=${JP.U.busy ? 'circle-notch' : 'paper-plane-tilt'} /></button>`}
         <button type="button" class="seeker-mode" onClick=${changeMode}><${Ic} n=${classic ? 'sparkle' : 'house'} />${classic ? 'AI 工作台' : '标准视图'}</button>
         <button type="button" class=${cls('jp-util tip tb', cur === 'msg' && 'on')} data-tip="消息" aria-label="消息" onClick=${onMsg || (() => JP.go('/' + side + '/msg'))}><${Ic} n="bell" />${unread ? html`<em>${unread}</em>` : null}</button>
         <button type="button" class=${cls('jp-util tip tb', cur === 'set' && 'on')} data-tip="设置" aria-label="设置" onClick=${onSet || (() => JP.go('/' + side + '/set'))}><${Ic} n="gear-six" /></button>

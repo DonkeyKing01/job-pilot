@@ -112,7 +112,7 @@
       text=text.trim();
       if(!text || runs.has(sessionId))return;
       const taskName=employer&&JP.RecruitTasks.groups().flatMap(([,rows])=>rows).find(row=>row[2]===text)?.[1];
-      const title=taskName||(origin?.label?origin.label.split(' · ')[0]+' · '+text:text);
+      const title=taskName||text;
       const s=sessions.get(sessionId)||{id:JP.uid('cs'),title:JP.cut(title,24),turns:[],ctx:null};
       if(origin)s.origin=origin;
       if(s.archived)s.archived=false;

@@ -1,4 +1,4 @@
-/* 本页助手与工作台共用一次执行。页面来源保留对象 ID 和返回地址。 */
+/* 侧栏和工作台共用会话。页面来源保留对象 ID 和返回地址。 */
 (function(){
   'use strict';
   const JP=window.JP, L=JP.L, bridges=new Map();
@@ -12,21 +12,33 @@
     const path=()=>location.hash.slice(1).split('?view=')[0];
     const backLabel=url=>'返回'+(({home:'首页',jobs:'职位',cands:'候选人',talent:'人才',data:'数据',apps:'投递',grow:'成长',iv:'面试',resume:'我的',msg:'消息',set:'设置'})[url.split(/[/?]/)[2]]||'原页面');
     const originOf=ctx=>({
-      key:ctx.key,label:ctx.label||({home:'首页',jobs:'职位',cands:'候选人',talent:'人才',data:'数据',grow:'成长',iv:'面试',resume:'我的',offers:'Offer 对比'})[ctx.key]||'本页助手',
+      key:ctx.key,label:ctx.label||({home:'首页',jobs:'职位',cands:'候选人',talent:'人才',data:'数据',grow:'成长',iv:'面试',resume:'我的',offers:'Offer 对比'})[ctx.key]||'当前页面',
       appId:ctx.appId,jobId:ctx.jobId,rid:ctx.rid,expId:ctx.expId,step:ctx.step,url:path(),
       candId:ctx.candId,tid:ctx.tid,plan:ctx.plan,edit:ctx.edit
     });
     const refsOf=ctx=>[['talent',ctx.tid],[ctx.plan?'plan':'cand',ctx.candId],['resume',ctx.rid],['app',ctx.appId],['exp',ctx.expId],['job',ctx.jobId]]
       .filter(([,id])=>id).map(([kind,id])=>({kind,id}));
     const samePage=(s,ctx)=>s.origin?.key===ctx.key&&(!employer||s.origin.jobId===ctx.jobId);
+    // 显式选择优先于页面匹配。同一页面可以有任意多条独立会话。
+    let selected;
+    const fresh=()=>!log.current()&&JP.U.manualSession===role&&JP.U.workPage?.url===path();
+    const select=(ctx,mode,session)=>{
+      selected={mode,id:session?.id,url:path()};
+      if(mode==='pilo')delete JP.U.manualSession;
+      else JP.U.manualSession=role;
+      if(mode==='new')JP.U.workPage=originOf(ctx);
+      else delete JP.U.workPage;
+      log.choose(session?.id||null);
+    };
+    const personal=()=>!log.current()&&!fresh()&&selected?.url===path()&&selected.mode==='pilo';
     const find=ctx=>{
       const active=log.current();
+      if(active&&selected?.url===path()&&selected.id===active.id)return active;
       if(active&&samePage(active,ctx))return active;
       if(ctx.key==='home'&&active&&!active.origin)return active;
       if(active&&!active.origin&&refsOf(ctx).some(r=>active.turns.at(-1)?.refs?.some(x=>x.kind===r.kind&&x.id===r.id)))return active;
-      return log.list().find(s=>!s.archived&&samePage(s,ctx));
     };
-    const legacy=ctx=>log.list().some(s=>s.historyKey===ctx.key)?[]:(JP.S.threads[role+'|'+ctx.key]||[]);
+    const legacy=ctx=>fresh()||personal()||log.list().some(s=>s.historyKey===ctx.key)?[]:(JP.S.threads[role+'|'+ctx.key]||[]);
     const keys={
       'r.order':['match','resume'],'r.focus':['exps','resume'],'r.short':['resume'],'r.rewrite':['resume','exps','resume'],
       'r.check':['resume','exps','match'],'r.evidence':['exps','assets','assets'],
@@ -110,14 +122,16 @@
       if(value)drafts.set(k,value);else drafts.delete(k);
     };
     const activePageTurns=new Set();
-    const ask=(ctx,text)=>{
-      const s=resume(ctx);
+    const ask=(ctx,text,target)=>{
+      const s=target===undefined?resume(ctx):target;
       if(s?.turns.at(-1)?.busy)return;
-      const origin=originOf(ctx);
-      const tid=log.start({text,sessionId:s?.id||null,origin,page:ctx,planAgent:JP.seekerPlan,pagePlan:()=>plan(origin,text,true)});
+      const origin=s?.origin&&!samePage(s,ctx)?s.origin:originOf(ctx);
+      const tid=log.start({text,sessionId:s?.id||null,origin,page:origin,planAgent:JP.seekerPlan,pagePlan:()=>plan(origin,text,true)});
       if(!tid)return;
       write(s,ctx,'');
       const session=log.current(), turn=session.turns.at(-1);
+      selected={mode:'history',id:session.id,url:path()};
+      delete JP.U.workPage;
       activePageTurns.add(tid);
       JP.ui(u=>{u.busy=1;u.asst=u.asst||{};u.asst[JP.route.pat]=true;});
       const done=log.sub(()=>{
@@ -140,7 +154,7 @@
     };
     const open=ctx=>{
       const prev=find(ctx), pending=draft(prev,ctx);
-      const s=resume(ctx),origin=originOf(ctx);
+      const s=resume(ctx),origin=s?.origin&&!samePage(s,ctx)?s.origin:originOf(ctx);
       if(s&&!prev&&pending){write(prev,ctx,'');write(s,ctx,pending);}
       if(!s&&ctx.key==='home'&&!draft(s,ctx)&&log.current()){
         JP.U.resumeDesk=origin.url;JP.setView('agent',home);return;
@@ -151,7 +165,7 @@
         s.origin=origin;
         log.savePage(s.id);
       }
-      JP.U.resumeDesk=origin.url;
+      JP.U.resumeDesk=path();
       JP.setView('agent',home);
     };
     // 只在用户点击时运行操作，把一次性选择和补充回复一并写回原会话。
@@ -162,7 +176,7 @@
       if(a.go){JP.setView('classic',a.go);return;}
       if(a.run==='send'){
         if(JP.view==='agent'&&JP.harnessAsk)JP.harnessAsk(a.arg);
-        else ask(ctx,a.arg);
+        else ask(ctx,a.arg,s);
         return;
       }
       const say=o=>{
@@ -172,6 +186,6 @@
       };
       JP.RUN[a.run]?.(a.arg,{...ctx,say},m);
     };
-    return {find,backLabel,plan,ask,open,messages,act,draft,write};
+    return {find,select,personal,fresh,resume,samePage,backLabel,plan,ask,open,messages,act,draft,write};
   }
 })();
