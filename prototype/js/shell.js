@@ -40,30 +40,15 @@
       JP.setView('classic', '/' + side + '/' + key);
     };
     const changeMode = () => {
-      if (employer) {
-        const page=JP.PageChat.visible||JP.ctx;
-        if (classic && (JP.PageChat.visible||page?.candId||page?.jobId||page?.tid)) return JP.PageChat.open(page);
-        return onSwitch(classic ? 'agent' : 'classic');
-      }
-      if (classic) {
-        if (JP.PageChat.visible) return JP.PageChat.open(JP.PageChat.visible);
-        if (localDesk()) {
-          JP.U.resumeDesk = location.hash.slice(1);
-          JP.setView('agent', '/s/home');
-        } else {
-          delete JP.U.resumeDesk;
-          onSwitch('agent');
-        }
-      } else {
-        const previous = JP.U.resumeDesk;
-        delete JP.U.resumeDesk;
-        if (previous && JP.route.path === '/s/home') JP.setView('classic', previous);
-        else onSwitch('classic');
-      }
+      if (classic) return JP.Hire.back();
+      const previous = JP.U.resumeDesk;
+      delete JP.U.resumeDesk;
+      if (previous && JP.route.path === '/'+side+'/home') JP.setView('classic', previous);
+      else onSwitch('classic');
     };
     return html`<header class="jp-bar seeker-bar">
       <div class="jp-bar-l">
-        <button type="button" class="jp-brand-link" onClick=${onBrand} aria-label=${classic ? 'JobPilot 首页' : 'JobPilot 新对话'}>
+        <button type="button" class="jp-brand-link" onClick=${onBrand} aria-label=${classic ? 'JobPilot 首页' : 'Pilo 工作台'}>
           <span class="rail-logo jp-logo"><${Ic} n="paper-plane-tilt" /></span><b class="dsp jp-brand">JobPilot</b>
         </button>
         ${employer && html`<span class="employer-role">${JP.me.role}</span>`}
@@ -76,9 +61,9 @@
         })}
       </nav>
       <div class="jp-bar-r">
-        ${classic && !localDesk() && html`<button type="button" class=${cls('jp-util tip tb', open && 'on')} aria-label="本页助手" aria-pressed=${!!open}
-          data-tip=${open ? '收起本页助手' : '打开本页助手（Ctrl K）'} onClick=${toggle}><${Ic} n=${JP.U.busy ? 'circle-notch' : 'chats-circle'} /></button>`}
-        <button type="button" class="seeker-mode" onClick=${changeMode}><${Ic} n=${classic ? 'sparkle' : 'house'} />${classic ? 'AI 工作台' : '传统视图'}</button>
+        ${classic && !localDesk() && html`<button type="button" class=${cls('jp-util tip tb', open && 'on')} aria-label="Pilo" aria-pressed=${!!open}
+          data-tip=${open ? '收起 Pilo' : '打开 Pilo（Ctrl K）'} onClick=${toggle}><${Ic} n=${JP.U.busy ? 'circle-notch' : 'paper-plane-tilt'} /></button>`}
+        <button type="button" class="seeker-mode" onClick=${changeMode}><${Ic} n=${classic ? 'sparkle' : 'house'} />${classic ? 'AI 工作台' : '标准视图'}</button>
         <button type="button" class=${cls('jp-util tip tb', cur === 'msg' && 'on')} data-tip="消息" aria-label="消息" onClick=${onMsg || (() => JP.go('/' + side + '/msg'))}><${Ic} n="bell" />${unread ? html`<em>${unread}</em>` : null}</button>
         <button type="button" class=${cls('jp-util tip tb', cur === 'set' && 'on')} data-tip="设置" aria-label="设置" onClick=${onSet || (() => JP.go('/' + side + '/set'))}><${Ic} n="gear-six" /></button>
         <button type="button" class="who hn-who tip tb" data-tip=${JP.me.name + ' · 切换账号'} aria-label="切换账号" onClick=${e => JP.menu(e, AccountMenu, {side:'bottom'})}>${JP.me.ch}</button>

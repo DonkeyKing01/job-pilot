@@ -30,6 +30,41 @@
       ${d && (d.add.length || d.del.length) ? html`<div class="sm mt8">${d.add.map(x => html`<p><ins style="text-decoration:none;background:var(--mint-2)">加：${x}</ins></p>`)}${d.del.map(x => html`<p class="mut"><del>删：${x}</del></p>`)}</div>` : d ? html`<p class="sm mut mt8">和第 ${prev.n} 版相比，只调整了顺序或措辞。</p>` : null}
       ${v.id !== rid ? html`<p class="mt8"><${Btn} s="s" on=${() => { JP.close(); pick(v.id); }}>查看这一版<//></p>` : null}</div>`; })}<//>`; };
 
+  const BackupDialog = ({ rid, onRestore }) => {
+    const r = L.resume(rid), history = JP.ResumeHistory.list(rid), [selected, setSelected] = useState(history[0]?.id);
+    const item = history.find(x => x.id === selected);
+    if (!r || !item) return null;
+    const restore = () => {
+      const next = JP.ResumeHistory.restore(rid, item.id);
+      if (!next) return;
+      JP.close();
+      if (onRestore) onRestore(next);
+      JP.toast('已恢复为第 ' + L.resume(next).n + ' 版草稿');
+    };
+    return html`<${JP.UI.Modal} title=${'恢复备份 · ' + r.name} foot=${html`
+      <${Btn} k="p" on=${restore}>${r.locked ? '恢复为新版本' : '恢复这份草稿'}<//><${Btn} k="f" on=${JP.close}>取消<//>`}>
+      <select class="sel" aria-label="选择备份" value=${selected} onChange=${e => setSelected(e.target.value)}>
+        ${history.map((snap, i) => html`<option value=${snap.id}>${'#' + (history.length - i) + '　' + JP.fmt.md(snap.at) + ' ' + JP.fmt.hm(snap.at) + '　' + snap.label + '前'}</option>`)}
+      </select>
+      <p class="sm mut mt12">${r.locked ? '另存为草稿，保留已定稿和已投递的版本。' : '恢复前会备份当前内容，随时可以换回。'}</p>
+      ${item.data.items.map(it => html`<section class="mt16"><b>${L.exp(it.exp)?.name || '已删除的项目'}</b>
+        ${it.bullets.map(b => html`<p class="mt4 sm">${b.t}</p>`)}</section>`)}
+      <p class="mt12 sm">${item.data.skills}</p>
+      ${item.data.pending.length > 0 && html`<p class="mt12 sm mut">${item.data.pending.length} 处助手建议待确认</p>`}
+    <//>`;
+  };
+  const HireVersions = ({ rid, onRestore, compact }) => {
+    const r = L.resume(rid);
+    if (!r) return null;
+    const sent = JP.S.apps.some(a => a.at >= 0 && a.resume === rid), count = r.backups?.length || 0;
+    return html`<div class="hire-versions">
+      ${!compact && html`<b>第 ${r.n} 版 · ${sent ? '已投递' : r.locked ? '已定稿' : '草稿'}</b>`}
+      ${!r.locked && html`<span class="sm mut">修改前自动备份</span>`}
+      ${count > 0 && html`<${Btn} s="s" on=${() => JP.modal(BackupDialog, { rid, onRestore })}>恢复备份 (${count})<//>`}
+    </div>`;
+  };
+  JP.UI.HireVersions = HireVersions;
+
   const ResumeEditor = ({ rid, appId, pick, onLocked }) => {
     const r = L.resume(rid), s = JP.S, p = s.profile, app = appId && L.app(appId), job = app && L.job(app.jobId), ro = r.locked, sent = app && app.at >= 0;
     const [ed, setEd] = useState(null), [hi, setHi] = useState(-1), [drag, setDrag] = useState(null), [over, setOver] = useState(null);
@@ -63,7 +98,7 @@
     return html`<div class="ws-b">
       <div class="toolbar"><button type="button" class="btn btn-s btn-f" onClick=${e => JP.menuList(e, L.versOf(r.base).map(v => ({ t: '第 ' + v.n + ' 版', sub: (v.locked ? '已定稿' : '未定稿') + ' · ' + JP.fmt.ago(v.at), on: v.id === rid, do: () => pick(v.id) })), r.name)}>第 ${r.n} 版<${Ic} n="caret-down" c="s" /></button>
         <${Tag} c=${ro ? 'mint' : 'lemon'}>${ro ? (sent && app.resume === rid ? '已投递的版本' : '已定稿') : '未定稿'}<//><span class="meta">${ro ? JP.fmt.agoX(r.at) + '定稿，不能再改' : '改动自动保存 · ' + JP.fmt.ago(r.at)}</span>
-        <span class="sp"></span>
+        <${HireVersions} rid=${rid} compact=${true} onRestore=${pick} /><span class="sp"></span>
         ${r.pending.length ? html`<span class="b nw">${r.pending.length} 处修改等你确认</span><${Btn} s="s" on=${() => A.rAcceptAll(rid)}>全部采纳<//><span class="vsep"></span>` : null}
         <${Btn} s="s" k="f" ic="clock-counter-clockwise" on=${() => JP.drawer(VersDrawer, { rid, pick })}>版本记录<//><${Btn} s="s" k="f" ic="download-simple" on=${() => JP.printResume(rid)}>导出 PDF<//>
         ${ro ? html`<${Btn} s="s" ic="copy" on=${() => { const id = A.rNew(rid); pick(id); JP.toast('已复制出第 ' + L.resume(id).n + ' 版，可以继续改'); }}>创建新版本<//>` : html`<${Btn} s="s" k="p" ic="seal-check" on=${lock}>定稿<//>`}</div>

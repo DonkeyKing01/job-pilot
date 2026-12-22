@@ -1,5 +1,5 @@
 // node tools/test.mjs --script=tools/flows/work-goals.js
-// 通过界面操作，让工作台和传统视图轮流编辑同一个目标，再由原对话创建投递准备。
+// 通过界面操作，让工作台和标准视图轮流编辑同一个目标，再由原对话创建投递准备。
 const steps = [], { L, Goals: G, WorkLog } = JP;
 const check = (ok, title) => {
   if (!ok || T.err()) throw Error(title + ' ' + (T.err() || ''));
@@ -29,6 +29,7 @@ const waitTurn = async n => {
 };
 try {
   await T.go('/s/home?view=agent');
+  await T.click('新对话',T.q('.wb-sidebar'));
   check(T.q('.wb-home') && !turns().length && !G.list().length &&
     T.qa('.wm-node').every(el => el.disabled), '新对话的画布未产生记录');
 
@@ -47,13 +48,13 @@ try {
 
   await nav('职位');
   check(T.qa('.jg-goal').length === 1 && T.q('.jg-goal').textContent.includes('上海') &&
-    Number(T.qa('.jg-step b').at(-1).textContent) === first.ids.length, '传统视图读取同一目标及筛选数量');
+    Number(T.qa('.jg-step b').at(-1).textContent) === first.ids.length, '标准视图读取同一目标及筛选数量');
   await T.click('对话修改', T.q('.jg-goal'));
   await T.type('.jg-compose textarea', '杭州也可以');
   await click('[aria-label="发送目标要求"]');
   await T.click('保存目标', T.q('.jg-draft'));
   check(goal()?.version === 2 && G.summary(goal()).includes('杭州') && G.list().length === 1,
-    '传统视图编辑原目标，保留标识');
+    '标准视图编辑原目标，保留标识');
 
   await click('.seeker-mode');
   check(turns()[0].id === first.id && result()?.textContent.includes('杭州') &&
@@ -70,9 +71,9 @@ try {
   await T.click('保存目标', T.q('.wg-form'));
   check(goal()?.version === 3 && G.list().length === 1 && result().textContent.includes('北京'),
     '工作台编辑回写同一目标并刷新结果');
-  await T.click('在传统视图打开', T.q('.wb-editor-footer'));
+  await T.click('在标准视图打开', T.q('.wb-editor-footer'));
   check(T.qa('.jg-goal').length === 1 && T.q('.jg-goal').textContent.includes('北京') &&
-    T.q('.jg-goal').textContent.includes('v3'), '传统视图可见工作台最新修改');
+    T.q('.jg-goal').textContent.includes('v3'), '标准视图可见工作台最新修改');
   await click('.seeker-mode');
 
   const ids = G.results(goal());
@@ -102,7 +103,7 @@ try {
   item.click();
   await T.sleep(330);
   check(location.hash.includes('/s/apps/' + app.id) && T.q('.ad-finished-resume'),
-    '传统视图可打开新投递、核对定制简历');
+    '标准视图可打开新投递、核对定制简历');
   return {ok:true, steps};
 } catch (e) {
   return {ok:false, steps, error:e.message, route:location.hash, context:document.body.innerText.slice(0,520)};

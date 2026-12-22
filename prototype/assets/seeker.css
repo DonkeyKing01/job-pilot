@@ -125,7 +125,7 @@
     & .cf-box {--jp-outline:var(--jp-button);box-shadow:0 3px 12px #142D2310}
     & .wf-dock .cf-box {box-shadow:none}
     & .cf-box:focus-within {--jp-outline:var(--jp-ready);box-shadow:0 0 0 3px #BDE7D18C}
-    /* 两端共用六列导航。身份跟随品牌，本页助手靠工具栏内侧排列。 */
+    /* 两端共用六列导航。身份跟随品牌，Pilo 靠工具栏内侧排列。 */
     & .seeker-bar {
       height:74px; padding:0 max(28px, calc((100% - 1292px) / 2));
       grid-template-columns:1fr auto 1fr;
@@ -500,5 +500,29 @@
   @keyframes jp-ui-flash {
     0%,100% {transform:scale(1)}
     35% {transform:scale(1.04);background:var(--mint);border-color:var(--jp-ready);color:var(--ink)}
+  }
+}
+
+@media screen {
+  .shell:not(.ent) ~ .toasts .toast:not(:has(button)) {pointer-events:none}
+  .jp-goal-fields {display:grid;grid-template-columns:1fr 1fr;gap:18px 16px;font-size:14px}
+  .jp-goal-fields .wide {grid-column:1/-1}
+  .jp-goal-fields label :is(.sel,.inp) {display:block;width:100%;margin-top:6px}
+  .jp-goal-fields .chips {display:flex;gap:7px;flex-wrap:wrap}
+  .jp-goal-fields .jg-chip {display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .jp-job-filters .sel {width:auto;max-width:165px}
+  .jp-job-filters .grow {min-width:165px}
+  .hire-versions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+  .hire-versions b {color:var(--mint-ink)}
+  .says > li[data-claim]:focus {outline:2px solid var(--mint-ink);outline-offset:2px;border-radius:8px;background:var(--lemon-2)}
+  .says > li[data-claim] {scroll-margin-block:18px}
+  .toolbar:has(.hire-versions) {height:auto;min-height:52px;padding-block:8px;flex-wrap:wrap;gap:6px 9px}
+  .ad-toolbar {flex-wrap:wrap;align-items:center}
+  .ad-head .ad-toolbar button {font-size:12px}
+  @media (max-width: 800px) {
+    .jg-shell .jg-header {flex-wrap:wrap;gap:8px}
+    .jg-shell .jg-header .row {flex-wrap:wrap}
+    .jp-goal-fields {grid-template-columns:1fr}
+    .jp-job-filters .grow {flex-basis:100%}
   }
 }

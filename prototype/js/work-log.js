@@ -54,8 +54,6 @@
         const k=localStorage.key(i);
         if(k?.startsWith(prefix))read(localStorage.getItem(k),true);
       }
-      current=sessionStorage.getItem(activeKey);
-      if(!sessions.has(current) || sessions.get(current).archived)current=null;
       // 旧工作台保存过的对话也可以回看。
       for(const id of role==='mgr'?['mgr','itv']:[role]){
         const old=JSON.parse(sessionStorage.getItem('jobpilot.wf.v6.'+id)||'null');
@@ -71,6 +69,16 @@
         }
       }
     } catch {}
+    for(const s of JP.historyExamples(role)){
+      const saved=sessions.get(s.id);
+      if(!saved)sessions.set(s.id,s);
+      else for(const sample of s.turns){
+        const old=saved.turns.find(x=>x.id===sample.id&&x.prompt===sample.prompt);
+        if(old&&old.reply===sample.reply)Object.assign(old,{planSummary:sample.planSummary,stepLogs:sample.stepLogs,ended:sample.ended});
+      }
+    }
+    try {current=sessionStorage.getItem(activeKey);} catch {}
+    if(!sessions.has(current)||sessions.get(current).archived)current=null;
     window.addEventListener('storage',e=>{
       if(!e.key?.startsWith(prefix))return;
       const id=e.key.slice(prefix.length);
@@ -104,7 +112,7 @@
       text=text.trim();
       if(!text || runs.has(sessionId))return;
       const taskName=employer&&JP.RecruitTasks.groups().flatMap(([,rows])=>rows).find(row=>row[2]===text)?.[1];
-      const title=taskName||(origin?.label?origin.label.split(' · ')[0]+' · '+text:text);
+      const title=taskName||text;
       const s=sessions.get(sessionId)||{id:JP.uid('cs'),title:JP.cut(title,24),turns:[],ctx:null};
       if(origin)s.origin=origin;
       if(s.archived)s.archived=false;
@@ -136,6 +144,7 @@
         const write=()=>{
           if(runs.get(s.id)!==run)return;
           if(JP.me.id!==role)return stop(s.id);
+          if(s.hirePlan&&JP.Hire.data().since){run.timer=setTimeout(write,400);return;}
           const fraction=(performance.now()-started)/duration;
           if(fraction>=1)return finish();
           const count=Math.max(1,Math.floor(letters.length*fraction));
@@ -148,9 +157,11 @@
       const advance=()=>{
         if (runs.get(s.id)!==run) return;
         if (JP.me.id!==role) {stop(s.id);return;}
+        if(s.hirePlan&&JP.Hire.data().since){run.timer=setTimeout(advance,400);return;}
         try {
           if(typeof plan==='function')plan=plan();
           plan ||= employer ? JP.RecruitTasks.plan(text,{...page,...context}) : JP.Work.plan(text,hint,context,planAgent,page);
+          if(!i&&s.hirePlan)plan=JP.Hire.extendPlan(plan,s,t);
           const p=plan.steps[i];
           if(p){
             const observation=p.run();

@@ -18,7 +18,13 @@
   const emit = () => subs.forEach(f => f());
   Object.defineProperty(JP, 'S', { get: () => S });
   JP.sub = f => { subs.add(f); return () => subs.delete(f); };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 存不下就只留在内存里 */ } };
+  const save = () => {
+    clearTimeout(saveT);
+    saveT = 0;
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 存不下就只留在内存里 */ }
+  };
+  // 刚确认任务就刷新或关闭时，提交尚在等待合并的本地改动。
+  window.addEventListener('pagehide', () => { if (saveT) save(); });
   /* 生成一份初始数据。seedAfter 里是要用到统计结果的那几处（收藏、今天新增的职位数等），等数据就位后再补上。 */
   const fresh = () => { S = JP.seed(); JP.rev++; if (JP.seedAfter) { JP.seedAfter(S); JP.rev++; } };
   // 短期预览版多存了招聘侧字段，保留已编辑的求职者记录。

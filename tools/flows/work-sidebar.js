@@ -11,12 +11,14 @@ const settings=()=>tap('.wb-sidebar [aria-label="工作台设置"]');
 const setTab=txt=>click(txt,'.wset-nav');
 try{
   await T.shot('initial');
-  await settings();await T.shot('general');
+  ok(T.q('.wbs-heading [aria-label="搜索会话"]')&&T.qa('.wbs-session').length>=6,'最近显示历史对话和搜索入口');
+  await T.click('新对话');
+  await settings();await setTab('常规');await T.shot('general');
   await tap('.wset-panel [aria-label="按 Enter 发送"]');
   await tap('.wset-panel [aria-label="默认展开画布"]');
-  await setTab('快捷键');
+  await setTab('键盘快捷键');
   ok(T.q('.wset-content').textContent.includes('CtrlEnter'),'切换发送快捷键');
-  await setTab('执行与授权');
+  await setTab('常规');
   await click('全部暂停','.wset-panel');
   ok(JP.S.auto.paused,'暂停自动处理');
   await click('恢复自动处理','.wset-panel');await T.shot('permissions');
@@ -33,7 +35,7 @@ try{
   ok(log.current().turns[0].stepLogs.length===0&&T.has('日历已关闭'),'断开数据源后禁止读日程');
   await T.click('数据源',T.q('.wb-composer'));
   await tap('.wb-conns [aria-label="日历"]');await tap('[aria-label="关闭数据源"]');
-  await settings();await tap('.wset-panel [aria-label="默认展开画布"]');await tap('.wset-panel [aria-label="按 Enter 发送"]');
+  await settings();await setTab('常规');await tap('.wset-panel [aria-label="默认展开画布"]');await tap('.wset-panel [aria-label="按 Enter 发送"]');
   await tap('.wset-back');
   await T.type(composer,'查看本周日程');await key(T.q(composer),'Enter');await ready();
   ok(T.q('.wm-stage.here')?.dataset.stage==='record'&&T.has('40 分钟'),'恢复日历及发送设置');
@@ -45,7 +47,7 @@ try{
   ok(!log.current(),'快捷键新建对话');
   await T.click('检查定制简历',T.q('.wb-hints'));await ready();
   await T.shot('pinned');
-  const openHistory=()=>tap('.wb-sidebar [aria-label="历史对话"]');
+  const openHistory=()=>tap('.wb-sidebar [aria-label="搜索会话"]');
   await openHistory();
   const search=T.q('.wbs-search input'), frame=T.q('.wbs-search');
   ok(search&&document.activeElement===search,'打开历史对话后聚焦搜索框');
@@ -61,7 +63,8 @@ try{
   await openHistory();
   ok(document.activeElement===T.q('.wbs-search input'),'重新打开历史对话后恢复焦点');
   await T.type('.wbs-search input','40 分钟');
-  ok(T.qa('.wbs-session').length===1&&T.q('.wbs-session').innerText.includes('本周面试安排'),'按消息内容搜索');
+  const results=T.qa('.wbs-session').map(btn=>btn.innerText);
+  ok(results[0].includes('本周面试安排')&&results.some(name=>name.includes('周五两场面试')),'消息搜索覆盖置顶对话和预置历史');
   await tap('.wbs-session');
   ok(log.current().id===original&&T.q('.wm-stage.here')?.dataset.stage==='record','切回历史记录，流程定位正确');
   await tap('.wbs-more');await click('归档','.menu');await tap('.wb-sidebar [aria-label="归档对话"]');

@@ -1,4 +1,4 @@
-/* 共用工作台。对话是操作入口，执行画布定位历史步骤，成果面板直接编辑业务对象。 */
+/* 共用工作台。对话是操作入口，执行画布定位历史步骤，资料面板直接编辑业务对象。 */
 (function () {
   'use strict';
   const JP=window.JP,{html,cls,useState,useEffect,useRef,useLayoutEffect,UI,L,A}=JP;
@@ -70,10 +70,10 @@
     const create={goal:'新建目标',exp:'新建经历',app:'添加记录',resume:'新建版本'}[kind];
     return html`<div class="wb-library">
       <div class="wb-kinds">${W.sections.map(([k,t])=>html`<button type="button" class=${cls(kind===k&&'on')} data-kind=${k} onClick=${()=>{setKind(k);filter('');}}>${t}</button>`)}</div>
-      <div class="row wb-library-tools"><input class="inp grow" type="search" aria-label=${JP.me.side==='e'?'搜索招聘资料':'搜索成果'} placeholder="搜索名称或内容" value=${term} onInput=${e=>filter(e.target.value)} />
+      <div class="row wb-library-tools"><input class="inp grow" type="search" aria-label="搜索资料" placeholder="搜索名称或内容" value=${term} onInput=${e=>filter(e.target.value)} />
         ${create&&html`<${Btn} s="s" k="p" ic="plus" on=${()=>select({kind,id:''})}>${create}<//>`}
       </div>
-      <p class="sm mut">与传统视图同步 · ${list.length} 条记录</p>
+      <p class="sm mut">与标准视图同步 · ${list.length} 条记录</p>
       <div class="wb-lines">${list.map(o=>html`<${Item} key=${o.id} data=${o} select=${select} readOnly=${['mock','batch','job'].includes(kind)} />`)}</div>
       ${!list.length && html`<p class="wb-empty">${term?'没有匹配记录':'暂时没有记录'}</p>`}
       ${kind==='mock'&&html`<${Btn} s="s" on=${()=>ask('准备下一场面试')}>面试准备<//>`}
@@ -122,7 +122,7 @@
     }
     return html`<div class="col"><h3>${o.title}</h3><p>${o.detail}</p><${Btn} k="p" on=${()=>open(o.url)}>${JP.IV.mock(data.id)?.done?'查看报告':'继续面试'}<//></div>`;
   }
-  const Composer=({box,send,busy,stop,source,clear,upload,home,enterSend,session,origin})=>{
+  const Composer=({box,send,busy,stop,source,clear,upload,home,enterSend,session,origin,hire,showExamples})=>{
     const employer=JP.me.side==='e';
     const [text,setText]=useState(()=>JP.PageChat.draft(session,origin)),[conns,show]=useState(false);
     const write=v=>{JP.PageChat.write(session,origin,v);setText(v);};
@@ -135,26 +135,26 @@
     };
     return html`<div class="wb-composer">
       ${source&&html`<button class="wb-mention" onClick=${clear}><${Ic} n="git-branch" c="s" />${source.title}<${Ic} n="x" c="s" /></button>`}
-      <textarea rows=${home?2:1} ref=${box} aria-label="主输入框" value=${text} placeholder=${source?'接着这个步骤继续提问':home?(employer?'描述招聘任务，或引用职位和候选人资料':'描述你的求职目标，或上传一份材料'):'继续输入任务或补充条件'} onInput=${e=>write(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(enterSend||e.ctrlKey||e.metaKey)){e.preventDefault();run();}}}></textarea>
+      <textarea rows=${home&&!hire?2:1} ref=${box} aria-label="主输入框" value=${text} placeholder=${source?'接着这个步骤继续提问':hire?'交给 Pilo 处理':home?(employer?'描述招聘任务，或引用职位和候选人资料':'描述你的求职目标，或上传一份材料'):'继续输入任务或补充条件'} onInput=${e=>write(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(enterSend||e.ctrlKey||e.metaKey)){e.preventDefault();run();}}}></textarea>
       <footer>
-        ${employer?html`<button type="button" onClick=${upload}><${Ic} n="folders" c="m" />引用招聘资料</button>`:html`
+        ${employer?html`<button type="button" onClick=${upload}><${Ic} n="folders" c="m" />引用资料</button>`:html`
         <button type="button" disabled=${busy} onClick=${upload}><${Ic} n="paperclip" c="m" />上传材料</button><i></i>
         <button type="button" onClick=${()=>show(!conns)}><${Ic} n="link" c="m" />数据源<${Ic} n="caret-down" c="s" /></button>`}
+        ${hire&&!home&&showExamples&&html`<button type="button" onClick=${e=>JP.menuList(e,JP.Hire.examples().map(([,t,text,ic])=>({ic,t,do:()=>edit(text)})))}>
+          <${Ic} n="sparkle" c="m"/>示例输入<${Ic} n="caret-down" c="s"/></button>`}
         <span class="sp"></span>
-        ${busy?html`<button class="wb-stop" onClick=${stop}><${Ic} n="pause" c="s" />停止执行</button>`:html`<button class="wb-send" title=${enterSend?'Enter 发送':'Ctrl + Enter 发送'} type="button" aria-label="发送" disabled=${!text.trim()} onClick=${run}><${Ic} n="arrow-up" c="m" /></button>`}
+        ${busy?html`<button class="wb-stop" onClick=${stop}>${hire?'恢复运行':'停止执行'}</button>`:html`<button class="wb-send" title=${enterSend?'Enter 发送':'Ctrl + Enter 发送'} type="button" aria-label="发送" disabled=${!text.trim()} onClick=${run}><${Ic} n="arrow-up" c="m" /></button>`}
       </footer>
       ${conns&&html`<div class="wb-conns" onKeyDown=${e=>{if(e.key==='Escape')show(false);}}><div class="row"><b class="grow">数据源</b><button aria-label="关闭数据源" onClick=${()=>show(false)}><${Ic} n="x" c="s" /></button></div>
       ${tools.map(([k,t])=>html`<div class="row"><span class="grow">${t}</span><${UI.Sw} label=${t} on=${JP.S.conns[k].on} set=${v=>JP.set(s=>{s.conns[k].on=v;})}/></div>`)}</div>`}
-    </div>${home&&html`<${Starters} send=${send} edit=${edit} />`}`;
+    </div>${home&&(hire?showExamples&&html`<${UI.HireExamples} send=${send} edit=${edit}/>`:html`<${Starters} send=${send} edit=${edit} />`)}`;
   };
   JP.UI.Workbench=({planAgent,ActionCard,ctx,path,q})=>{
     const store=JP.WorkLog, side=JP.me.side, employer=side==='e', W=library();
     const prefKey='jobpilot.workbench.prefs.'+JP.me.id;
     const [settings,showSettings]=useState(false);
     const [prefs,setPrefs]=useState(()=>{
-      let local;
-      try{local=JSON.parse(localStorage.getItem(prefKey));}catch{}
-      return {enterSend:true,showMap:true,collapsed:innerWidth<1190,...local};
+      return {enterSend:true,showMap:true,collapsed:innerWidth<1190,...JP.Hire.preferences()};
     });
     const changePrefs=delta=>setPrefs(prev=>{
       const next={...prev,...delta};
@@ -165,6 +165,7 @@
     const [,refresh]=useState(0),[stack,panels]=useState([]),[focusId,focus]=useState(''),[source,refer]=useState(null);
     const stream=useRef(),box=useRef(),runRef=useRef(),panelBox=useRef();
     useLayoutEffect(()=>store.sub(()=>refresh(n=>n+1)),[]);
+    JP.Hire.useNotices(prefs);
     const s=store.current(), turns=s?.turns||[],current=turns.find(t=>t.id===focusId)||turns.at(-1),busy=!!turns.at(-1)?.busy;
     const origin=s?.origin||(!s&&JP.U.workPage);
     const pane=stack.at(-1);
@@ -172,8 +173,8 @@
     const open=p=>panels([p]);
     const add=p=>panels(prev=>prev.concat(p));
     const back=()=>panels(prev=>prev.slice(0,-1));
-    const lib=(category=employer?'job':'exp')=>open({view:'library',category,title:employer?'招聘资料':'全部成果'});
-    const select=(r,tid)=>add({view:'edit',r,tid,title:W.sections.find(x=>x[0]===r.kind)?.[1]||'成果详情'});
+    const lib=(category=employer?'job':'exp')=>open({view:'library',category,title:'资料'});
+    const select=(r,tid)=>add({view:'edit',r,tid,title:W.sections.find(x=>x[0]===r.kind)?.[1]||'资料详情'});
     const route=p=>{
       if(employer)return go(p);
       const [, ,area,part,id]=p.split('?')[0].split('/');
@@ -187,10 +188,14 @@
       }
       go(p);
     };
-    const choose=id=>{delete JP.U.workPage;delete JP.U.resumeDesk;showSettings(false);panels([]);focus('');refer(null);store.choose(id);};
+    const choose=id=>{JP.U.manualSession=JP.me.id;delete JP.U.workPage;delete JP.U.resumeDesk;showSettings(false);panels([]);focus('');refer(null);store.choose(id);};
+    const hireOpen=!s&&!origin&&!pane&&JP.U.manualSession!==JP.me.id;
+    const openHire=(id,index)=>{choose(null);JP.Hire.open(id,index);};
+    const openSession=(id,t,i)=>{choose(id);if(t)inspect(t,i);};
     const send=(text,hint,record,previous,step)=>{
       if(busy)return;
       const pagePlan=origin&&!hint&&!record&&!source?()=>JP.PageChat.plan(origin,text):undefined;
+      if(s?.hirePlan&&JP.Hire.data().since){JP.toast('请先恢复云端托管');return;}
       const id=store.start({text,hint,origin:origin||undefined,pagePlan,selected:record||source?.record,parent:previous||source?.tid,parentStep:previous?step:source?.index,planAgent,page:origin||ctx});
       if(id)JP.PageChat.write(s,origin,'');
       focus(id);panels([]);refer(null);
@@ -239,7 +244,9 @@
       if(!fs.length)return;
       const name=fs.length===1?fs[0].name.replace(/\.[^.]+$/,''):'新上传的材料';
       const id=A.upload(name,fs);
-      runRef.current('整理材料「'+name+'」','assets',{kind:'batch',id});
+      const prompt='整理材料「'+name+'」';
+      runRef.current(prompt,'assets',{kind:'batch',id});
+      if(hireOpen)JP.Hire.linkChild(prompt,'整理材料 · '+name);
     };
     const panelTurn=pane?.tid&&turns.find(t=>t.id===pane.tid);
     const editor=pane?.view==='edit'?pane.r:null;
@@ -258,14 +265,14 @@
       const Editor=employer?UI.RecruitRecord:editor.kind==='goal'?UI.WorkGoal:['intro','mock','task','batch'].includes(editor.kind)?Extra:UI.WorkEditor;
       return html`<${Editor} key=${editor.kind+editor.id} refData=${editor} data=${editor} onSelect=${saved} onOpen=${go} onClose=${back}
         onSave=${g=>{if(panelTurn)accepted(panelTurn,g);}} open=${go} select=${r=>select(r)}/>
-        ${live&&html`<div class="wb-editor-footer"><button class="lnk" onClick=${()=>go(live.url)}>在传统视图打开</button>
+        ${live&&html`<div class="wb-editor-footer"><button class="lnk" onClick=${()=>go(live.url)}>在标准视图打开</button>
           <span class="sp"></span><${Btn} s="s" ic="link" on=${()=>{refer({title:live.title,record:editor});panels([]);box.current?.focus();}}>引用到对话<//></div>`}`;
     };
     const result=t=>{
       if(t.busy) {
         const partial=store.partial(t);
         if(partial)return html`<p class="wb-reply wb-writing">${partial}</p>`;
-        return html`<p class="wb-working" role="status"><${Ic} n="circle-notch" c="m spin"/>${t.stepLogs.at(-1)?.title||'正在理解目标'}</p>`;
+        return null;
       }
       const r=t.refs?.[0];
       const resume=t.refs?.find(r=>r.kind==='resume');
@@ -286,11 +293,15 @@
             onPulse=${()=>refresh(x=>x+1)} />`}
         ${t.widget!=='goal'&&html`<div class="wb-result-actions">
           ${t.form&&html`<${Btn} k="p" s="s" on=${()=>select(t.form,t.id)}>编辑草稿<//>`}
-          ${t.url&&(!employer||!t.items?.some(item=>item.url===t.url))&&html`<${Btn} k="p" s="s" on=${()=>go(t.url)}>${'查看'+t.title}<//>`}
+          ${t.url&&t.linkLabel?html`<button type="button" class="pa-file pa-file-head" aria-label=${'查看'+t.linkLabel} onClick=${()=>go(t.url)}>
+            <span class="pa-folder"><${Ic} n=${employer?'users-three':'file-text'} c="m"/></span>
+            <span class="pa-children"><b>${t.linkLabel}</b><span>标准视图</span></span>
+            <span class="pa-open">打开</span>
+          </button>`:t.url&&(!employer||!t.items?.some(item=>item.url===t.url))&&html`<${Btn} k="p" s="s" on=${()=>go(t.url)}>${'查看'+t.title}<//>`}
           ${t.status==='failed'||t.status==='stopped'?html`<${Btn} s="s" on=${()=>send(t.prompt,t.hint,t.selected,t.parent)}>重新执行<//>`:null}
           ${r&&!employer&&html`<${Btn} s="s" on=${()=>select(r,t.id)}>${({exp:'编辑经历',resume:'查看简历',app:'查看投递',intro:'编辑自我介绍',batch:'编辑分组',profile:'编辑意向',task:'查看任务',mock:'查看练习'})[r.kind]||'查看详情'}<//>`}
           ${t.category&&html`<${Btn} s="s" on=${()=>lib(t.category)}>查看全部<//>`}
-          <button class="lnk sm" onClick=${()=>inspect(t,t.stepLogs.length+1)}>执行详情</button>
+          ${t===current&&t.stepLogs.length>0&&!t.linkLabel&&html`<button class="lnk sm" onClick=${()=>inspect(t,t.stepLogs.length+1)}>执行详情</button>`}
         </div>`}`;
     };
     const followUp=t=>{
@@ -308,16 +319,17 @@
       return html`<button type="button" class="wb-next-task" onClick=${()=>send(prompt,null,null,t.id,t.widget==='resume'?i+1:undefined)}><${Ic} n="git-branch" c="s"/>${prompt}<${Ic} n="arrow-right" c="s"/></button>`;
     };
     const composer=html`<${Composer} key=${s?.id||origin?.key||'new'} session=${s} origin=${origin} box=${box} send=${send} busy=${busy} enterSend=${prefs.enterSend} stop=${()=>store.stop(s.id)} source=${source} clear=${()=>refer(null)} upload=${employer?()=>lib():upload} home=${!s} />`;
-    return html`<div class="wf-shell wb">
-      <${TopBar} side=${side} cur="" onBrand=${()=>choose(null)} onSwitch=${()=>go(live?.url||origin?.url||location.hash.slice(1)||'/'+side+'/home')} onMsg=${()=>go('/'+side+'/msg')} onSet=${()=>go('/'+side+'/set')} />
+    return html`<div class="wf-shell wb" data-chat-size=${prefs.fontSize||'normal'}>
+      <${TopBar} side=${side} cur="" onBrand=${()=>openHire()} onSwitch=${()=>go(live?.url||origin?.url||location.hash.slice(1)||'/'+side+'/home')} onMsg=${()=>go('/'+side+'/msg')} onSet=${()=>go('/'+side+'/set')} />
       <div class=${cls('wb-workspace',prefs.collapsed&&'wb-slim')}>
-      <${UI.WorkSidebar} current=${s} collapsed=${prefs.collapsed} onToggle=${toggle} choose=${choose}
+      <${UI.WorkSidebar} current=${s} collapsed=${prefs.collapsed} onToggle=${toggle} choose=${choose} hireOpen=${hireOpen} openHire=${openHire}
         onLibrary=${()=>lib()} onSettings=${()=>showSettings(true)} onProfile=${()=>go(employer?'/e/set':'/s/resume?tab=me')} />
-      <div class="wf-canvas wb-layout">
+      ${hireOpen ? html`<${UI.HireDesk} Composer=${Composer} box=${box} openSession=${openSession} prefs=${prefs} upload=${employer?()=>lib():upload} />` : html`<div class="wf-canvas wb-layout">
         <${UI.WorkMap} key=${s?.id||'new'} turns=${turns} current=${current} showMap=${prefs.showMap} onFocus=${t=>jump(t.id)} onPick=${inspect} chosen=${pane?.view==='node'?pane.tid+'-'+pane.index:''} panel=${pane} />
         <div class="wf-body">
           <section class="wf-pane wf-main wb-chat" aria-label="AI 对话工作区">
             <header class="wb-chat-head"><${Ic} n="sparkle" c="m" /><b>${s?.title||'AI 工作台'}</b><span class="sp"></span>
+              ${(s?.hirePlan||s?.id.startsWith('sample-'))&&html`<button class="page-continue" onClick=${()=>openHire(s.hirePlan?s.id:undefined)}><${Ic} n="arrow-left" c="s"/>回到 Pilo</button>`}
               ${origin?.url&&html`<button type="button" class="page-continue" title=${origin.label} onClick=${()=>go(origin.url)}>
                 <${Ic} n="arrow-left" c="s"/><span>${JP.PageChat.backLabel(origin.url)}</span>
               </button>`}
@@ -327,12 +339,15 @@
               ${composer}
             </div></div>`:html`<div class="wf-chat-zone wb-dialog">
               <div class="wf-stream" ref=${stream}><div class="wf-stream-in">
-                ${turns.map((t,i)=>html`<div class="cf-turn" data-turn=${t.id} key=${t.id}>
-                  <div class="cf-user-row"><div class="cf-user">${t.prompt}</div></div>
-                  <div class="cf-ai-block"><div class="wb-turn-info">
-                    <${Ic} n="sparkle" c="s"/><button onClick=${()=>inspect(t,0)}>第 ${i+1} 轮 · ${t.busy?'执行中':t.stepLogs.length+' 个步骤'} <${Ic} n="flow-arrow" c="s"/></button>
-                    ${t.parent&&html`<button onClick=${()=>jump(t.parent)}>查看上游对话</button>`}
-                  </div>${result(t)}${followUp(t)}</div>
+                ${turns.map(t=>html`<div class="cf-turn" data-turn=${t.id} key=${t.id}>
+                  <div class="cf-user-row">
+                    ${t.parent&&html`<button type="button" class="wb-source" title="查看引用的对话" aria-label="查看引用的对话" onClick=${()=>jump(t.parent)}><${Ic} n="git-branch" c="s"/></button>`}
+                    <div class="cf-user">${t.prompt}</div>
+                  </div>
+                  <div class="cf-ai-block">
+                    ${(t.busy||t.stepLogs.length>0)&&html`<${UI.PiloProgress} turn=${t} paused=${!!s.hirePlan&&!!JP.Hire.data().since} open=${i=>inspect(t,i)}/>`}
+                    ${result(t)}${followUp(t)}
+                  </div>
                 </div>`)}
               </div></div>
               <div class="wb-dock">${composer}</div>
@@ -346,7 +361,8 @@
           </aside>`}
         </div>
       </div>
-      ${settings&&html`<${UI.WorkSettings} prefs=${prefs} onChange=${changePrefs} go=${go} onClose=${()=>showSettings(false)} />`}
+      `}
+      ${settings&&html`<${UI.WorkSettings} prefs=${prefs} onChange=${changePrefs} go=${go} onPilo=${()=>openHire()} onClose=${()=>showSettings(false)} />`}
       </div>
     </div>`;
   };

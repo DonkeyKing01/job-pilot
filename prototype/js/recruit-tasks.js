@@ -1,4 +1,4 @@
-/* 招聘工作台。读取当前业务数据，保留步骤快照，决定和对外发送都留在原业务页。 */
+/* 招聘工作台。保留执行时的对象范围，进度和操作权限始终从候选人记录读取。 */
 (function () {
   'use strict';
   const JP = window.JP, L = JP.L;
@@ -14,6 +14,24 @@
   const stage = c => L.candTurn(c).t;
   const notice = c => c.stage === 'out' ? c.out?.notice : c.pending;
   const pending = c => !notice(c)?.sent && !!notice(c)?.draft;
+  const waitingFor = (c, kind) => kind === 'notice'
+    ? pending(c) && L.candTurn(c).who === 'hr' && (c.stage === 'out' || c.sub === 'invite' || c.sub === 'notify')
+    : c.stage === 'screen';
+  // 创建任务时冻结 ID 列表。已转交、已发送的记录仍留在原会话中。
+  function ids(kind = 'screen', jobId) {
+    const rows = L.candsOf(jobId).filter(c => waitingFor(c, kind));
+    if (kind === 'notice') rows.sort((a,b) => Number(b.sub === 'invite') - Number(a.sub === 'invite'));
+    return rows.map(c => c.id);
+  }
+  function state(list, kind = 'screen') {
+    const all = [...new Set(list || [])].map(id => L.cand(id)).filter(Boolean);
+    const waiting = all.filter(c => waitingFor(c, kind));
+    const handed = all.filter(c => c.hist?.some(h => h.s === 'mgr'));
+    const sent = all.filter(c => !pending(c) && (c.stage === 'out'
+      ? c.out?.notice?.sent
+      : c.iv?.invite?.at || c.acts?.some(a => a.t.includes('通过通知'))));
+    return {all, waiting, handed, sent};
+  }
   const due = c => c.offer?.reply ? ' · ' + JP.fmt.dt(c.offer.reply) + ' 前答复' : '';
   const skill = k => JP.SK[k] || k;
   const keys = rows => rows.map(r => skill(r.req.key)).join('、');
@@ -335,5 +353,5 @@
     return finish(title,brief,summary,url,refs,items,!needsProof && !!xs.length && (by==='mgr')===mgr);
   }
 
-  JP.RecruitTasks = {groups,plan,describe};
+  JP.RecruitTasks = {groups,plan,describe,ids,state};
 })();

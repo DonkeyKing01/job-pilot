@@ -1,5 +1,72 @@
 /* 招聘端沿用 seeker.css 的基础组件。首页按工作队列与面试日程排版。 */
 @media screen {
+  /* Hire 会话、对比画布和候选人页共用。窄栏滚动时保留行列标题。 */
+  .hrq {
+    container-type:inline-size;
+    display:flex;flex-direction:column;gap:12px;width:100%;min-width:0;
+    margin-block:8px;color:var(--ink);font:400 14px/1.55 var(--ui);
+    white-space:normal;text-align:left;
+  }
+  .hrq-empty {padding:14px 0;color:var(--ink-3);font-size:14px}
+  .hrq .hrq-job,.hrq .hrq-compare {
+    min-width:0;overflow:hidden;background:var(--card);
+    border:1px solid var(--hair);border-radius:14px;
+  }
+  .hrq :is(.hrq-head,.hrq-line,.hrq-record,.hrq-actions,.hrq-name) {
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  }
+  .hrq .hrq-head {padding:14px 16px;background:var(--panel)}
+  .hrq .hrq-head > .grow,.hrq .hrq-person {flex:1 1 128px;min-width:0}
+  .hrq .hrq-head b {font-size:15px}
+  .hrq :is(.hrq-person,.hrq-head,.hrq-grid) small {
+    display:block;font-size:12px;font-weight:400;color:var(--ink-3);margin-top:2px;overflow-wrap:anywhere;
+  }
+  .hrq .hrq-line {border-top:1px solid var(--line);padding:12px 16px}
+  .hrq .hrq-person {color:var(--ink);text-align:left}
+  .wb .hrq .hrq-person.wb-line {display:block;padding:0;border:0;width:auto}
+  .hrq .hrq-person:hover b,.hrq .hrq-source:hover {color:var(--mint-ink);text-decoration:underline}
+  .hrq .hrq-current {box-shadow:inset 3px 0 0 var(--lemon)}
+  .hrq :is(.hrq-fit,.hrq-head>span,.hrq-status) {font-size:13px;font-variant-numeric:tabular-nums}
+  .hrq .hrq-fit,.hrq .hrq-head>span {color:var(--ink-2)}
+  .hrq .hrq-status {font-weight:550;color:var(--mint-ink)}
+  .hrq .hrq-record {padding:11px 16px;background:var(--mint-2);color:var(--mint-ink);font-size:13px}
+  .hrq .hrq-actions {gap:4px}
+  .hrq .hrq-compare {scroll-margin-top:40px}
+  .hrq .hrq-scroll {max-width:100%;overflow:auto;max-height:min(64vh,680px);overscroll-behavior-x:contain}
+  .hire-scroll:has(.hrq-compare) {container-type:size}
+  .hire-scroll .hrq-scroll {max-height:clamp(170px,calc(100cqh - 90px),650px)}
+  .hire-scroll .hrq-grid :is(th,td) {padding-block:9px}
+  .hrq .hrq-scroll:focus-visible {outline-offset:-3px}
+  .hrq .hrq-grid {
+    border-spacing:0;border-collapse:separate;width:100%;table-layout:fixed;
+    color:var(--ink);font-size:13px;line-height:1.55;
+  }
+  .hrq .hrq-grid :is(th,td) {
+    padding:12px;text-align:left;vertical-align:top;border-top:1px solid var(--line);
+    background:var(--card);overflow-wrap:anywhere;
+  }
+  .hrq .hrq-grid :is(th,td)+:is(th,td) {border-left:1px solid var(--line)}
+  .hrq .hrq-grid th {font-weight:600}
+  .hrq .hrq-grid thead th {position:sticky;top:0;z-index:2;background:#F5FAF7}
+  .hrq .hrq-grid th:first-child {position:sticky;left:0;width:112px;background:var(--panel);z-index:1}
+  .hrq .hrq-grid thead th:first-child {z-index:3;vertical-align:middle}
+  .hrq .hrq-grid tbody tr:hover td {background:#F8FBF7}
+  .hrq .hrq-grid p {margin-top:6px;font-size:13px;line-height:1.55}
+  .hrq .hrq-grid .hrq-name {justify-content:space-between;gap:6px}
+  .hrq .hrq-grid .chk {font-size:15px;font-weight:600;gap:6px}
+  .hrq .hrq-grid .ev {font-size:11.5px;height:21px;border-width:1px;padding-inline:6px}
+  .hrq .hrq-grid .lnk,.hrq .hrq-source {font-size:12px;color:var(--mint-ink);font-weight:500}
+  .hrq .hrq-source {display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:6px;text-align:left}
+  @container (max-width: 480px) {
+    .hrq :is(.hrq-head,.hrq-line,.hrq-record) {padding:10px 12px;gap:6px 10px}
+    .hrq .hrq-actions {margin-left:auto}
+    .hrq .hrq-fit {font-size:12px}
+    .hrq .hrq-grid :is(th,td) {padding:10px}
+    .hrq .hrq-grid th:first-child {width:92px}
+  }
+  @container (max-width: 370px) {
+    .hrq .hrq-line .hrq-fit {order:1;width:100%}
+  }
   .ent .wb .wb-reply {white-space:pre-line}
   .ent .wb-recruit-update {
     display:flex;align-items:center;justify-content:space-between;gap:12px;

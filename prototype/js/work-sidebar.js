@@ -27,13 +27,20 @@
     class=${cls('wbs-action', extra, active && 'is-on')} onClick=${on} aria-label=${label} title=${label}>
     <${Ic} n=${icon} c="m" /><span>${label}</span>
   </button>`;
-  UI.WorkSidebar = ({ collapsed, onToggle, current, choose, onLibrary, onSettings, onProfile }) => {
+  UI.WorkSidebar = ({ collapsed, onToggle, current, choose, onLibrary, onSettings, onProfile, hireOpen, openHire }) => {
     const store = JP.WorkLog;
     const [mode, setMode] = useState('recent'), [term, filter] = useState('');
     const search = useRef(), scroller = useRef();
     const archived = mode === 'archive', searching = mode !== 'recent';
     const active = store.current()?.id || current?.id || current;
-    const list = store.list().filter(s => !!s.archived === archived && match(s, term.trim().toLowerCase()));
+    const query=term.trim().toLowerCase();
+    const list = store.list().filter(s => !!s.archived === archived && match(s,query));
+    if(!archived&&!collapsed){
+      for(const {t,r} of JP.Hire.matches(query)){
+        list.push({id:t.id+'-'+r.i,title:r.name,updated:t.createdAt||t.start,task:t,child:r});
+      }
+      list.sort((a,b)=>b.updated-a.updated);
+    }
     const change = next => {
       if (collapsed) onToggle();
       setMode(next); filter('');
@@ -53,6 +60,16 @@
       }}
     ]);
     const row = s => {
+      if(s.child){
+        const t=s.task, r=s.child;
+        const selected=hireOpen&&t.id===JP.Hire.view().id&&r.i===JP.Hire.view().i;
+        return html`<div key=${s.id} class=${cls('wbs-row','wbs-child',selected&&'is-on')}>
+          <button type="button" class="wbs-session" title=${r.name+' · '+t.title+' · '+r.summary}
+            aria-current=${selected?'true':undefined} onClick=${()=>{filter('');setMode('recent');openHire(t.id,r.i);}}>
+            <span>${r.name}</span>
+          </button>
+        </div>`;
+      }
       const busy = s.turns.at(-1)?.busy;
       return html`<div key=${s.id} class=${cls('wbs-row',s.id===active && 'is-on')}>
         <button type="button" class="wbs-session" onClick=${()=>pick(s.id)}
@@ -68,22 +85,26 @@
     const group = (title,rows) => rows.length ? html`<section class="wbs-group"><h3>${title}</h3>${rows.map(row)}</section>` : null;
     return html`<aside class=${cls('wb-sidebar',collapsed && 'is-slim')} aria-label="工作台侧栏">
       <div class="wbs-top">
-        <${Action} icon="plus" label="新对话" on=${()=>pick(null)} extra="wbs-new" />
+        <${Action} icon="paper-plane-tilt" label="Pilo" extra="hire-entry" active=${hireOpen&&JP.Hire.view().i==null} on=${()=>{setMode('recent');filter('');openHire();}} />
         <${Action} icon="sidebar-simple" extra="wbs-toggle" label=${collapsed?'展开侧栏':'收起侧栏'} on=${onToggle} />
       </div>
-      <${Action} icon="magnifying-glass" label="历史对话" active=${mode==='history'}
-        on=${()=>change(!collapsed && mode==='history'?'recent':'history')} />
-      <${Action} icon="folders" label=${JP.me.side==='e'?'招聘资料':'全部成果'} on=${()=>onLibrary()} />
+      <${Action} icon="plus" label="新对话" on=${()=>pick(null)} extra="wbs-new" />
+      <${Action} icon="folders" label="资料" on=${()=>onLibrary()} />
+      ${!collapsed&&html`<div class="wbs-heading">
+        <h3>${archived?'归档对话':'最近'}</h3>
+        ${!searching&&html`<button type="button" aria-label="搜索会话" title="搜索会话" onClick=${()=>change('history')}>
+          <${Ic} n="magnifying-glass" c="m" /></button>`}
+      </div>`}
       ${!collapsed && searching && html`<div class="wbs-search">
         <input type="search" aria-label="搜索对话" placeholder="搜索标题或内容" value=${term} ref=${search}
           onInput=${e=>filter(e.target.value)} onKeyDown=${e=>{if(e.key==='Escape'&&!e.isComposing){e.preventDefault();e.stopPropagation();change('recent');}}} />
         <button type="button" aria-label="退出搜索" onClick=${()=>change('recent')}><${Ic} n="x" c="s" /></button>
       </div>`}
       <div class="wbs-scroll" ref=${scroller}>
-        ${!collapsed && (list.length ? archived ? group('归档对话',list) : html`
+        ${!collapsed && (list.length ? archived ? list.map(row) : html`
           ${group('置顶',list.filter(s=>s.pinned))}
-          ${group('最近',list.filter(s=>!s.pinned))}`
-          : html`<section class="wbs-group"><h3>${archived?'归档对话':'最近'}</h3>
+          ${list.some(s=>s.pinned)?group('其他对话',list.filter(s=>!s.pinned)):list.map(row)}`
+          : html`<section class="wbs-group">
             <p>${term.trim()?'没有匹配的对话':archived?'暂无归档对话':'暂无对话'}</p></section>`)}
       </div>
       <div class="wbs-foot">
