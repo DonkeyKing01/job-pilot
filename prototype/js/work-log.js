@@ -70,7 +70,12 @@
       }
     } catch {}
     for(const s of JP.historyExamples(role)){
-      if(!sessions.has(s.id))sessions.set(s.id,s);
+      const saved=sessions.get(s.id);
+      if(!saved)sessions.set(s.id,s);
+      else for(const sample of s.turns){
+        const old=saved.turns.find(x=>x.id===sample.id&&x.prompt===sample.prompt);
+        if(old&&old.reply===sample.reply)Object.assign(old,{planSummary:sample.planSummary,stepLogs:sample.stepLogs,ended:sample.ended});
+      }
     }
     try {current=sessionStorage.getItem(activeKey);} catch {}
     if(!sessions.has(current)||sessions.get(current).archived)current=null;

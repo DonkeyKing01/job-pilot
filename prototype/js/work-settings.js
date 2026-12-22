@@ -80,7 +80,7 @@
   const Icon=({name})=>html`<svg class="wset-glyph" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d=${glyphs[name]}/></svg>`;
 
   function exportConversations() {
-    const file={role:JP.me.id,exportedAt:new Date().toISOString(),pilo:JP.piloHistory(JP.me.id),sessions:JP.WorkLog.list(),tasks:JP.Hire.data().tasks};
+    const file={role:JP.me.id,exportedAt:new Date().toISOString(),sessions:JP.WorkLog.list(),tasks:JP.Hire.data().tasks};
     const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));
     const link=document.createElement('a');
     link.href=url;

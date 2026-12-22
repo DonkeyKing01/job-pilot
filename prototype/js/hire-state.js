@@ -45,6 +45,10 @@
     write(d=>{
       const now=Date.now();
       if(d.since){
+        for(const s of JP.WorkLog.list()){
+          const turn=s.turns.at(-1);
+          if(s.hirePlan&&turn?.busy)turn.pausedMs=(turn.pausedMs||0)+now-d.since;
+        }
         for(const t of d.tasks){t.createdAt??=t.start;t.start+=now-d.since;}
         delete d.since;
       }else d.since=now;
@@ -144,9 +148,10 @@
     function add(name,source,after,status,summary){
       const i=out.length, steps=flow[i];
       const end=after+steps.length*STEP;
-      out.push({i,name,source,after,end,status,summary,steps:steps.map((l,n)=>({...l,at:after+n*STEP}))});
+      out.push({i,name,source,after,end,initialEnd:end,status,summary,steps:steps.map((l,n)=>({...l,at:after+n*STEP}))});
     }
     function extend(i,at,steps){
+      out[i].resumed=at;
       out[i].steps.push(...steps.map((l,n)=>({...l,at:at+n*STEP,returnPhase:true})));
       out[i].end=at+steps.length*STEP;
     }

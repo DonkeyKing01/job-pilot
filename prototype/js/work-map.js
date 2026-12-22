@@ -100,7 +100,7 @@
     </div>`;
   };
   const TaskMenu=({items})=>html`<div class="wm-task-menu"><${JP.UI.MenuList} items=${items}/></div>`;
-  JP.UI.WorkMap = ({turns, current:message, onFocus, onPick, chosen, panel, showMap=true}) => {
+  JP.UI.WorkMap = ({turns, current:message, onFocus, onPick, chosen, panel, showMap=true, inlineTrace=true}) => {
     const [closed,hide] = useState(!showMap), [all,overview]=useState(false), [zoom,scale]=useState(1);
     const [pan,offset]=useState({x:0,y:0}), [size,measure]=useState({w:1100,h:200});
     const box=useRef(), drag=useRef();
@@ -108,7 +108,7 @@
     const tasks=turns.filter(t=>t.busy||t.stepLogs.length||t.status==='failed'||t.status==='stopped');
     const current=tasks.includes(message)?message:tasks.at(-1);
     const raw = current && all ? graph(turns,current):JP.idleMap;
-    const showTrace=current&&(current.busy||turns.length===1);
+    const showTrace=inlineTrace&&current&&(current.busy||turns.length===1);
     const pick=(t,i)=>{overview(false);onPick(t,i);};
     useLayoutEffect(()=>{hide(!showMap);},[showMap]);
     const chooseTask=e=>JP.menu(e,TaskMenu,{items:tasks.slice().reverse().map(t=>({

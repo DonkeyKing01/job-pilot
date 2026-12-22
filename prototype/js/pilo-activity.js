@@ -2,7 +2,7 @@
 (function(){
   const JP=window.JP, {html,UI,useState,cls}=JP, {Ic}=UI, H=JP.Hire;
   const plans={
-    car:['先找出正在准备的三份申请，保留各自的简历原稿。','先共用一次检索，再把项目材料按岗位拆开。三份改稿会回到原会话复核。',[
+    car:['保留三份简历原稿，只补入循迹小车项目。','共用一次材料检索，按岗位分别改写，最后一起核对附件。',[
       '查原稿和小车项目资料，整理三份申请可以共用的材料。',
       '把装配图和实物照交给机械设计会话，同步更新作品集。',
       '把支架建模和调试记录交给研发会话，比较两种写法。',
@@ -15,7 +15,7 @@
       '分别核对面试邀请和结果通知，发出前交给你确认。']]
   };
   function events(t,rows){
-    const [start,split,tasks]=plans[t.type];
+    const [start,split]=plans[t.type];
     const log=[];
     const note=(at,label,text,i)=>log.push({at,label,text,i});
     note(0,'Pilo',start);
@@ -23,49 +23,98 @@
     for(const r of rows){
       const {i,name,after,logs,summary,end}=r;
       if(r.upcoming)continue;
-      const assign=tasks[i]||'按'+logs[0].text.split('\n')[0]+'的要求挑选经历，核对简历和投递进度。';
-      note(after,'分派 · '+name,assign,i);
-      const initial=logs.filter(l=>!l.returnPhase);
-      if(initial[2])note(initial[2].at+500,name,initial[2].title+' · '+initial[2].brief,i);
+      const current=logs.at(-1);
+      const result=r.busy?current?.text:summary;
+      note(after,'分派 · '+name,assignment(t,r)+(result?'\n'+result:''),i);
       if(t.type==='car'&&i===0){
-        note(rows[1].after-300,'检索与复核','已找到三份原稿和小车项目记录，三个岗位可以并行准备。',0);
         if(t.choice){
           const review=logs.find(x=>x.returnPhase);
-          if(review)note(review.at+250,'Pilo','三份草稿已收齐，交回检索会话，逐岗比对改动和附件。',0);
-          note(end,'回传 · 检索与复核',summary,0);
+          if(review)note(review.at,'复核简历和附件',r.busy?current.text:logs.at(-1).text,0);
         }
-        continue;
       }
-      if(t.type==='car'&&i===2){
-        if(initial[4])note(initial[4].at+900,name,'简历只剩一条经历的位置。等你选择建模或调试，另外两个岗位继续处理。',i);
-        if(t.choice)note(t.decided,'你','突出'+t.choice+'经历。',i);
-        else continue;
+      if(t.type==='car'&&i===2&&t.choice){
+        note(t.decided,'确认简历重点','你选择了突出'+t.choice+'经历。\n'+H.carCopy[t.choice],i);
       }
-      note(end,'回传 · '+name,summary,i);
     }
     return log.filter(e=>e.at<=H.time(t)).sort((a,b)=>a.at-b.at);
   }
-  function Activity({entries,running,paused,open,label}){
-    const [all,set]=useState(null);
-    if(!entries.length)return null;
-    const live=running&&!paused&&all!==false;
-    const visible=all===true?entries:live?entries.slice(-2):[];
+  const duration=ms=>{
+    const sec=Math.max(0,Math.floor(ms/1000)), min=Math.floor(sec/60);
+    if(!sec)return '不到 1 秒';
+    return [min?min+' 分钟':'',sec%60?sec%60+' 秒':''].filter(Boolean).join(' ');
+  };
+  const assignment=(t,r)=>plans[t.type][2][r.i]||'对照'+r.name+'的职位要求挑选经历，核对简历版本和投递进度。';
+  // 日志以各会话开始为原点，主任务只计一次并行时间，等人选择的空档单独扣除。
+  function elapsed(t,rows,r){
+    const end=Math.max(...(r?[r]:rows).map(x=>x.end));
+    const ms=Math.min(H.time(t),end);
+    const start=r?.after||0;
+    const gap=t.choice&&(!r||r.i===0||r.i===2)
+      ?Math.max(0,Math.min(ms,r?.resumed||t.decided)-(r?.initialEnd||Math.max(...rows.map(x=>x.initialEnd)))):0;
+    return Math.max(0,ms-start-gap);
+  }
+  function Activity({ms,busy,paused,stage,plan,items,focus,open}){
+    const [expanded,set]=useState(false),[selected,choose]=useState(-1),target=JP.useRef();
+    JP.useLayoutEffect(()=>{if(focus){set(true);choose(focus-1);}},[focus]);
+    JP.useLayoutEffect(()=>{
+      if(expanded&&selected>=0)target.current?.scrollIntoView({block:'nearest'});
+    },[expanded,selected,focus]);
+    if(!items.length&&!plan&&!busy)return null;
+    const live=busy&&!paused;
     return html`<section class="pilo-activity">
-      <button class="pilo-expand" type="button" aria-expanded=${all===true} onClick=${()=>set(all===true?false:true)}>
-        <${Ic} n=${running&&!paused?'circle-notch':'git-branch'} c=${running&&!paused?'s spin':'s'}/>
-        ${all===true?'收起记录':paused&&running?'已暂停':label} <span>${entries.length} 条</span>
-        <${Ic} n=${all===true?'caret-down':'caret-right'} c="s"/>
+      <button class="pilo-expand" type="button" aria-expanded=${expanded} onClick=${()=>set(!expanded)}>
+        ${live&&html`<${Ic} n="circle-notch" c="s spin"/>`}
+        ${busy?html`<span>${paused?'已暂停':stage||'正在理解目标'}</span>`:null}
+        <span>${busy?'· ':''}用时 ${duration(ms)}</span><${Ic} n=${expanded?'caret-down':'caret-right'} c="s"/>
       </button>
-      ${visible.length>0&&html`<ol>${visible.map(e=>html`<li key=${e.at} class=${cls(live&&e===entries.at(-1)&&'current')}>
-        ${e.i!=null?html`<button type="button" onClick=${()=>open(e.i)}>${e.label}<${Ic} n="caret-right" c="s"/></button>`:html`<b>${e.label}</b>`}
-        <span>${e.text}</span>
-      </li>`)}</ol>`}
+      ${expanded&&html`<div class="pa-body">
+        ${plan&&html`<div class="pa-plan"><${Ic} n="sparkle" c="s"/><div><b>执行思路</b><p>${plan}</p></div></div>`}
+        ${items.map((item,i)=>{
+          const picked=selected===i;
+          return html`<div key=${i} ref=${picked?target:null} class=${cls('pa-call',picked&&'is-open')}>
+            <button class="pa-tool" type="button" aria-expanded=${picked} onClick=${()=>choose(picked?-1:i)}>
+              <${Ic} n=${item.active&&live?'circle-notch':item.icon||JP.stepInfo(item.k)[1]} c=${item.active&&live?'s spin':'s'}/>
+              <span>${item.title}</span>
+              ${item.brief&&item.brief!==item.title&&item.brief!==item.text&&html`<small>${item.brief}</small>`}
+              <${Ic} n=${picked?'caret-down':'caret-right'} c="s"/>
+            </button>
+            ${picked&&html`<div class="pa-output">
+              ${item.text&&html`<p>${item.text}</p>`}
+              ${open&&item.index!=null&&html`<button class="hire-toggle" onClick=${()=>open(item.index)}>${item.link||'查看详情'}<${Ic} n="arrow-up-right" c="s"/></button>`}
+            </div>`}
+          </div>`;
+        })}
+      </div>`}
     </section>`;
   }
-  UI.PiloDispatch=({t,rows})=>html`<${Activity} entries=${events(t,rows)} running=${rows.some(r=>r.busy)}
-    paused=${!!H.data().since} label="调度记录" open=${i=>H.open(t.id,i)}/>`;
+  UI.PiloDispatch=({t,rows})=>{
+    const entries=events(t,rows);
+    const items=entries.slice(2).map(({label,text,i})=>({
+      title:label,icon:label.startsWith('分派')?'git-branch':'file-text',brief:label.startsWith('分派')?rows[i].status:'',
+      index:i,text,link:'打开子会话'
+    }));
+    const busy=rows.some(r=>r.busy);
+    const running=rows.filter(r=>r.busy&&!r.upcoming);
+    const stage=running.length>1?'正在并行处理子会话':running[0]?.logs.at(-1)?.title||'正在规划任务';
+    return html`<${Activity} ms=${elapsed(t,rows)} busy=${busy} paused=${!!H.data().since} stage=${stage}
+      plan=${entries.slice(0,2).map(x=>x.text).join('')} items=${items} open=${i=>H.open(t.id,i)}/>`;
+  };
+  UI.PiloChild=({t,rows,r,step})=>html`<${Activity} ms=${elapsed(t,rows,r)} busy=${r.busy}
+    paused=${!!H.data().since} stage=${r.logs.at(-1)?.title||r.status} focus=${step}
+    plan=${assignment(t,r)} items=${r.logs}/>`;
   UI.PiloProgress=({turn,open,paused})=>{
-    const entries=turn.stepLogs.map((n,i)=>({i:i+1,at:n.at,label:n.title,text:n.text||n.brief}));
-    return html`<${Activity} key=${turn.id} entries=${entries} running=${turn.busy} open=${open} label="执行记录" paused=${paused}/>`;
+    const [,tick]=JP.useState(0);
+    JP.useEffect(()=>{
+      if(!turn.busy||paused)return;
+      const timer=setInterval(()=>tick(x=>x+1),1000);
+      return ()=>clearInterval(timer);
+    },[turn.busy,paused]);
+    const logs=turn.stepLogs;
+    const end=turn.busy?(paused&&H.data().since||Date.now()):turn.ended||logs.at(-1)?.at;
+    const ms=Math.max(0,(end-turn.at-(turn.pausedMs||0))||0);
+    const items=logs.map((n,i)=>({...n,index:i+1}));
+    const plan=turn.planSummary||(!turn.linkLabel&&logs.length>1?'先'+logs[0].title+'，再'+logs[1].title+'。':'');
+    return html`<${Activity} key=${turn.id} ms=${ms} busy=${turn.busy} paused=${paused} stage=${JP.WorkLog.partial(turn)?'正在整理回复':logs.at(-1)?.title}
+      items=${items} plan=${plan} open=${open}/>`;
   };
 })();

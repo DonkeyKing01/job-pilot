@@ -31,11 +31,11 @@
       if(H.reviewDone(t))return (t.approved?'已保存机械设计和机器人研发两套定稿。':'3 份简历已更新，2 套材料齐备。')+'硬件结构岗还缺可公开的 CAD 图纸。';
       if(!rows[2].busy&&!t.choice)return rows[3].busy?'机器人研发岗需要你选一个重点。其他两个岗位继续准备。':'机器人研发岗等你选择简历重点。机械设计岗材料齐备，硬件结构岗待补图。';
       if(t.choice)return rows[2].busy?'按你的选择突出'+t.choice+'，正在更新机器人研发岗的简历。':'三份改稿都已收回，我来核对简历和附件。';
-      return rows[0].busy?'我先查原简历和小车项目资料，再分别更新三个岗位。':'三个岗位正在分别准备。点开任意会话，都能看到正在改哪一段。';
+      return rows[0].busy?'我先查原简历和小车项目资料，再分别更新三个岗位。':'装配图和实物照用于机械设计岗，研发岗会比较建模与调试两种写法，结构岗还要核对图纸要求。';
     }
     if(t.type==='jobs')return rows[0].busy?'正在匹配后端校招岗位和已有经历。':rows.some(r=>r.busy)?'已选定 '+t.jobs.length+' 个岗位，正在逐岗对照项目经历和当前简历版本。':
       t.jobs.filter(JP.HireJobs.sent).length+' / '+t.jobs.length+' 个岗位已投递。'+(t.jobs.every(JP.HireJobs.sent)?'每份定稿均可查看。':'逐岗核对简历与附件后确认投递。');
-    if(rows.some(r=>r.busy))return rows[2].upcoming?'我来核对支付后端的新申请，同时准备职位草稿和待发通知。':'三个会话已分别接手初筛、职位草稿和候选人通知。';
+    if(rows.some(r=>r.busy))return rows[2].upcoming?'我先核对支付后端的新申请，同时整理职位草稿和待发通知。':'初筛会优先看候选人的项目原文。转交名单、发送通知前，我会请你确认。';
     if(rows[0].status==='待筛选')return '建议先看支付后端的候选人。选好人选后，可以直接转交给陈屹复筛。';
     if(rows[1].status==='待核对')return '初筛已完成。接下来请核对职位草稿里的任职要求。';
     return rows[2].status==='待发送'?'还有通知等你核对。确认收件人和内容后就可以发送。':'初筛、职位草稿和通知都处理完了。';
@@ -104,20 +104,12 @@
   function Detail({t,rows,r,step}){
     const [compare,setCompare]=useState(null);
     const [all,showAll]=useState(false);
-    const [expanded,expand]=useState(false);
-    const item=useRef();
-    useLayoutEffect(()=>{if(step)expand(true);},[step]);
-    useLayoutEffect(()=>{item.current?.scrollIntoView({block:'nearest'});},[step,expanded]);
     const compact=!r.busy;
     return html`<div class="hire-detail">
-      <div class="hire-line"><span class="hire-kicker">${r.source}</span>
-        ${compact&&html`<button class="hire-toggle" aria-expanded=${expanded} onClick=${()=>expand(!expanded)}>${expanded?'收起记录':'执行记录'} <${Ic} n=${expanded?'caret-down':'caret-right'} c="s"/></button>`}
-        <span class="sp"></span><${Status} r=${r}/></div>
-      ${(!compact||expanded)&&html`<ol class="hire-trace">${r.logs.map((l,i)=>html`<li key=${i} class=${cls(step===i+1&&'chosen',l.active&&'running')} ref=${step===i+1?item:null}>
-        <${Ic} n=${l.active?'circle-notch':'check-circle'} c=${l.active?'m spin':'m'}/>
-        <section><b>${l.title}</b><p>${l.text}</p></section></li>`)}
-        ${!r.logs.length&&html`<p>${r.status==='待分派'?'Pilo 正在准备任务和相关资料。':'上游检索完成后，自动接收对应材料。'}</p>`}</ol>`}
-      ${compact&&!expanded&&t.type==='car'&&r.i>0&&r.i!==2&&html`<div class="hire-copy">${r.logs.find(l=>l.k==='resume').text}<p>${r.logs.at(-1).text}</p></div>`}
+      <div class="hire-origin"><${Ic} n="git-branch" c="s"/>Pilo 分派<span>${r.source}</span><span class="sp"></span><${Status} r=${r}/></div>
+      <${UI.PiloChild} t=${t} rows=${rows} r=${r} step=${step}/>
+      ${r.busy&&r.logs.length>0&&html`<p class="pa-live">${r.logs.at(-1).text}</p>`}
+      ${compact&&t.type==='car'&&r.i>0&&r.i!==2&&html`<div class="hire-copy">${r.logs.find(l=>l.k==='resume').text}<p>${r.logs.at(-1).text}</p></div>`}
       ${!r.busy&&t.type==='car'&&html`
         ${r.i===2&&html`<${Robot} t=${t}/>`}
         ${r.i===0&&(H.reviewDone(t)?html`<${Review} t=${t}/>`:html`<p>${r.summary}</p>
@@ -131,23 +123,54 @@
         <${UI.HireRecruit} ids=${r.i===2?t.notice:all?t.groups:t.screen} kind=${r.i===2?'notice':'screen'} onCompare=${setCompare}/>`)}
     </div>`;
   }
+  const cardTitles={car:'实习简历与附件',jobs:'岗位简历与投递进度',hr:'校招初筛与通知'};
   function Overview({t,rows}){
-    const next=rows.find(r=>tone(r)==='pending'&&r.status!=='待补图');
+    const [unfold,toggle]=useState(null);
+    const running=rows.some(r=>r.busy);
     const done=t.type==='car'&&H.reviewDone(t);
+    const next=rows.find(r=>tone(r)==='pending'&&r.status!=='待补图');
+    const dispatched=rows.filter(r=>!r.upcoming);
+    const expanded=unfold??running;
+    const target=done?0:next?.i??0;
+    const action=done?(t.approved?'查看定稿':'核对材料'):t.type==='car'?'选择简历重点':
+      t.type==='jobs'?(next?'核对投递':'查看投递'):(['查看名单','核对草稿','核对通知'][target]);
+    const icon=t.type==='hr'?'users-three':t.type==='jobs'?'briefcase':'file-text';
     return html`<div class="hire-overview">
       <div class="hire-ask">${t.prompt}</div>
-      <div class="hire-answer"><${Mark}/><div class="grow"><p>${summary(t,rows)}</p>
+      <div class="hire-answer"><${Mark}/><div class="grow">
         <${UI.PiloDispatch} t=${t} rows=${rows}/>
+        <p>${summary(t,rows)}</p>
+        ${t.type==='hr'&&JP.RecruitTasks.state(t.groups||t.screen).handed.map(c=>html`<p class="hire-handoff">${c.name} 已转交 · 复筛负责人 ${JP.L.who(JP.L.job(c.jobId).mgr)}</p>`)}
+        ${dispatched.length>0&&html`<section class="pa-file">
+          <div class="pa-file-head">
+            <span class="pa-folder"><${Ic} n=${icon} c="m"/></span>
+            <button type="button" class="pa-children" aria-expanded=${expanded} onClick=${()=>toggle(!expanded)}>
+              <b>${cardTitles[t.type]}</b>
+              <span>${expanded?'收起子会话':'查看子会话'} <${Ic} n=${expanded?'caret-down':'caret-right'} c="s"/></span>
+            </button>
+            ${(!running||next&&t.type==='car')&&html`<button type="button" class="pa-open" onClick=${()=>H.open(t.id,target)}>${action}</button>`}
+          </div>
+          ${expanded&&html`<div class="hire-queue">${dispatched.map(r=>html`<button key=${r.i} onClick=${()=>H.open(t.id,r.i)}>
+            <${Ic} n=${r.busy&&!H.data().since?'circle-notch':'git-branch'} c=${r.busy&&!H.data().since?'s spin':'s'}/>
+            <b>${r.name}</b><span class="hire-summary">${r.summary}</span><${Status} r=${r}/><${Ic} n="caret-right" c="s"/>
+          </button>`)}</div>`}
+        </section>`}
       </div></div>
-      <div class="hire-line"><h3>${t.title}</h3>
-        ${done?html`<${Btn} s="s" k="p" on=${()=>H.open(t.id,0)}>${t.approved?'查看定稿':'核对材料'}<//>`:
-        next&&html`<${Btn} s="s" k="p" on=${()=>H.open(t.id,next.i)}>${t.type==='car'?'选择简历重点':t.type==='jobs'?'核对投递':'继续处理'}<//>`}
-      </div>
-      <div class="hire-queue">${rows.map(r=>html`<button key=${r.i} onClick=${()=>H.open(t.id,r.i)}>
-        <span class="hire-number">${num(r.i)}</span><b>${r.name}</b><span class="hire-summary">${r.summary}</span>
-        <${Status} r=${r}/><${Ic} n="caret-right" c="s"/></button>`)}</div>
-      ${t.type==='hr'&&JP.RecruitTasks.state(t.groups||t.screen).handed.map(c=>html`<p class="hire-handoff">${c.name} 已转交 · 复筛负责人 ${JP.L.who(JP.L.job(c.jobId).mgr)}</p>`)}
-      ${t.type==='jobs'&&!rows.some(r=>r.busy)&&html`<button class="lnk" onClick=${()=>H.open(t.id,0)}>管理五份简历与投递记录</button>`}
+    </div>`;
+  }
+  function Single({a,openSession}){
+    const last=a.s.turns.at(-1);
+    return html`<div class="hire-overview">
+      <div class="hire-ask">${a.prompt}</div>
+      <div class="hire-answer"><${Mark}/><div class="grow">
+        <${UI.PiloProgress} turn=${last} paused=${!!H.data().since} open=${i=>openSession(a.id,last,i)}/>
+        <p>${a.desc}</p>
+        <button type="button" class="pa-file pa-file-head" onClick=${()=>openSession(a.id)}>
+          <span class="pa-folder"><${Ic} n="git-branch" c="m"/></span>
+          <span class="pa-children"><b>${a.title}</b><span>${last.busy?(H.data().since?'已暂停':'执行中'):last.waiting?'待确认':last.status==='completed'?'已完成':'已中断'}</span></span>
+          <span class="pa-open">打开会话</span>
+        </button>
+      </div></div>
     </div>`;
   }
   const shouldTick=t=>H.sessions(t).some(r=>r.busy);
@@ -233,20 +256,6 @@
       </div></footer>
     </section>`;
   };
-  function Earlier({openSession}){
-    const examples=JP.WorkLog.list();
-    return JP.piloHistory(JP.me.id).map(([prompt,reply,slug],i)=>{
-      const linked=slug&&examples.find(s=>s.id==='sample-'+JP.me.id+'-'+slug&&!s.archived);
-      return html`<article key=${i} class="hire-message hire-earlier">
-        <div class="hire-ask">${prompt}</div>
-        <div class="hire-answer"><${Mark}/><div><p>${reply}</p>
-          ${linked&&html`<button class="hire-toggle" onClick=${()=>openSession(linked.id)}>
-            <${Ic} n="git-branch" c="s"/>${linked.title}<${Ic} n="caret-right" c="s"/>
-          </button>`}
-        </div></div>
-      </article>`;
-    });
-  }
   UI.HireDesk=({prefs,Composer,box,upload,openSession})=>{
     const history=recent(), active=history.find(a=>a.id===H.view().id)||history[0];
     const t=active?.t, rows=t?H.sessions(t):[],r=rows[H.view().i];
@@ -265,7 +274,7 @@
     useLayoutEffect(()=>{
       const el=scroll.current;
       if(!el||!following.current)return;
-      if((r?.busy&&!step)||(active?.s&&active===history[0]))el.scrollTop=el.scrollHeight;
+      if(active?.s&&active===history[0])el.scrollTop=el.scrollHeight;
       else if(r&&!r.busy&&!step)el.scrollTop=0;
     },[key,turn?.stepLogs.length,turn?.busy,active?.s&&active.desc]);
     const pick=(turn,i)=>{
@@ -287,7 +296,7 @@
     const compose=home=>html`<${Composer} hire home=${home} box=${box} send=${H.start} busy=${!!H.data().since} stop=${H.pause}
       session=${{id:'pilo-main'}} showExamples=${prefs.showExamples!==false} enterSend=${prefs.enterSend} upload=${upload}/>`;
     return html`<div class="wf-canvas wb-layout hire-desk">
-      <${UI.WorkMap} turns=${turn?[turn]:[]} current=${turn} onPick=${pick} chosen=${step?key+'-'+step:''} showMap=${prefs.showMap}/>
+      <${UI.WorkMap} turns=${turn?[turn]:[]} current=${turn} onPick=${pick} chosen=${step?key+'-'+step:''} showMap=${prefs.showMap} inlineTrace=${false}/>
       <section class="wf-pane hire-main">
         <header class="wb-chat-head">
           ${r?html`<button class="hire-return" onClick=${()=>H.open(t.id)}><${Ic} n="arrow-left" c="s"/>回到 Pilo</button><span class="hire-slash">/</span>
@@ -302,20 +311,16 @@
           following.current=el.scrollHeight-el.scrollTop-el.clientHeight<42;
         }}>
           ${H.data().since&&html`<div class="hire-paused">托管已暂停 <button class="lnk" onClick=${H.pause}>恢复运行</button></div>`}
-          ${!r&&html`<${Earlier} openSession=${openSession}/>`}
-          ${r?html`<${Detail} key=${key} t=${t} rows=${rows} r=${r} step=${step}/>`:
+          ${!active?html`<div class="pa-landing">
+            <h1>${JP.me.side==='s'?'今天想推进哪件事？':'今天先处理哪项招聘任务？'}</h1>
+            ${compose(true)}
+          </div>`:r?html`<${Detail} key=${key} t=${t} rows=${rows} r=${r} step=${step}/>`:
             history.slice().reverse().map(a=>html`<article class="hire-message" key=${a.id} ref=${a===active?anchor:null}>
-              ${a===active&&a.t?html`<${Overview} t=${a.t} rows=${rows}/>`:html`
-                <div class="hire-ask">${a.prompt}</div>
-                <div class="hire-answer"><${Mark}/><div class="grow"><p>${a.desc}</p>
-                  ${a.s&&a===active&&html`<${UI.PiloProgress} turn=${turn} paused=${!!H.data().since} open=${i=>openSession(a.id,turn,i)}/>`}
-                  <button class="hire-toggle" type="button" onClick=${()=>a.s?openSession(a.id):H.open(a.id)}>
-                    ${a.s?'打开会话':'查看任务进度'}<${Ic} n="caret-right" c="s"/>
-                  </button>
-                </div></div>`}
+              ${a.t?html`<${Overview} t=${a.t} rows=${a===active?rows:H.sessions(a.t)}/>`:
+                html`<${Single} a=${a} openSession=${openSession}/>`}
             </article>`)}
         </div>
-        ${!r&&html`<div class="wb-dock">${compose(!active)}</div>`}
+        ${active&&!r&&html`<div class="wb-dock">${compose(false)}</div>`}
       </section>
     </div>`;
   };

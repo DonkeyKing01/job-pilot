@@ -272,7 +272,7 @@
       if(t.busy) {
         const partial=store.partial(t);
         if(partial)return html`<p class="wb-reply wb-writing">${partial}</p>`;
-        return html`<p class="wb-working" role="status"><${Ic} n="circle-notch" c="m spin"/>${t.stepLogs.at(-1)?.title||'正在理解目标'}</p>`;
+        return null;
       }
       const r=t.refs?.[0];
       const resume=t.refs?.find(r=>r.kind==='resume');
@@ -293,7 +293,11 @@
             onPulse=${()=>refresh(x=>x+1)} />`}
         ${t.widget!=='goal'&&html`<div class="wb-result-actions">
           ${t.form&&html`<${Btn} k="p" s="s" on=${()=>select(t.form,t.id)}>编辑草稿<//>`}
-          ${t.url&&(!employer||!t.items?.some(item=>item.url===t.url))&&html`<${Btn} k="p" s="s" on=${()=>go(t.url)}>${'查看'+(t.linkLabel||t.title)}<//>`}
+          ${t.url&&t.linkLabel?html`<button type="button" class="pa-file pa-file-head" aria-label=${'查看'+t.linkLabel} onClick=${()=>go(t.url)}>
+            <span class="pa-folder"><${Ic} n=${employer?'users-three':'file-text'} c="m"/></span>
+            <span class="pa-children"><b>${t.linkLabel}</b><span>标准视图</span></span>
+            <span class="pa-open">打开</span>
+          </button>`:t.url&&(!employer||!t.items?.some(item=>item.url===t.url))&&html`<${Btn} k="p" s="s" on=${()=>go(t.url)}>${'查看'+t.title}<//>`}
           ${t.status==='failed'||t.status==='stopped'?html`<${Btn} s="s" on=${()=>send(t.prompt,t.hint,t.selected,t.parent)}>重新执行<//>`:null}
           ${r&&!employer&&html`<${Btn} s="s" on=${()=>select(r,t.id)}>${({exp:'编辑经历',resume:'查看简历',app:'查看投递',intro:'编辑自我介绍',batch:'编辑分组',profile:'编辑意向',task:'查看任务',mock:'查看练习'})[r.kind]||'查看详情'}<//>`}
           ${t.category&&html`<${Btn} s="s" on=${()=>lib(t.category)}>查看全部<//>`}
@@ -341,7 +345,7 @@
                     <div class="cf-user">${t.prompt}</div>
                   </div>
                   <div class="cf-ai-block">
-                    ${!t.linkLabel&&t.stepLogs.length>0&&html`<${UI.PiloProgress} turn=${t} paused=${!!s.hirePlan&&!!JP.Hire.data().since} open=${i=>inspect(t,i)}/>`}
+                    ${(t.busy||t.stepLogs.length>0)&&html`<${UI.PiloProgress} turn=${t} paused=${!!s.hirePlan&&!!JP.Hire.data().since} open=${i=>inspect(t,i)}/>`}
                     ${result(t)}${followUp(t)}
                   </div>
                 </div>`)}
