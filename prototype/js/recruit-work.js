@@ -1,4 +1,4 @@
-/* 招聘资料直接取自职位、候选人和面试数据。对话里的步骤保留执行时的摘要。 */
+/* 资料直接取自职位、候选人和面试数据。对话里的步骤保留执行时的摘要。 */
 (function () {
   'use strict';
   const JP=window.JP, {html,UI,L,useState}=JP, {Ic,Btn}=UI;
@@ -207,7 +207,7 @@
     }
     const changed=refresh&&turn.refs.some(r=>r.sig!==JP.RecruitTasks.describe(r)?.sig);
     return html`<div class="wb-recruit-list">
-      ${changed&&html`<div class="wb-recruit-update"><span>招聘资料已更新，以下为上次查询结果。</span>
+      ${changed&&html`<div class="wb-recruit-update"><span>资料已更新，以下为上次查询结果。</span>
         <button type="button" class="lnk" onClick=${refresh}>重新查询</button>
       </div>`}
       ${(expanded?items:items.slice(0,3)).map(x=>html`<button type="button" class="wb-line" onClick=${()=>go(x.url)}>

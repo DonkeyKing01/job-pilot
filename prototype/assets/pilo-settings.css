@@ -1,0 +1,36 @@
+/* 继承工作台设置的标题、分隔线、开关与文字色。 */
+.pilo-settings .wset-subhead:first-child {margin-top:0}
+.pilo-settings .wset-row {padding-block:15px;gap:12px;flex-wrap:wrap}
+.pilo-settings .wset-copy {min-width:min(185px,100%)}
+.pilo-settings .pilo-setting-actions {
+  display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;
+  font-size:13px;line-height:1.5;
+}
+.pilo-settings .pilo-setting-note {font-size:13px;color:var(--ink-3)}
+.pilo-settings .pilo-instructions + .pilo-setting-actions {margin:9px 0 0}
+.pilo-settings .pilo-instructions + .pilo-setting-actions span {margin-right:auto}
+.pilo-settings .pilo-setting-actions button {
+  padding:6px 11px;min-height:32px;font:inherit;font-weight:500;
+  border-radius:9px;color:var(--ink-2);white-space:nowrap;
+}
+.pilo-settings .pilo-setting-actions button:hover {background:var(--panel)}
+.pilo-settings .pilo-setting-actions .pilo-save {background:var(--ink);color:var(--card);padding-inline:16px}
+.pilo-settings .pilo-save:hover:not(:disabled) {background:var(--mint-ink)}
+.pilo-settings .pilo-save:disabled {background:var(--line);color:var(--ink-3);cursor:default}
+.pilo-settings .pilo-setting-actions .pilo-delete {margin-right:auto;color:var(--coral-ink);padding-left:0}
+.pilo-settings select,.pilo-settings .pilo-instructions {
+  padding:8px 11px;font:inherit;line-height:1.5;color:var(--ink);background:var(--card);
+  border:1px solid var(--hair);border-radius:10px;min-width:0;max-width:100%;
+}
+.pilo-settings select {cursor:pointer}
+.pilo-settings select:disabled {opacity:1;background:var(--panel);cursor:default}
+.pilo-settings .pilo-instructions {display:block;width:100%;resize:vertical;margin-top:10px;min-height:88px}
+.pilo-settings :is(textarea,select,button):focus-visible {outline:2px solid var(--mint-ink);outline-offset:2px}
+.pilo-rule-form {padding:12px 0 18px;border-bottom:1px solid var(--line)}
+.pilo-rule-form label {display:block;margin-bottom:10px;font-size:14px;font-weight:500}
+.pilo-rule-form select {display:block;width:100%;margin-top:6px;font-weight:400}
+.pilo-rule-form .pilo-setting-actions {margin-top:14px}
+@media(max-width:500px) {
+  .pilo-settings .wset-row .pilo-setting-actions {margin-left:auto}
+  .pilo-settings .pilo-setting-note {font-size:12.5px}
+}

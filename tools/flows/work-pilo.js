@@ -1,0 +1,63 @@
+// node tools/test.mjs --script=tools/flows/work-pilo.js
+// 使用演示任务的时钟跳过等待。暂停期间记录和用户确认必须保持不变。
+const steps=[], H=JP.Hire;
+const check=(v,label)=>{if(!v||T.err())throw Error(label+' '+(T.err()||''));steps.push(label);};
+const click=async sel=>{
+  const el=T.q(sel);
+  if(!el)throw Error('找不到 '+sel);
+  el.click();
+  await T.sleep(180);
+};
+const start=async type=>{
+  const choice=H.examples().find(ex=>ex[0]===type);
+  H.start(choice[2]);
+  await T.sleep(180);
+  return H.active();
+};
+async function advance(t,ms){
+  H.patch(t,{start:Date.now()-ms});
+  await T.sleep(160);
+}
+try{
+  JP.setView('agent');
+  for(const id of ['mgr','hr','seeker']){
+    await T.as(id,id==='seeker'?'/s/home':'/e/home');
+    H.open();
+    await T.sleep(180);
+    check(T.qa('.hire-earlier').length===4&&T.qa('.hire-example').length===6,id+' 主对话含四组问答和六个示例');
+    await click('.hire-earlier .hire-toggle');
+    check(JP.WorkLog.current()?.id.startsWith('sample-'+id+'-'),id+' 打开本身份的历史会话');
+    await T.click('回到 Pilo',T.q('.wb-chat-head'));
+    if(id==='hr'){
+      const t=await start('hr');
+      await advance(t,21000);
+      check(H.sessions(t).map(x=>x.logs.length).join(',')==='8,7,7','初筛、职位草稿和通知分别保留过程');
+    }
+  }
+  const task=await start('car');
+  check(T.qa('.wbs-child').length===0,'分派前保留原会话列表');
+  await advance(task,5000);
+  check(T.qa('.wbs-child').length===1,'先检索共用材料');
+  H.pause();
+  const clock=H.time(task);
+  await T.sleep(380);
+  check(H.time(task)===clock,'暂停时进度不变');
+  H.pause();
+  await advance(task,12500);
+  check(T.qa('.wbs-child').length===4&&H.sessions(task).slice(1).every(x=>x.busy),'三个岗位并行处理');
+  await advance(task,23500);
+  check(H.sessions(task)[2].status==='待你选择'&&!H.reviewDone(task),'等待用户选择简历重点');
+  await click('.hire-queue button:nth-child(3)');
+  await T.click('突出调试',T.q('.hire-decision'));
+  await advance(task,34000);
+  await click('.hire-return');
+  await click('.pilo-expand');
+  check(T.q('.pilo-activity').textContent.includes('突出调试经历')&&H.reviewDone(task),'主对话保存用户选择和复核结果');
+  await T.click('核对材料',T.q('.hire-overview'));
+  check(T.q('.hire-review').textContent.includes('红外传感器'),'核对分岗简历预览');
+  const jobs=await start('jobs');
+  await advance(jobs,25000);
+  check(H.sessions(jobs).map(x=>x.logs.length).join(',')==='5,6,6,6,6,6','主投及四个同类岗位各自保存履历核对步骤');
+  check(T.qa('.hire-earlier').length===4,'新任务追加到主对话，历史只显示一次');
+  return {ok:true,steps};
+}catch(e){return {ok:false,error:e.message,steps,context:document.body.innerText.slice(-280)};}

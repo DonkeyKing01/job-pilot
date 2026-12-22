@@ -14,15 +14,15 @@ const click = async selector => {
   await T.sleep(230);
 };
 const library = async kind => {
-  await T.click('求职资料');
+  await T.click('资料');
   await click('.wb-kinds [data-kind="' + kind + '"]');
 };
 const editor = () => T.q('.wb-panel .work-editor');
 const nameField = name => editor().querySelector('[name="' + name + '"]');
 const save = () => T.click('保存', editor());
 const traditional = async path => {
-  await T.click('在传统视图打开', T.q('.wb-editor-footer'));
-  check(JP.view === 'classic' && JP.route.path === path, '打开对应的传统页面 ' + path);
+  await T.click('在标准视图打开', T.q('.wb-editor-footer'));
+  check(JP.view === 'classic' && JP.route.path === path, '打开对应的标准页面 ' + path);
 };
 const reopen = async (kind, id, text) => {
   await click('.seeker-mode');
@@ -48,7 +48,7 @@ try {
   A.expSet(eid, { name: '无障碍课程项目' });
   A.claimEdit(exp.claims[0].id, '组织了三轮可用性测试。');
   await reopen('exp', eid, '无障碍课程项目');
-  check(nameField('name').value === '无障碍课程项目' && nameField('description').value === '组织了三轮可用性测试。', '工作台读到传统页更新的经历');
+  check(nameField('name').value === '无障碍课程项目' && nameField('description').value === '组织了三轮可用性测试。', '工作台读到标准页更新的经历');
   await T.type(nameField('role'), '本地编辑');
   A.expSet(eid, { role: '另一窗口的编辑' });
   await T.sleep(120);
@@ -70,7 +70,7 @@ try {
   check(T.has('维护校内课程平台。'), '传统简历显示工作台保存的描述');
   A.rBullet(rid, bullet.id, '维护课程平台并补充测试用例。');
   await reopen('resume', rid, '第 ' + resume.n + ' 版');
-  check(nameField('description').value === '维护课程平台并补充测试用例。', '工作台读到传统页更新的简历');
+  check(nameField('description').value === '维护课程平台并补充测试用例。', '工作台读到标准页更新的简历');
 
   await library('app');
   await T.click('添加记录', T.q('.wb-library-tools'));

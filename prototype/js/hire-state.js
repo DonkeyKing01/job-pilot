@@ -34,13 +34,18 @@
     JP.WorkLog.choose(null);
     JP.setView('agent','/'+JP.me.side+'/home');
   };
-  const back=()=>open(view().id,view().i);
+  const back=()=>{
+    if(JP.WorkLog.current()||JP.U.manualSession===JP.me.id){
+      if(JP.view==='classic')JP.U.resumeDesk=location.hash.slice(1);
+      JP.setView('agent','/'+JP.me.side+'/home');
+    }else open(view().id,view().i);
+  };
   const patch=(t,delta)=>write(d=>Object.assign(d.tasks.find(a=>a.id===t.id),delta));
   function pause(){
     write(d=>{
       const now=Date.now();
       if(d.since){
-        for(const t of d.tasks)t.start+=now-d.since;
+        for(const t of d.tasks){t.createdAt??=t.start;t.start+=now-d.since;}
         delete d.since;
       }else d.since=now;
     });
@@ -49,7 +54,22 @@
   const pref=()=>data().memory;
   const saveMemory=value=>write(d=>d.memory=value);
   const setAsk=value=>write(d=>d.ask=value);
-  const reviewDone=t=>t.choice&&time(t)>=Math.max(t.decided,5700)+1400;
+  const instruct=value=>write(d=>d.instructions=value.trim());
+  const preferences=()=>{
+    try{return JSON.parse(localStorage.getItem('jobpilot.workbench.prefs.'+JP.me.id))||{};}catch{return {};}
+  };
+  const rules=()=>data().rules||{[examples()[0][1]]:'auto'};
+  const setRule=(title,mode)=>write(d=>{
+    d.rules||={...rules()};
+    if(mode)d.rules[title]=mode;
+    else delete d.rules[title];
+  });
+  const manualRoute=title=>({
+    '更新三份实习简历':'/s/resume','准备五个岗位的投递':'/s/jobs','筛选岗位':'/s/jobs',
+    '准备面试':'/s/iv','核对投递进度':'/s/apps','回顾成长':'/s/grow',
+    '跟进后端校招':'/e/cands?job=j1','查看面试日程':'/e/iv','检查职位要求':'/e/jobs',
+    '查找人才':'/e/talent','分析招聘进度':'/e/data','跟进 Offer':'/e/cands'
+  }[title]||(JP.me.side==='s'?'/s/home':/面试/.test(title)?'/e/iv':'/e/cands'));
   const carCopy={
     '调试':'调整红外传感器的安装高度，解决循迹小车在弯道丢线的问题。',
     '建模':'建立底盘与传感器支架的三维模型，校核装配间隙和安装位置。'
@@ -61,27 +81,28 @@
     if(data().since){JP.toast('请先恢复云端托管');return;}
     const options=examples();
     // 完整示例可重复演示。自由输入直接抽取本角色的一条演示路径，记录结果，重开时沿用。
-    const item=granted||options.find(x=>x[2]===prompt)||options[Math.floor(Math.random()*options.length)];
+    const item=granted||options.find(x=>x[2]===prompt||prompt.includes(x[1]))||options[Math.floor(Math.random()*options.length)];
     const [type,title,plan]=item;
-    if(data().ask&&!granted){
+    const mode=rules()[title];
+    if(mode==='manual'){
+      JP.modal(JP.UI.HireManual,{title,url:manualRoute(title)});
+      return;
+    }
+    // 示例原句和明确点名的动作视为明确要求，随机演示路径需再确认。
+    const explicit=prompt===plan||prompt.includes(title);
+    if(!granted&&(data().ask||mode==='ask'||(mode==='request'&&!explicit))){
       JP.modal(JP.UI.HireGrant,{item,prompt});
       return;
     }
     if(type==='log'){
-      delete JP.U.workPage;
-      JP.U.manualSession=JP.me.id;
       const page=JP.ctx;
       JP.WorkLog.start({text:prompt,sessionId:null,page,planAgent:JP.seekerPlan,
         pagePlan:()=>JP.me.side==='e'?JP.RecruitTasks.plan(plan,page||{}):JP.Work.plan(plan,null,null,JP.seekerPlan,page)});
-      const child=JP.WorkLog.current();
-      if(child){
-        child.hirePlan=plan;
-        JP.WorkLog.rename(child.id,title);
-      }
-      JP.setView('agent','/'+JP.me.side+'/home');
+      linkChild(plan,title);
       return;
     }
     const t={id:JP.uid('hire'),type,title,plan,prompt,start:Date.now()};
+    t.createdAt=t.start;
     if(type==='car')t.memory=pref();
     if(type==='jobs')t.jobs=JP.HireJobs.ids();
     if(type==='hr'){
@@ -94,77 +115,90 @@
     write(d=>d.tasks.unshift(t));
     open(t.id);
   }
+  function linkChild(plan,title){
+    const child=JP.WorkLog.current();
+    if(!child)return;
+    child.hirePlan=plan;
+    JP.WorkLog.rename(child.id,title);
+    open(child.id);
+  }
   // 日志与原有路径画布共用步骤键，点击图中节点进入对应 Session。
   const row=(k,title,text,brief)=>({k,title,text,brief:brief||text});
+  // 以每项任务自己的时钟安排并行进度。用户选择后才启动写稿和回传。
+  const STEP=1350, INIT=3300;
+  const reviewAt=t=>t.decided+STEP*2;
+  const reviewDone=t=>!!t.choice&&time(t)>=reviewAt(t)+STEP*3;
+  // 侧栏、画布、主对话共用一次资料比对。仅在业务记录变化时重新读取。
+  const sources=new WeakMap();
+  function sourceSteps(t){
+    const saved=sources.get(t);
+    if(saved?.rev===JP.rev)return saved.flow;
+    const flow=t.type==='hr'?JP.Hire.recruitSteps(t):JP.Hire.seekerSteps(t);
+    sources.set(t,{rev:JP.rev,flow});
+    return flow;
+  }
   function sessions(t){
-    const ms=time(t);
+    const ms=time(t), paused=!!data().since;
+    const flow=sourceSteps(t);
     const out=[];
-    const add=(name,source,after,steps,status,summary)=>{
-      const count=Math.min(steps.length,Math.max(0,1+Math.floor((ms-after)/850)));
-      const busy=ms<after+steps.length*850;
-      const logs=steps.slice(0,count);
-      if(busy&&logs.length&&!data().since)logs.at(-1).active=true;
-      out.push({i:out.length,name,source,logs,busy,status:busy?count?'执行中':'等待上游':status,
-        summary:busy?logs.at(-1)?.title||'等待检索结果':summary});
-    };
+    function add(name,source,after,status,summary){
+      const i=out.length, steps=flow[i];
+      const end=after+steps.length*STEP;
+      out.push({i,name,source,after,end,status,summary,steps:steps.map((l,n)=>({...l,at:after+n*STEP}))});
+    }
+    function extend(i,at,steps){
+      out[i].steps.push(...steps.map((l,n)=>({...l,at:at+n*STEP,returnPhase:true})));
+      out[i].end=at+steps.length*STEP;
+    }
     if(t.type==='car'){
-      const ready=reviewDone(t);
-      const retr=[
-        row('match','读取岗位要求','机械设计侧重装配，机器人研发侧重建模与调试，硬件结构要求 CAD 源文件。'),
-        row('resume','调取原简历','保留三份原稿和附件清单，为每个岗位另建草稿。'),
-        row('assets','检索项目材料','工程导论 · 循迹小车。已找到装配图、实物照片、调试记录和参赛图纸。')
-      ];
-      if(ms>=5700)retr.push(row('lock','检查附件范围','机械设计岗有两份附件。硬件结构岗的图纸仍在保密期，暂不附上。'));
-      if(ready)retr.push(row('resume','核对并回传 Pilo','三份简历均已更新。两份材料齐备，硬件结构岗待补公开图纸。'));
-      add('检索与复核','职位、我的、投递',0,retr,ready?'已完成':ms<2550?'执行中':'等候汇总',ready?'已核对 3 份草稿，2 套齐备':'已分派三个岗位，等待回传');
-      add('机械设计实习','简历、作品集',2550,[
-        row('match','对照装配要求','优先展示底盘总装及装配验证。'),
-        row('resume','追加项目经历','负责循迹小车底盘装配，校核轮组与传感器支架的安装位置。'),
-        row('assets','更新作品集','追加底盘装配图和小车实物照片。')
-      ],'已完成','已补入装配经历和两份附件');
-      const robot=[row('exps','比对两段经历','项目中有支架建模和循迹调试两类材料，简历还能放一条。')];
-      if(t.choice)robot.push(row('resume','更新简历',carCopy[t.choice]));
-      add('机器人研发实习','项目、简历',2550,robot,t.choice?'已完成':'待你选择',t.choice?'重点展示'+t.choice+'经历':'建模和调试，面试时哪项更有把握？');
-      add('硬件结构实习','简历、参赛材料',2550,[
-        row('match','检查岗位要求','该岗位需要提供支架设计的 CAD 源文件。'),
-        row('resume','补入结构设计','根据探头安装位置设计可调支架，预留紧固件和走线空间。'),
-        row('assets','核对参赛规则','参赛图纸仍在保密期，源文件已留在个人资料库。')
-      ],'待补图','缺少可公开的 CAD 源文件');
+      const reviewed=reviewDone(t);
+      add('检索与复核','职位、我的、投递',INIT,reviewed?'已完成':'等候汇总',reviewed?'已核对 3 份草稿，2 套齐备':'已分派三个岗位，等待回传');
+      const split=out[0].end;
+      add('机械设计实习','简历、作品集',split,'已完成','已补入装配经历和两份附件');
+      add('机器人研发实习','项目、简历',split+400,t.choice?'已完成':'待你选择',t.choice?'重点展示'+t.choice+'经历':'建模和调试，面试时哪项更有把握？');
+      add('硬件结构实习','简历、参赛材料',split+850,'待补图','缺少可公开的 CAD 源文件');
+      if(t.choice){
+        extend(2,t.decided,[
+          row('resume','按你的选择更新简历',carCopy[t.choice]),
+          row('assets','回传机器人研发稿','把'+(t.choice==='建模'?'支架建模':'循迹调试')+'记录附在项目经历后，交给检索会话核对。')
+        ]);
+        extend(0,reviewAt(t),[
+          row('resume','比对三份改动','机械设计补入底盘装配，机器人研发突出'+t.choice+'，硬件结构补入支架设计。三份原稿各自保留。'),
+          row('lock','复核附件','机械设计岗附装配图和照片，机器人研发岗附'+t.choice+'记录。硬件结构岗的参赛图纸还在保密期。'),
+          row('apply','汇总给 Pilo','已回传三份简历预览和附件清单。两份材料齐备，结构岗待补图。')
+        ]);
+      }
     }else if(t.type==='jobs'){
-      add('筛选后端校招岗位','职位、个人经历',0,[
-        row('filter','筛选同类岗位',t.jobs.map(id=>JP.L.co(JP.L.job(id).co).name).join('、')),
-        row('exps','核对已有经历','从已确认经历中挑选与后端岗位要求相符的项目。')
-      ],'已完成','已选定 '+t.jobs.length+' 个岗位');
-      t.jobs.forEach(id=>{
+      add('筛选后端校招岗位','职位、个人经历',INIT,'已完成','已选定 '+t.jobs.length+' 个岗位');
+      t.jobs.forEach((id,i)=>{
         const j=JP.L.job(id);
-        add(JP.L.co(j.co).name,'职位、简历、投递',1700,[
-          row('match','读取岗位要求',j.title+' · '+j.city),
-          row('resume','匹配项目经历','按岗位要求整理简历，保留原版本。'),
-          row('apply','核对投递进度',JP.HireJobs.status(id))
-        ],JP.HireJobs.sent(id)?'已投递':'待核对',JP.HireJobs.status(id));
+        add(JP.L.co(j.co).name,'职位、简历、投递',out[0].end+i*450,JP.HireJobs.sent(id)?'已投递':'待核对',JP.HireJobs.status(id));
       });
     }else{
       const s=JP.RecruitTasks.state(t.screen,'screen'),n=JP.RecruitTasks.state(t.notice,'notice');
-      add('初筛与业务复筛','职位、候选人',0,[
-        row('e_jd','读取岗位标准','支付核心后端 · 校招'),
-        row('e_screen','整理候选人材料',s.all.map(c=>c.name).join('、')||'暂无新申请'),
-        row('e_mgr','核对交接进度',s.handed.length+' 人已转交业务复筛')
-      ],s.waiting.length?'待筛选':'已完成',s.waiting.length+' 人待初筛，'+s.handed.length+' 人已转交');
       const left=t.drafts.filter(id=>!t.checked.includes(id)&&JP.S.ent.jobs.some(j=>j.id===id&&j.st==='draft'));
-      add('职位草稿','职位、任职要求',850,[row('e_jd','汇总草稿','定位负责人的待核对项，保留审批记录。')],left.length?'待核对':'已完成',left.length+' 份待核对');
-      add('面试与结果通知','面试、候选人',850,[
-        row('e_plan','核对面试安排','读取待发邀请和对应的面试安排。'),
-        row('e_offer','整理通知',n.waiting.map(c=>c.name).join('、')||'通知已处理')
-      ],n.waiting.length?'待发送':'已完成',n.sent.length+' 份已发，'+n.waiting.length+' 份待发');
+      add('初筛与业务复筛','职位、候选人',INIT,s.waiting.length?'待筛选':'已完成',flow[0].at(-1).brief);
+      add('职位草稿','职位、任职要求',INIT+950,left.length?'待核对':'已完成',flow[1].at(-1).brief);
+      add('面试与结果通知','面试、候选人',INIT+1900,n.waiting.length?'待发送':'已完成',flow[2].at(-1).brief);
     }
-    return out;
+    return out.map(({steps,...r})=>{
+      const logs=steps.filter(x=>x.at<=ms);
+      const latest=logs.at(-1);
+      const busy=ms<r.end&&(!latest||latest.at+STEP>ms);
+      if(busy&&latest&&!paused)latest.active=true;
+      const upcoming=ms<r.after;
+      const waiting=upcoming&&(t.type==='hr'||!r.i)?'待分派':'等待上游';
+      return {...r,logs,busy,upcoming,
+        status:busy?latest?'执行中':waiting:r.status,
+        summary:busy?latest?.title||(waiting==='待分派'?'正在准备任务':'等待检索结果'):r.summary};
+    });
   }
   function matches(term){
     const find=str=>str.toLowerCase().includes(term.toLowerCase());
     return data().tasks.flatMap(t=>{
-      if(!term||find([t.title,t.plan,t.prompt].join(' ')))return [{t}];
-      return sessions(t).filter(r=>find([r.name,r.summary,r.source,...r.logs.map(l=>l.title+l.text)].join(' '))).map(r=>({t,r}));
+      const all=!term||find([t.title,t.plan,t.prompt].join(' '));
+      return sessions(t).filter(r=>!r.upcoming&&(all||find([r.name,r.summary,r.source,...r.logs.map(l=>l.title+l.text)].join(' ')))).map(r=>({t,r}));
     });
   }
-  JP.Hire={examples,data,view,active,open,back,start,patch,pause,time,pref,saveMemory,setAsk,reviewDone,carCopy,sessions,matches};
+  JP.Hire={examples,data,view,active,open,back,start,linkChild,patch,pause,time,pref,preferences,saveMemory,setAsk,instruct,rules,setRule,reviewDone,carCopy,sessions,matches};
 })();

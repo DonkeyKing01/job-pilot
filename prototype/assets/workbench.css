@@ -9,20 +9,22 @@
   .wb .wb-workspace .wb-panel .wb-chat-head{padding-inline:14px}
   .wb .wb-workspace .wb-panel .wb-chat-head>b{max-width:70%}
   .wb .wm-board {flex:none;display:flex;flex-direction:column;height:clamp(254px,32vh,328px);background:white}
+  .wb .wm-board.wm-compact {height:clamp(180px,24vh,242px)}
   .wb .wm-board.wm-closed {height:46px}
   .wb .wm-board.wm-overview {position:absolute;z-index:7;inset:12px clamp(20px,3.6vw,66px) 20px;width:auto;height:auto}
   .wb .wm-head,.wb-chat-head {display:flex;align-items:center;gap:10px;background:white;padding:0 18px 0 22px;min-height:46px;border-bottom:1px solid var(--line);flex:none}
-  .wb .wm-title,.wb .wm-tools,.wb .wm-tool,.wb .wm-round,.wb .wm-status,.wb .wb-turn-info,.wb .wb-turn-info button,.wb .wb-working {display:flex;align-items:center;gap:7px}
+  .wb .wm-title,.wb .wm-tools,.wb .wm-tool,.wb .wm-tasks,.wb .wm-status,.wb .wb-working {display:flex;align-items:center;gap:7px}
   .wb .wm-title,.wb-chat-head b {font-weight:700;font-size:15px}
   .wb .wm-tools {gap:2px;border-right:1px solid var(--line);padding-right:10px}
-  .wb .wm-tool,.wb .wb-turn-info button {border-radius:8px;padding:5px 8px;min-height:29px;font-size:13px;font-weight:500;color:var(--ink-2)}
-  .wb .wm-tool:hover,.wb .wm-tool.on,.wb .wb-turn-info button:hover {background:var(--mint-2);color:var(--mint-ink)}
+  .wb .wm-tool,.wb .wb-source {border-radius:8px;padding:5px 8px;min-height:29px;font-size:13px;font-weight:500;color:var(--ink-2)}
+  .wb .wm-tool:hover,.wb .wm-tool.on,.wb .wb-source:hover {background:var(--mint-2);color:var(--mint-ink)}
   .wb .wm-tool:disabled {opacity:.35}
   .wb .wm-quiet,.wb .wm-status {font-size:12px;color:var(--ink-3)}
   .wb .wm-quiet {margin-left:4px;padding-left:14px;border-left:1px solid var(--line)}
   .wb .wm-status:before {content:"";width:6px;height:6px;border-radius:50%;background:#66a483}
   .wb .wm-status.running:before {background:#e9be17}
-  .wb .wm-round {margin-left:4px;gap:0;padding-left:10px;border-left:1px solid var(--line)}
+  .wb .wm-tasks {margin-left:4px;gap:0;padding-left:10px;border-left:1px solid var(--line)}
+  .wm-task-menu {width:min(330px,85vw);max-height:55vh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
   .wb .wm-viewport {position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background-color:#f9fbf7;background-image:radial-gradient(#cdd9ce 0.9px,transparent 1px);background-size:18px 18px}
   .wb .wm-viewport:active {cursor:grabbing}
   .wb .wm-world {position:absolute;left:0;top:0;transform-origin:0 0}
@@ -158,11 +160,11 @@
   .wb .wb-dialog {border-top:1px solid var(--line)}
   .wb .wb-dialog .wf-stream {padding-block:12px 8px}
   .wb .wf-stream-in {max-width:840px}
-  .wb .cf-turn {gap:4px;min-height:fit-content}
+  .wb .cf-turn {gap:14px;min-height:fit-content}
   .wb .cf-user {background:var(--mint-2);border:none;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
-  .wb .wb-turn-info {font-size:12px;color:var(--mint-ink)}
-  .wb .wb-turn-info button {padding-block:3px;min-height:24px;font-size:12px}
-  .wb .wb-turn-info button:hover {text-decoration:underline}
+  .wb .wb-source {align-self:center;margin-right:4px}
+  .wb .wb-reply {white-space:pre-line}
+  .wb .wb-result-actions:empty {display:none}
   .wb .wb-reply,.wb .wb-working {font-size:15px;line-height:1.7;overflow-wrap:anywhere}
   .wb .wb-writing::after {content:"";display:inline-block;width:2px;height:1em;vertical-align:-.12em;margin-left:3px;background:var(--mint-ink)}
   .wb .wb-dock {padding:8px 22px 16px;flex:none}

@@ -19,6 +19,10 @@ const mode=async label=>{
 const assistant=async()=>{
   if(!T.q('.asst .ask textarea'))T.q('[aria-label="本页助手"]')?.click();
   await wait(()=>T.q('.asst .ask textarea'),'打开本页助手');
+  if(T.q('.hire-local')){
+    T.q('.hire-local').click();
+    await wait(()=>T.q('.asst .ask textarea')&&!T.q('.hire-local'),'切换到本页助手');
+  }
 };
 const ask=async(text,work=false)=>{
   await T.type(work?'.wb-composer textarea':'.asst .ask textarea',text);
@@ -44,7 +48,9 @@ try{
   check(last()?.prompt===initial&&last().busy,'执行中切换保留当前任务');
   const original=session().id;
   await done(initial);
-  check(last().stepLogs.length===3&&T.qa('.wm-strip .wm-node:not(.wm-input):not(.wm-result)').length===3,'画布和日志记录三个检查步骤');
+  await T.click('全览',T.q('.wm-head'));
+  check(last().stepLogs.length===3&&T.qa('.wm-world .wm-node:not(.wm-input):not(.wm-result)').length===3,'执行图和日志记录三个检查步骤');
+  await T.click('返回对话',T.q('.wm-head'));
   await T.shot('resume');
   await ask(order,true);await done(order);
   const turn=last();
@@ -52,7 +58,7 @@ try{
     (turn.ctx?.appId==='a9'||turn.ctx?.key==='app:a9'||turn.ctx?.rid===JP.L.app('a9').resume||
       turn.refs?.some(r=>(r.kind==='app'&&r.id==='a9')||(r.kind==='resume'&&r.id===JP.L.app('a9').resume))),
     '追问沿用同一职位的简历');
-  await mode('传统视图');await assistant();
+  await mode('标准视图');await assistant();
   check(JP.route.path===resume,'切回原岗位的简历页');
   const returned=messages();
   check(returned.slice(-2).join('|')===[initial,order].join('|')&&history.every((m,i)=>returned[i]===m),
@@ -66,7 +72,7 @@ try{
   check(session().id!==original&&last().stepLogs.some(n=>n.k==='schedule'),'首页日程任务独立于岗位对话');
   await T.click('新对话',T.q('.wb-sidebar'));
   await ask(progress,true);await done(progress);
-  await mode('传统视图');await assistant();
+  await mode('标准视图');await assistant();
   check(JP.route.path==='/s/home'&&messages().at(-1)===progress,'首页助手显示新建工作台对话');
   await T.shot('home');
   const draft='请帮我核对下周的面试时间';

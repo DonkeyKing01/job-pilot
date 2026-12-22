@@ -156,6 +156,7 @@
         try {
           if(typeof plan==='function')plan=plan();
           plan ||= employer ? JP.RecruitTasks.plan(text,{...page,...context}) : JP.Work.plan(text,hint,context,planAgent,page);
+          if(!i&&s.hirePlan)plan=JP.Hire.extendPlan(plan,s,t);
           const p=plan.steps[i];
           if(p){
             const observation=p.run();

@@ -15,7 +15,7 @@ try{
   ok(reply.title&&reply.pageResult?.acts?.[0]?.run==='repoEvidence','在工作台继续本页操作');
   await T.click('关联材料',T.q('.wb-dialog'));await T.sleep(260);
   ok(!T.btn('关联材料',T.q('.wb-dialog'))&&T.has('已关联材料'),'一次性确认保留');
-  await T.click('传统视图',T.q('.seeker-bar'));await T.sleep(250);
+  await T.click('标准视图',T.q('.seeker-bar'));await T.sleep(250);
   ok(T.has('已关联材料')&&T.btn('采纳修改',T.q('.asst-b')),'后续操作卡同步回投递页');
   await T.click('采纳修改',T.q('.asst-b'));await T.sleep(240);
   await T.click('查看画布',T.q('.asst'));await T.sleep(290);

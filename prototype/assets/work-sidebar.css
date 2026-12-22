@@ -17,7 +17,8 @@
   font-weight:500; transition:background .14s;
 }
 .wb-sidebar .wbs-action .ic {width:18px;height:18px;color:var(--ink-2)}
-.wb-sidebar .wbs-new {flex:1;font-weight:600}
+.wb-sidebar .hire-entry {flex:1;font-weight:650}
+.wb-sidebar .wbs-child:is(:hover,:focus-within,.is-on) .wbs-session {padding-right:10px}
 .wb-sidebar .wbs-new .ic {color:var(--mint-ink)}
 .wb-sidebar .wbs-toggle {width:36px;justify-content:center;padding:0}
 .wb-sidebar .wbs-toggle .ic {color:var(--ink-3)}
