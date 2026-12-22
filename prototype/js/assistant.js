@@ -74,8 +74,11 @@
     useEffect(() => { JP.focusAsk = () => box.current && box.current.focus(); return () => { JP.focusAsk = null; }; }, []);
     const send = v => { const x = (v || t).trim(); if (!x || busy) return; setT(''); bridge.write(session,ctx,''); JP.ask(ctx, x); };
     const sug = sugOf(ctx), paused = JP.me.side === 's' && JP.S.auto.paused;
+    const [personal,switchTo]=useState(()=>!children&&!th.length&&!t);
+    useEffect(()=>{if(busy)switchTo(false);},[busy]);
+    if(personal)return html`<${JP.UI.HireSide} ctx=${ctx} onHide=${onHide} showPage=${()=>switchTo(false)} box=${box} />`;
     return html`<section class="asst" aria-label="助手">
-      <header class="asst-h"><span class="bot-i"><${Ic} n="sparkle" c="m" /></span><div class="grow"><b>本页助手</b><small class=${cls('asst-st', busy ? 'busy' : paused ? 'off' : '')}><i></i>${busy ? '处理中' : paused ? '自动处理已暂停' : '在线'}</small></div>
+      <header class="asst-h"><button class="hire-mark" aria-label="打开 Pilo" onClick=${()=>switchTo(true)}><${Ic} n="paper-plane-tilt" c="m" /></button><div class="grow"><${JP.UI.HireSwitch} select=${()=>switchTo(true)}/><small class=${cls('asst-st', busy ? 'busy' : paused ? 'off' : '')}><i></i>${busy ? '处理中' : paused ? '自动处理已暂停' : '在线'}</small></div>
         ${html`<button type="button" class="page-continue" onClick=${()=>bridge.open(ctx)}><${Ic} n="flow-arrow" c="s"/>${th.length?'查看画布':'去工作台'}</button>`}
         ${th.length ? html`<button type="button" class="ibtn tip tb" disabled=${busy} data-tip=${session?'归档对话':'清空对话'} aria-label=${session?'归档对话':'清空对话'} onClick=${clear}><${Ic} n=${session?'tray':'broom'} c="m" /></button>` : null}
         <button type="button" class="ibtn tip tb" data-tip="收起" aria-label="收起助手" onClick=${onHide}><${Ic} n="sidebar-simple" c="m" /></button></header>

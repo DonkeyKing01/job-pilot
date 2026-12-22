@@ -27,7 +27,7 @@
     class=${cls('wbs-action', extra, active && 'is-on')} onClick=${on} aria-label=${label} title=${label}>
     <${Ic} n=${icon} c="m" /><span>${label}</span>
   </button>`;
-  UI.WorkSidebar = ({ collapsed, onToggle, current, choose, onLibrary, onSettings, onProfile }) => {
+  UI.WorkSidebar = ({ collapsed, onToggle, current, choose, onLibrary, onSettings, onProfile, hireOpen, openHire }) => {
     const store = JP.WorkLog;
     const [mode, setMode] = useState('recent'), [term, filter] = useState('');
     const search = useRef(), scroller = useRef();
@@ -71,7 +71,8 @@
         <${Action} icon="plus" label="新对话" on=${()=>pick(null)} extra="wbs-new" />
         <${Action} icon="sidebar-simple" extra="wbs-toggle" label=${collapsed?'展开侧栏':'收起侧栏'} on=${onToggle} />
       </div>
-      <${Action} icon="magnifying-glass" label="历史对话" active=${mode==='history'}
+      <${Action} icon="paper-plane-tilt" label="Pilo" extra="hire-entry" active=${hireOpen} on=${()=>{setMode('recent');filter('');openHire();}} />
+      <${Action} icon="magnifying-glass" label="搜索会话" active=${mode==='history'}
         on=${()=>change(!collapsed && mode==='history'?'recent':'history')} />
       <${Action} icon="folders" label=${JP.me.side==='e'?'招聘资料':'全部成果'} on=${()=>onLibrary()} />
       ${!collapsed && searching && html`<div class="wbs-search">
@@ -80,10 +81,11 @@
         <button type="button" aria-label="退出搜索" onClick=${()=>change('recent')}><${Ic} n="x" c="s" /></button>
       </div>`}
       <div class="wbs-scroll" ref=${scroller}>
+        ${!collapsed&&!archived&&html`<${UI.HireList} term=${term.trim()} active=${hireOpen} pick=${(id,i)=>{setMode('recent');filter('');openHire(id,i);}}/>`}
         ${!collapsed && (list.length ? archived ? group('归档对话',list) : html`
           ${group('置顶',list.filter(s=>s.pinned))}
           ${group('最近',list.filter(s=>!s.pinned))}`
-          : html`<section class="wbs-group"><h3>${archived?'归档对话':'最近'}</h3>
+          : (archived||!JP.Hire.matches(term.trim()).length)&&html`<section class="wbs-group"><h3>${archived?'归档对话':'最近'}</h3>
             <p>${term.trim()?'没有匹配的对话':archived?'暂无归档对话':'暂无对话'}</p></section>`)}
       </div>
       <div class="wbs-foot">

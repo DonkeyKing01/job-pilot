@@ -90,11 +90,11 @@
     const items=[{k:'request',title:'第 '+(index+1)+' 轮',text:t.prompt},...t.stepLogs];
     if(!t.busy)items.push({k:'result',title:t.title||'执行结果',text:t.reply,brief:t.brief,waiting:t.waiting});
     return html`<div class="wm-strip" aria-label="本轮执行记录">
-      ${items.map((n,i)=>html`<button type="button" data-step=${n.k} title=${n.text}
+      ${items.map((n,i)=>!n.inGroup&&html`<button type="button" data-step=${n.k} title=${n.text}
         class=${cls('wm-node',n.k==='request'&&'wm-input',n.k==='result'&&'wm-result',n.active&&'wm-running',n.waiting&&'wm-pending',chosen===t.id+'-'+i&&'wm-selected')}
         onClick=${()=>pick(t,i)}>
         <${Ic} n=${n.active?'circle-notch':n.waiting?'hourglass':JP.stepInfo(n.k)[1]} c=${n.active?'m spin':'m'}/>
-        <span class="wm-name"><b>${n.title||JP.stepInfo(n.k)[0]}</b><small>${n.brief||n.text}</small></span>
+        <span class="wm-name"><b>${n.groupTitle||n.title||JP.stepInfo(n.k)[0]}</b><small>${n.groupBrief||n.brief||n.text}</small></span>
       </button>`)}
     </div>`;
   };
@@ -173,7 +173,7 @@
               style=${{left:n.x+'px',top:n.y+'px',width:n.w?n.w+'px':undefined}} onClick=${()=>{overview(false);onPick(t,n.index);}}>
               <span class="wm-symbol"><${Ic} n=${n.failed?'warning':n.stopped?'pause':n.active?'circle-notch':n.waiting?'hourglass':n.icon||meta[1]} c=${n.active?'m spin':'m'} /></span>
               <span class="wm-name"><b>${title}</b><small>${n.brief||n.text}</small></span>
-              ${t&&!start&&!result&&!n.active&&html`<i class="wm-check"><${Ic} n="check" c="s" /></i>`}
+              ${t&&!start&&!result&&!n.active&&!n.waiting&&html`<i class="wm-check"><${Ic} n="check" c="s" /></i>`}
             </button>`;
           })}
         </div>

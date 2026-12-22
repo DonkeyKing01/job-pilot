@@ -1,0 +1,37 @@
+/* 会话里的岗位清单，尺寸跟随消息区和侧栏。 */
+.hja {container-type:inline-size;min-width:0;width:100%;border-block:1px solid var(--line);font-size:14px;line-height:1.55;color:var(--ink);white-space:normal}
+.hja-summary {padding:10px 4px;min-height:48px;gap:9px}
+.hja-item {border-top:1px solid var(--line)}
+.hja-line {display:flex;align-items:center;gap:12px;width:100%;padding:11px 7px;text-align:left;border-radius:8px}
+.hja-line:hover,.hja-item.active .hja-line {background:var(--panel)}
+.hja-line .logo-sq {flex:none}
+.hja-line small {display:block;color:var(--ink-3);font-size:12.5px;line-height:1.45;margin-top:2px}
+.hja-line em {margin-left:7px;font:600 11.5px var(--ui);color:var(--mint-ink)}
+.hja-toggle {display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:74px;font-size:13px;color:var(--mint-ink);font-weight:600}
+.hja-item.active .hja-toggle .ic {transform:rotate(180deg)}
+.hja-line .tag {flex:none}
+.hja-detail {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px 10px 16px;font-size:13px;overflow-wrap:anywhere}
+.hja-detail summary {cursor:pointer;color:var(--ink-2);font-weight:600;padding-block:3px}
+.hja-detail summary span {display:inline-block;margin-left:10px;font-size:12px;font-weight:400;color:var(--ink-3)}
+.hja-detail details[open] summary {margin-bottom:6px}
+.hja-detail details>div {padding:6px 0}
+.hja-detail details p,.hja-detail .tl {color:var(--ink-2)}
+.hja-preview ul {list-style:disc;padding-left:18px;margin-top:4px}
+.hja-suggestions {padding:10px 12px;background:var(--panel);border-radius:9px}
+.hja-suggestions .row {margin-top:8px}
+.hja-suggestions del {display:block;font-size:12px;color:var(--ink-3)}
+.hja-detail .tl {margin:4px 0 0 5px}
+.drawer.hja-editor {width:min(1080px,95vw)}
+.hja-editor .drawer-b {display:flex;flex-direction:column;min-height:0;padding:0}
+.hja-editor .toolbar {flex-wrap:wrap;height:auto;padding:10px 14px;gap:7px}
+@container (max-width: 440px) {
+  .hja-line {gap:7px;padding-inline:3px}
+  .hja-line .logo-sq,.hja-toggle .ic {display:none}
+  .hja-toggle {min-width:50px;font-size:12px}
+  .hja-detail {padding-inline:4px}
+  .hja-summary {gap:6px}
+}
+@media (max-width: 980px) {
+  .hja-editor .desk {display:block;padding:12px}
+  .hja-editor .paper,.hja-editor .cover {min-width:0;width:100%;max-width:none;padding:16px}
+}

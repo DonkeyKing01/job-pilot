@@ -40,30 +40,15 @@
       JP.setView('classic', '/' + side + '/' + key);
     };
     const changeMode = () => {
-      if (employer) {
-        const page=JP.PageChat.visible||JP.ctx;
-        if (classic && (JP.PageChat.visible||page?.candId||page?.jobId||page?.tid)) return JP.PageChat.open(page);
-        return onSwitch(classic ? 'agent' : 'classic');
-      }
-      if (classic) {
-        if (JP.PageChat.visible) return JP.PageChat.open(JP.PageChat.visible);
-        if (localDesk()) {
-          JP.U.resumeDesk = location.hash.slice(1);
-          JP.setView('agent', '/s/home');
-        } else {
-          delete JP.U.resumeDesk;
-          onSwitch('agent');
-        }
-      } else {
-        const previous = JP.U.resumeDesk;
-        delete JP.U.resumeDesk;
-        if (previous && JP.route.path === '/s/home') JP.setView('classic', previous);
-        else onSwitch('classic');
-      }
+      if (classic) return JP.Hire.back();
+      const previous = JP.U.resumeDesk;
+      delete JP.U.resumeDesk;
+      if (previous && JP.route.path === '/'+side+'/home') JP.setView('classic', previous);
+      else onSwitch('classic');
     };
     return html`<header class="jp-bar seeker-bar">
       <div class="jp-bar-l">
-        <button type="button" class="jp-brand-link" onClick=${onBrand} aria-label=${classic ? 'JobPilot 首页' : 'JobPilot 新对话'}>
+        <button type="button" class="jp-brand-link" onClick=${onBrand} aria-label=${classic ? 'JobPilot 首页' : 'Pilo 工作台'}>
           <span class="rail-logo jp-logo"><${Ic} n="paper-plane-tilt" /></span><b class="dsp jp-brand">JobPilot</b>
         </button>
         ${employer && html`<span class="employer-role">${JP.me.role}</span>`}

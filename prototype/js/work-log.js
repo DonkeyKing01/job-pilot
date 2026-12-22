@@ -136,6 +136,7 @@
         const write=()=>{
           if(runs.get(s.id)!==run)return;
           if(JP.me.id!==role)return stop(s.id);
+          if(s.hirePlan&&JP.Hire.data().since){run.timer=setTimeout(write,400);return;}
           const fraction=(performance.now()-started)/duration;
           if(fraction>=1)return finish();
           const count=Math.max(1,Math.floor(letters.length*fraction));
@@ -148,6 +149,7 @@
       const advance=()=>{
         if (runs.get(s.id)!==run) return;
         if (JP.me.id!==role) {stop(s.id);return;}
+        if(s.hirePlan&&JP.Hire.data().since){run.timer=setTimeout(advance,400);return;}
         try {
           if(typeof plan==='function')plan=plan();
           plan ||= employer ? JP.RecruitTasks.plan(text,{...page,...context}) : JP.Work.plan(text,hint,context,planAgent,page);

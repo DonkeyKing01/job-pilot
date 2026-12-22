@@ -122,7 +122,7 @@
     }
     return html`<div class="col"><h3>${o.title}</h3><p>${o.detail}</p><${Btn} k="p" on=${()=>open(o.url)}>${JP.IV.mock(data.id)?.done?'查看报告':'继续面试'}<//></div>`;
   }
-  const Composer=({box,send,busy,stop,source,clear,upload,home,enterSend,session,origin})=>{
+  const Composer=({box,send,busy,stop,source,clear,upload,home,enterSend,session,origin,hire})=>{
     const employer=JP.me.side==='e';
     const [text,setText]=useState(()=>JP.PageChat.draft(session,origin)),[conns,show]=useState(false);
     const write=v=>{JP.PageChat.write(session,origin,v);setText(v);};
@@ -145,7 +145,7 @@
       </footer>
       ${conns&&html`<div class="wb-conns" onKeyDown=${e=>{if(e.key==='Escape')show(false);}}><div class="row"><b class="grow">数据源</b><button aria-label="关闭数据源" onClick=${()=>show(false)}><${Ic} n="x" c="s" /></button></div>
       ${tools.map(([k,t])=>html`<div class="row"><span class="grow">${t}</span><${UI.Sw} label=${t} on=${JP.S.conns[k].on} set=${v=>JP.set(s=>{s.conns[k].on=v;})}/></div>`)}</div>`}
-    </div>${home&&html`<${Starters} send=${send} edit=${edit} />`}`;
+    </div>${home&&(hire?html`<${UI.HireExamples} send=${send} edit=${edit}/>`:html`<${Starters} send=${send} edit=${edit} />`)}`;
   };
   JP.UI.Workbench=({planAgent,ActionCard,ctx,path,q})=>{
     const store=JP.WorkLog, side=JP.me.side, employer=side==='e', W=library();
@@ -187,10 +187,13 @@
       }
       go(p);
     };
-    const choose=id=>{delete JP.U.workPage;delete JP.U.resumeDesk;showSettings(false);panels([]);focus('');refer(null);store.choose(id);};
+    const choose=id=>{JP.U.manualSession=JP.me.id;delete JP.U.workPage;delete JP.U.resumeDesk;showSettings(false);panels([]);focus('');refer(null);store.choose(id);};
+    const hireOpen=!s&&!origin&&!pane&&JP.U.manualSession!==JP.me.id;
+    const openHire=(id,index)=>{choose(null);JP.Hire.open(id,index);};
     const send=(text,hint,record,previous,step)=>{
       if(busy)return;
       const pagePlan=origin&&!hint&&!record&&!source?()=>JP.PageChat.plan(origin,text):undefined;
+      if(s?.hirePlan&&JP.Hire.data().since){JP.toast('请先恢复云端托管');return;}
       const id=store.start({text,hint,origin:origin||undefined,pagePlan,selected:record||source?.record,parent:previous||source?.tid,parentStep:previous?step:source?.index,planAgent,page:origin||ctx});
       if(id)JP.PageChat.write(s,origin,'');
       focus(id);panels([]);refer(null);
@@ -309,15 +312,17 @@
     };
     const composer=html`<${Composer} key=${s?.id||origin?.key||'new'} session=${s} origin=${origin} box=${box} send=${send} busy=${busy} enterSend=${prefs.enterSend} stop=${()=>store.stop(s.id)} source=${source} clear=${()=>refer(null)} upload=${employer?()=>lib():upload} home=${!s} />`;
     return html`<div class="wf-shell wb">
-      <${TopBar} side=${side} cur="" onBrand=${()=>choose(null)} onSwitch=${()=>go(live?.url||origin?.url||location.hash.slice(1)||'/'+side+'/home')} onMsg=${()=>go('/'+side+'/msg')} onSet=${()=>go('/'+side+'/set')} />
+      <${TopBar} side=${side} cur="" onBrand=${()=>openHire()} onSwitch=${()=>go(live?.url||origin?.url||location.hash.slice(1)||'/'+side+'/home')} onMsg=${()=>go('/'+side+'/msg')} onSet=${()=>go('/'+side+'/set')} />
       <div class=${cls('wb-workspace',prefs.collapsed&&'wb-slim')}>
-      <${UI.WorkSidebar} current=${s} collapsed=${prefs.collapsed} onToggle=${toggle} choose=${choose}
+      <${UI.WorkSidebar} current=${s} collapsed=${prefs.collapsed} onToggle=${toggle} choose=${choose} hireOpen=${hireOpen} openHire=${openHire}
         onLibrary=${()=>lib()} onSettings=${()=>showSettings(true)} onProfile=${()=>go(employer?'/e/set':'/s/resume?tab=me')} />
-      <div class="wf-canvas wb-layout">
+      ${hireOpen ? html`<${UI.HireDesk} Composer=${Composer} box=${box} prefs=${prefs} upload=${employer?()=>lib():upload} />` : html`<div class="wf-canvas wb-layout">
         <${UI.WorkMap} key=${s?.id||'new'} turns=${turns} current=${current} showMap=${prefs.showMap} onFocus=${t=>jump(t.id)} onPick=${inspect} chosen=${pane?.view==='node'?pane.tid+'-'+pane.index:''} panel=${pane} />
         <div class="wf-body">
           <section class="wf-pane wf-main wb-chat" aria-label="AI 对话工作区">
             <header class="wb-chat-head"><${Ic} n="sparkle" c="m" /><b>${s?.title||'AI 工作台'}</b><span class="sp"></span>
+              ${s?.hirePlan&&html`<button class="page-continue" onClick=${()=>openHire()}><${Ic} n="arrow-left" c="s"/>回到 Pilo</button>`}
+              <${UI.HireCloud}/>
               ${origin?.url&&html`<button type="button" class="page-continue" title=${origin.label} onClick=${()=>go(origin.url)}>
                 <${Ic} n="arrow-left" c="s"/><span>${JP.PageChat.backLabel(origin.url)}</span>
               </button>`}
@@ -346,6 +351,7 @@
           </aside>`}
         </div>
       </div>
+      `}
       ${settings&&html`<${UI.WorkSettings} prefs=${prefs} onChange=${changePrefs} go=${go} onClose=${()=>showSettings(false)} />`}
       </div>
     </div>`;
