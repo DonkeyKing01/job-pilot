@@ -87,8 +87,8 @@
     & .msgrow {align-items:center;padding:16px 20px;gap:14px}
     & .msgrow .num {background:var(--jp-field);color:var(--ink-2);font:600 13px var(--mono)}
     & .msgrow .grow > p + p {margin-top:3px}
-    & .msgrow .btn-p:enabled {--jp-outline:var(--hair);background:var(--card);box-shadow:none}
-    & .msgrow:is(:hover,:focus-within) .btn-p:enabled {--jp-outline:var(--ink);background:var(--lemon)}
+    & .msgrow .btn-p:enabled {--jp-outline:var(--jp-active-line);background:var(--mint-2);color:var(--mint-ink);box-shadow:none}
+    & .msgrow:is(:hover,:focus-within) .btn-p:enabled {--jp-outline:var(--jp-emerald);background:var(--jp-emerald);color:white}
     & .tl li.y::before {border:1px solid var(--jp-ready);background:var(--mint)}
     & .tl li {padding-bottom:12px}
     & .tl li:last-child {padding-bottom:4px}
@@ -179,10 +179,9 @@
 
   /* 账号选择：两侧共用一组标题、说明与选择区基线。 */
   #app > .entry {
-    --ink:#192E26;--ink-2:#41584E;--ink-3:#53685F;--hair:#C7D4CA;
-    background-color:#EFF4EC;background-image:radial-gradient(#CEDDD0 1px,transparent 1px);
+    background-color:var(--bg);background-image:radial-gradient(#CEDDD0 1px,transparent 1px);
     background-size:24px 24px;color:var(--ink);
-    & .rail-logo {background:#FFE45C;box-shadow:2px 2px 0 var(--ink)}
+    & .rail-logo {background:var(--jp-accent);box-shadow:2px 2px 0 var(--ink)}
     & header, & .entry-sub, & .entry-foot {justify-content:center;margin-inline:auto;text-align:center}
     & .entry-g {grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:stretch}
     & .entry-g > .card {
@@ -196,10 +195,10 @@
       flex:1;padding:13px 16px;border:1px solid var(--hair);border-radius:14px;
       background:#F7FAF6;box-shadow:none;
     }
-    & .entry-who .ava {width:40px;height:40px;background:#D3EFE2;border:0;font-size:17px}
-    & .entry-who .tag {border:0;color:#735710;background:#FFF1A9}
+    & .entry-who .ava {width:40px;height:40px;background:var(--mint);border:0;font-size:17px}
+    & .entry-who .tag {border:0;color:var(--ink);background:var(--jp-active-bg)}
     & .entry-who b {font-size:16px}
-    & .entry-who:is(:hover,:focus-visible) {background:#E4F5EA;border-color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
+    & .entry-who:is(:hover,:focus-visible) {background:var(--mint-2);border-color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
     & .entry-foot .lnk {margin:0;color:var(--ink-3)}
     @media (max-width:820px) {
       & .entry-in {max-width:460px}

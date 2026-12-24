@@ -126,7 +126,7 @@ html = """<!doctype html>
 <meta name="viewport" content="width=1280">
 <meta name="robots" content="noindex">
 <title>JobPilot</title>
-<link rel="icon" href="data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%%3E%%3Crect x='5' y='5' width='54' height='54' rx='16' fill='%%23FFE14D' stroke='%%2316201B' stroke-width='5'/%%3E%%3Cpath d='M46 18 18 28l11 5 5 11z' fill='none' stroke='%%2316201B' stroke-width='5' stroke-linejoin='round'/%%3E%%3C/svg%%3E">
+<link rel="icon" href="data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%%3E%%3Crect x='5' y='5' width='54' height='54' rx='16' fill='%%2341EA9F' stroke='%%23050605' stroke-width='5'/%%3E%%3Cpath d='M46 18 18 28l11 5 5 11z' fill='none' stroke='%%23050605' stroke-width='5' stroke-linejoin='round'/%%3E%%3C/svg%%3E">
 <link rel="stylesheet" href="assets/fonts.css?v=%s">
 <link rel="stylesheet" href="assets/app.css?v=%s">
 <link rel="stylesheet" href="assets/seeker.css?v=%s">

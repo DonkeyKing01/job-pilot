@@ -1,13 +1,17 @@
 /* JobPilot 原型 · 样式
-   一套系统，两档音量：求职者端是完整音量；企业端在根节点加 .ent，调低线宽、去掉展示字和大部分彩色底。
-   颜色的含义是固定的：柠黄=轮到你，薄荷=完成或有材料证明，天蓝=日程或等对方，珊瑚=截止或提醒。 */
+   求职者端与企业端使用同一套主题，企业端在 .ent 中调整部分组件的线宽与字体。
+   亮绿标出当前操作，薄荷绿标出已完成或有材料证明，蓝色用于日程，琥珀色提示待确认，珊瑚色提示截止或风险。 */
 /* 字体声明在 assets/fonts.css。"JP Sans"、"JP Smiley" 是按页面用到的字裁出来的小字体；
    名字后面带 Full 的是同一套字体的完整版，只有出现了小字体里没有的字才会加载。 */
 
 :root{
-  --bg:#E7EEE5; --panel:#F2F6F0; --card:#FFFFFF; --ink:#16201B; --ink-2:#47524C; --ink-3:#66716B; --hair:#C6D0C5; --line:#DAE2D8;
-  --lemon:#FFE14D; --lemon-2:#FFF5BF; --mint:#A6E8BC; --mint-2:#E0F7E7; --mint-ink:#1E6B3C;
-  --coral:#FF8F73; --coral-2:#FFE3DA; --coral-ink:#A93216; --sky:#BBD9FF; --sky-2:#E6F1FF; --sky-ink:#1F4E8C;
+  --jp-black:#050605; --jp-emerald:#006647; --jp-mark:#00C063; --jp-accent:#41EA9F;
+  --bg:#F3F8F5; --panel:#F5FAF7; --card:#FFFFFF; --ink:#132F26; --ink-2:#355148; --ink-3:#4F655C; --hair:#C2D8CE; --line:#DBE8E1;
+  --mint:#C5ECDC; --mint-2:#E3F5EB; --mint-ink:var(--jp-emerald);
+  --jp-active-bg:#CEF5E1; --jp-active-line:#70BC9C; --jp-alert-bg:#FFF0CC; --jp-alert-ink:#825008;
+  /* 保留行内样式与旧组件使用的变量名。 */
+  --lemon:var(--jp-accent); --lemon-2:var(--jp-active-bg);
+  --coral:#F1CDBD; --coral-2:#FFF0E9; --coral-ink:#98412F; --sky:#CFE6EE; --sky-2:#EAF5FA; --sky-ink:#106282;
   --bw:2px; --pop:3px 3px 0 var(--ink); --pop-s:2px 2px 0 var(--ink); --r:16px; --r-s:12px; --r-xs:8px;
   --ui:"JP Sans","JP Sans Full","Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
   --dsp:"JP Smiley","JP Smiley Full",var(--ui);
@@ -25,9 +29,9 @@ a{color:inherit;text-decoration:none;cursor:pointer}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
 table{border-collapse:collapse;border-spacing:0}
-mark{color:inherit;background:var(--lemon)}
+mark{color:var(--ink);background:var(--jp-accent)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-::selection{background:var(--lemon)}
+::selection{background:var(--jp-accent);color:var(--jp-black)}
 *{scrollbar-width:thin;scrollbar-color:var(--hair) transparent}
 .dsp{font-family:var(--dsp);font-weight:400;font-synthesis:none;letter-spacing:.01em}
 .ent .dsp{font-family:var(--ui);font-weight:700;letter-spacing:0}
@@ -1167,7 +1171,7 @@ ol.plain.dec{list-style:decimal}
 .jg-body{display:flex;flex:1;min-height:0;overflow:hidden}.jg-agent{width:340px;flex:none;display:flex;flex-direction:column;min-height:0;background:white;border-right:2px solid var(--ink)}
 .jg-agent>header{display:flex;align-items:center;gap:10px;padding:18px;border-bottom:1px solid var(--line);flex:none}.jg-agent>header>div{flex:1}.jg-agent>header b{font-size:16px}.jg-agent small{display:block;font-size:11px;color:var(--ink-3)}
 .jg-agent-icon{background:var(--lemon);border:2px solid var(--ink);border-radius:12px;padding:9px}.jg-agent-targets{padding:12px 16px;display:flex;gap:10px;border-bottom:1px solid var(--line)}.jg-agent-targets select{min-width:0;flex:1;border:1px solid var(--hair);border-radius:8px;padding:6px;background:var(--panel)}.jg-agent-targets button{font-size:12px;white-space:nowrap}
-.jg-chat{flex:1;min-height:0;overflow:auto;padding:18px 16px;display:flex;flex-direction:column;gap:16px}.jg-ai,.jg-user{padding:12px 14px;border:1px solid var(--hair);border-radius:12px;font-size:13px;line-height:1.8;flex:none}.jg-ai{background:var(--panel);margin-right:12px}.jg-user{background:var(--lemon-2);margin-left:18px;border-color:#DDCE78}.jg-suggestion{text-align:left;border:1px dashed var(--ink-3);padding:10px 12px;border-radius:10px;font-size:12px}.jg-suggestion:hover{background:var(--lemon-2)}
+.jg-chat{flex:1;min-height:0;overflow:auto;padding:18px 16px;display:flex;flex-direction:column;gap:16px}.jg-ai,.jg-user{padding:12px 14px;border:1px solid var(--hair);border-radius:12px;font-size:13px;line-height:1.8;flex:none}.jg-ai{background:var(--panel);margin-right:12px}.jg-user{background:var(--lemon-2);margin-left:18px;border-color:var(--jp-active-line)}.jg-suggestion{text-align:left;border:1px dashed var(--ink-3);padding:10px 12px;border-radius:10px;font-size:12px}.jg-suggestion:hover{background:var(--lemon-2)}
 .jg-growth{padding:12px;background:var(--sky-2);border-radius:10px;border:1px solid var(--sky)}.jg-growth b{font-size:12px}.jg-growth p{font-size:11px;margin:5px 0 8px}.jg-growth button{font-size:12px;text-decoration:underline;text-underline-offset:3px}
 .jg-draft{border:1px solid var(--hair);padding:12px;border-radius:12px;flex:none}.jg-draft>b{font-size:13px}.jg-draft .btn{width:100%;margin-top:16px}.jg-draft .tag{white-space:normal;font-size:11px}
 .jg-compose{padding:14px 16px;border-top:1px solid var(--line);flex:none;background:white}.jg-compose textarea{width:100%;resize:vertical;min-height:75px;max-height:150px;outline:0;border:1px solid var(--hair);border-radius:10px;background:var(--panel);padding:10px;font-size:12px}.jg-compose textarea:focus{border-color:var(--ink)}.jg-compose>div{display:flex;align-items:center;justify-content:space-between;margin-top:6px}.jg-compose button{border:1.5px solid var(--ink);background:var(--lemon);padding:7px;border-radius:9px}.jg-compose button:disabled{opacity:.35;cursor:default}
@@ -1194,9 +1198,9 @@ ol.plain.dec{list-style:decimal}
 .jg-guide{display:flex;gap:12px;padding:12px 18px}
 .jg-guide button{flex:1;background:var(--panel);border:1px solid var(--hair);padding:12px 6px;border-radius:10px;position:relative}
 .jg-guide button+button:before{content:'→';position:absolute;left:-13px}
-.jg-guide button.current,.jg-guide button:hover{background:#fff5bd;border-color:var(--ink)}
+.jg-guide button.current,.jg-guide button:hover{background:var(--jp-active-bg);border-color:var(--ink)}
 button.jg-edge{background:transparent;border:0;padding:6px 0;border-radius:8px;cursor:pointer}
-button.jg-edge:hover{background:#fff5bd}
+button.jg-edge:hover{background:var(--jp-active-bg)}
 .jg-reason{padding:12px 0;border-top:1px solid var(--hair);margin-top:10px}
 .jg-reason details{padding:7px 0}
 .jg-reason summary{cursor:pointer}
