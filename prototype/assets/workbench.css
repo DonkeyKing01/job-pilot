@@ -1,6 +1,6 @@
 /* 对话与执行画布 */
 @media screen {
-  .wb {--wb-line:#cedbd0;--wb-deep:#285c47;--wb-softer:#f3f7f2}
+  .wb {--wb-line:#cedbd0;--wb-deep:var(--jp-emerald);--wb-softer:#f3f7f2}
   .wb .wb-workspace{display:flex;position:relative;flex:1;min-height:0;min-width:0}
   .wb .wb-workspace .wb-layout{position:relative;min-width:0;min-height:0;height:100%;margin-block:0!important;align-self:stretch;padding-inline:clamp(15px,1.6vw,28px)!important}
   .wb .wb-workspace .wb-layout .wm-overview{inset-inline:clamp(15px,1.6vw,28px)}
@@ -22,7 +22,7 @@
   .wb .wm-quiet,.wb .wm-status {font-size:12px;color:var(--ink-3)}
   .wb .wm-quiet {margin-left:4px;padding-left:14px;border-left:1px solid var(--line)}
   .wb .wm-status:before {content:"";width:6px;height:6px;border-radius:50%;background:#66a483}
-  .wb .wm-status.running:before {background:#e9be17}
+  .wb .wm-status.running:before {background:var(--jp-mark)}
   .wb .wm-tasks {margin-left:4px;gap:0;padding-left:10px;border-left:1px solid var(--line)}
   .wm-task-menu {width:min(330px,85vw);max-height:55vh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
   .wb .wm-viewport {position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background-color:#f9fbf7;background-image:radial-gradient(#cdd9ce 0.9px,transparent 1px);background-size:18px 18px}
@@ -31,7 +31,7 @@
   .wb .wm-world>svg {position:absolute;inset:0;overflow:visible;pointer-events:none}
   .wb .wm-world path {fill:none;stroke:#77a88e;stroke-width:1.7}
   .wb .wm-world .wm-branch {stroke-dasharray:5 4;stroke:#8ba99b}
-  .wb .wm-world .wm-working {stroke:#287958;stroke-width:2.5;stroke-dasharray:8 5;animation:wm-stream 1s linear infinite}
+  .wb .wm-world .wm-working {stroke:var(--jp-emerald);stroke-width:2.5;stroke-dasharray:8 5;animation:wm-stream 1s linear infinite}
   .wb .wm-node {position:absolute;background:white;border:1px solid #96b5a1;border-radius:13px;display:flex;align-items:center;gap:10px;padding:12px;text-align:left;width:184px;height:72px;box-shadow:0 2px 3px #20382808;cursor:pointer}
   .wb .wm-node::before,.wb .wm-node::after {content:"";position:absolute;top:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:white;border:1.5px solid #739781}
   .wb .wm-node::before {left:-5px}
@@ -47,7 +47,7 @@
   .wb .wm-input .wm-symbol {background:var(--lemon);color:var(--ink)}
   .wb .wm-result {background:#d4f0df;border-color:#5f9372}
   .wb .wm-result .wm-symbol {background:#fff}
-  .wb .wm-pending,.wb .wm-running {background:var(--lemon-2);border-color:#ceb850}
+  .wb .wm-pending,.wb .wm-running {background:var(--lemon-2);border-color:var(--jp-active-line)}
   .wb .wm-running .wm-symbol {background:var(--lemon)}
   .wb .wm-error,.wb .wm-paused {background:var(--coral-2);border-color:#ba9285}
   .wb .wm-node:enabled:hover,.wb .wm-selected {box-shadow:0 0 0 2px var(--ink);border-color:var(--ink)}
@@ -57,35 +57,35 @@
   .wb .wm-plane{position:relative;width:100%;height:100%;max-height:200px}
   .wb .wm-plane>svg{position:absolute;width:100%;height:100%;inset:0;overflow:visible;pointer-events:none}
   .wb .wm-plane path{fill:none;stroke:#b5c5b9;stroke-width:1.45;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
-  .wb .wm-plane .wm-linked{stroke:#50a179;stroke-width:2;stroke-dasharray:none}
+  .wb .wm-plane .wm-linked{stroke:var(--jp-emerald);stroke-width:2;stroke-dasharray:none}
   .wb .wm-plane .wm-working{stroke-dasharray:8 5;animation:wm-stream 1s linear infinite}
   .wb .wm-plane .wm-stage{position:absolute;display:flex;align-items:center;transform:translateY(-50%);padding:0 clamp(6px,.78cqw,13px);
     height:clamp(49px,6.4vh,65px);gap:clamp(4px,.56cqw,9px);border:1px dashed #b3c4b7;box-shadow:none;border-radius:12px;
-    background:#fcfdfb;color:#718177;text-align:left;opacity:1;cursor:default}
+    background:#fcfdfb;color:var(--ink-3);text-align:left;opacity:1;cursor:default}
   .wb .wm-stage:not(.wm-input)::before,.wb .wm-stage:not(.wm-end)::after{content:"";position:absolute;top:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:white;border:1px solid #9fb4a6}
   .wb .wm-plane .wm-stage.wm-end::after,.wb .wm-strip .wm-node:last-child::after{display:none}
   .wb .wm-stage::before{left:-5px}.wb .wm-stage::after{right:-5px}
-  .wb .wm-stage .wm-symbol{background:#edf2ed;color:#82958a;width:clamp(20px,2.05cqw,29px);height:clamp(20px,2.05cqw,29px);border-radius:8px}
+  .wb .wm-stage .wm-symbol{background:#edf2ed;color:var(--ink-3);width:clamp(20px,2.05cqw,29px);height:clamp(20px,2.05cqw,29px);border-radius:8px}
   .wb .wm-stage .wm-symbol svg{width:clamp(14px,1.34cqw,19px);height:auto}
   .wb .wm-stage .wm-name b{font-size:clamp(11px,1.09cqw,14px);font-weight:600}
   .wb .wm-stage .wm-name small{font-size:clamp(10px,.94cqw,12px);display:block;white-space:nowrap;color:inherit;margin-top:2px}
   .wb .wm-plane .seen{background:#f1f7f2;border:1px solid #afd0bd;color:#477060;cursor:pointer}
-  .wb .wm-plane .in-round{background:#dcf3e5;border-color:#83b499;color:#204b37}
-  .wb .in-round .wm-symbol{background:white;color:#255c43}
+  .wb .wm-plane .in-round{background:var(--mint-2);border-color:var(--jp-active-line);color:var(--ink)}
+  .wb .in-round .wm-symbol{background:white;color:var(--jp-emerald)}
   .wb .wm-plane .here{background:var(--ink);border-color:var(--ink);color:white;box-shadow:0 2px 3px #18362716}
   .wb .here .wm-symbol{background:var(--lemon);color:var(--ink)}
-  .wb .here .wm-name small{color:#d1e9da}
+  .wb .here .wm-name small{color:var(--mint)}
   .wb .wm-plane .seen:hover{outline:2px solid #688d7a;outline-offset:2px}
   .wb .wm-strip{display:flex;justify-content:safe center;align-items:center;gap:8px;flex:none;border-top:1px solid var(--line);padding:9px 16px;overflow-x:auto}
   .wb .wm-strip .wm-node{position:relative;flex:1 1 176px;min-width:110px;max-width:220px;height:53px;gap:8px;
     padding:6px 10px;box-shadow:none;background:transparent;border:1px solid transparent;border-radius:9px}
-  .wb .wm-strip .wm-node>svg{flex:none;color:#347455}
+  .wb .wm-strip .wm-node>svg{flex:none;color:var(--jp-emerald)}
   .wb .wm-strip .wm-node:before{display:none}
   .wb .wm-strip .wm-node:not(:last-child):after{content:"";position:absolute;display:block;width:6px;height:6px;right:-8px;
     top:calc(50% - 3px);border:1px solid #a4b9ab;border-width:1px 1px 0 0;transform:rotate(45deg);border-radius:0;background:transparent}
   .wb .wm-strip .wm-name b{font-weight:600;font-size:13px}
   .wb .wm-strip .wm-name small{font-size:11.5px;white-space:nowrap;display:block;margin-top:2px}
-  .wb .wm-strip .wm-result{background:#e2f5e9}.wb .wm-strip .wm-running,.wb .wm-strip .wm-pending{background:var(--lemon-2)}
+  .wb .wm-strip .wm-result{background:var(--mint-2)}.wb .wm-strip .wm-running,.wb .wm-strip .wm-pending{background:var(--lemon-2)}
   .wb .wm-strip .wm-selected,.wb .wm-strip .wm-node:hover{background:#edf6ef;border-color:#8baf99;box-shadow:none}
   .wb .wm-strip .wm-node.wm-input>svg{color:var(--ink)}
   @media(max-height:800px){
@@ -106,14 +106,14 @@
   .wb .wb-composer {position:relative;background:white;border:1.25px solid #829989;box-shadow:0 3px 0 #233b2912;border-radius:19px;padding:15px 16px 11px;max-width:840px;margin-inline:auto}
   .wb .wb-composer:focus-within {border-color:var(--mint-ink);box-shadow:0 0 0 3px var(--mint-2)}
   .wb .wb-composer textarea {display:block;font:inherit;font-size:16px;line-height:1.6;width:100%;resize:none;border:none;background:white;padding:3px 5px;color:var(--ink);outline:0!important}
-  .wb .wb-composer textarea::placeholder {color:#738279}
+  .wb .wb-composer textarea::placeholder {color:var(--ink-3)}
   .wb .wb-composer footer {display:flex;gap:9px;align-items:center;margin-top:10px}
   .wb .wb-composer footer>i {width:1px;height:14px;background:var(--line)}
   .wb .wb-composer button {display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--ink-2);font-size:13px;font-weight:500;border-radius:10px;min-height:32px;padding:4px 7px}
   .wb .wb-composer button:hover {background:var(--panel)}
   .wb .wb-composer .wb-send {width:40px;height:38px;background:var(--lemon);border:1px solid var(--ink);color:var(--ink);box-shadow:1px 1px 0 var(--ink)}
   .wb .wb-composer .wb-send:disabled {opacity:1;background:var(--mint-2);color:var(--ink-3);border-color:var(--line);box-shadow:none}
-  .wb .wb-composer .wb-send:enabled:hover {background:#ffdb33}
+  .wb .wb-composer .wb-send:enabled:hover {background:var(--jp-mark)}
   .wb .wb-composer .wb-stop,.wb .wb-composer .wb-mention {background:var(--mint-2);color:var(--mint-ink)}
   .wb .wb-composer .wb-mention {max-width:95%;margin:0 0 5px 0}
   .wb .wb-conns {position:absolute;bottom:54px;left:16px;padding:16px;width:252px;background:white;box-shadow:0 10px 26px #273b2f1c;border:1px solid var(--line);border-radius:12px;z-index:6}
@@ -121,14 +121,14 @@
   .wb .wb-hints {margin:18px auto 0;container-type:inline-size}
   .wb .wb-groups {display:flex;gap:24px;align-items:center;padding-left:4px}
   .wb .wb-groups button {font-size:13px;font-weight:500;padding:4px 0 6px;border-bottom:2px solid transparent;color:var(--ink-3)}
-  .wb .wb-groups button[aria-pressed=true] {border-color:#e8c328;color:var(--ink);font-weight:700}
+  .wb .wb-groups button[aria-pressed=true] {border-color:var(--jp-mark);color:var(--ink);font-weight:700}
   .wb .wb-groups button:hover {color:var(--ink)}
   /* 为两行提问留出相同高度，分类变化时输入框保持原位。 */
   .wb .wb-suggestions {margin-top:8px;grid-auto-rows:minmax(80px,auto);align-items:start;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 18px}
   .wb .wb-suggest {display:flex;align-items:center;border-radius:12px;padding-right:5px;min-width:0}
   .wb .wb-suggest:hover,.wb .wb-suggest:focus-within {background:var(--wb-softer)}
   .wb .wb-ask {display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:left;padding:9px 4px}
-  .wb .wb-task-icon {display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#eaf4ec;color:var(--wb-deep)}
+  .wb .wb-task-icon {display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:var(--mint-2);color:var(--wb-deep)}
   .wb .wb-suggest:hover .wb-task-icon {background:#d3ebdc}
   .wb .wb-task-text {min-width:0;font-size:13px;line-height:1.5;color:var(--ink-3)}
   .wb .wb-task-text b {display:block;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:2px}

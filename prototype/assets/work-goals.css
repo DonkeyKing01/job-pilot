@@ -15,7 +15,7 @@
 .wg-form .wg-chip button {padding-inline:6px}
 .wg-form .wg-add {padding:2px 9px; border:1px dashed var(--jp-rule); color:var(--ink-2)}
 .wg-form .wg-add:hover,.wg-form .wg-chip button:hover {background:var(--mint)}
-.wg-form .wg-note,.wg-result .wg-note {background:var(--lemon-2); color:var(--jp-gold); border-radius:9px; padding:8px 10px; font-size:13px}
+.wg-form .wg-note,.wg-result .wg-note {background:var(--lemon-2); color:var(--ink); border-radius:9px; padding:8px 10px; font-size:13px}
 .wg-result {overflow-wrap:anywhere; font-size:13px}
 .wg-result .cf-card-h {flex-wrap:wrap; gap:8px}
 .wg-result .cf-card-h b {min-width:110px}
